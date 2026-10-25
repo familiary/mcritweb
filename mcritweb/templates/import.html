@@ -7,6 +7,9 @@ Import
 {# the upload pages' zone, taller: see table/submit_or_query_dropzone.html. Its `margin: 10%`
    never applied, `.content form` set 1em instead #}
 {{ dropzone.style('border: 2px dashed black; margin: 20px auto; width: 100%; max-width: 600px; min-height: 400px; border-radius: 25px; background: rgb(240, 240, 240);') }}
+{# no form here for it to act on; it carries the guard that keeps a file let go beside the
+   zone from replacing the page #}
+<script defer src="{{ url_for('static', filename='upload_form.js') }}"></script>
 {% endblock %}
 {% set suppress_dropzone_overlay=true %}
 {% block content %}
