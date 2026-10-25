@@ -28,6 +28,12 @@ rather than reconstructing it from the commit log at release time.
 - The jobs page names mcrit 1.17.0's orphaned sample binary sweep (`deleteOrphanedSampleBinaries`)
   and gives its tab an empty-state message, as for the other backend-only maintenance jobs; it was
   listed under its method name.
+- Every user can delete their own account under Settings, "Delete account", by typing their password
+  again; until now only an admin could, from the users page. It removes what the admin's delete
+  removes - the account with its password, API token and preferences - signs it out in every
+  browser and lands on the login page. A wrong password counts against the same limit as a failed
+  login. The first account registered cannot delete itself, as an admin cannot delete it either: it
+  is the administrator the instance always keeps. Samples, families and jobs stay on the backend.
 
 ### Changed
 
