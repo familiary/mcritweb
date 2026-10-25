@@ -44,7 +44,7 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
        limit, for the same reasons, as CFG_DEFERRED_LAYOUT_BLOCKS on the function page (main.js) #}
     {% set cfg_deferred_layout_blocks = 500 %}
     {% set cfg_deferred = [entry_a.num_blocks or 0, entry_b.num_blocks or 0]|max > cfg_deferred_layout_blocks %}
-    <script type="text/javascript">
+    <script nonce="{{ csp_nonce() }}" type="text/javascript">
     window.onload = function() {
         var js_function_id_a = {{ function_id_a }};
         var js_function_id_b = {{ function_id_b }};

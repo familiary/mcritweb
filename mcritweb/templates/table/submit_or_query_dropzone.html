@@ -12,7 +12,7 @@
    608px on a desktop. Centred in a flex column it was as wide as Dropzone's message instead,
    and 44px before Dropzone had filled it; `width` makes it the column's, up to 600px #}
 {{ dropzone.style('border: 2px dashed black; margin: 20px auto; width: 100%; max-width: 600px; min-height: 200px; border-radius: 25px; background: rgb(240, 240, 240);') }}
-<script>
+<script nonce="{{ csp_nonce() }}">
   function show_extended(x) {
     if (x.checked && window.jQuery) {
       $(document.getElementById("extendedFields")).slideDown();   
@@ -186,8 +186,8 @@ function handleSliderChange_dropzone(val) {
   {# |safe on the needles: with autoescaping on, `replace` escapes them otherwise, and a
      quote turns into &#34; that matches nothing #}
   {{ dropzone.create(action=target_link)|replace('class="dropzone"'|safe, 'class="dropzone-pending"'|safe) }}
-  {{ dropzone.config(max_file_size=100000000, redirect_view=None, custom_options='autoProcessQueue: false')|replace('Dropzone.options.myDropzone ='|safe, 'window.mcritDropzoneOptions ='|safe) }}
-  <script>
+  {{ dropzone.config(max_file_size=100000000, redirect_view=None, nonce=csp_nonce(), custom_options='autoProcessQueue: false')|replace('Dropzone.options.myDropzone ='|safe, 'window.mcritDropzoneOptions ='|safe) }}
+  <script nonce="{{ csp_nonce() }}">
   function mcritLoadDropzone(done) {
     if (window.mcritDropzoneReady) { done(); return; }
     if (window.mcritDropzoneLoading) {
@@ -231,8 +231,8 @@ function handleSliderChange_dropzone(val) {
   </script>
 {% else %}
   {{ dropzone.create(action=target_link) }}
-  <script src="{{ url_for('static', filename='dropzone.js') }}"></script>
-  {{ dropzone.config(max_file_size=100000000, redirect_view=None, custom_options='autoProcessQueue: false') }}
+  <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='dropzone.js') }}"></script>
+  {{ dropzone.config(max_file_size=100000000, redirect_view=None, nonce=csp_nonce(), custom_options='autoProcessQueue: false') }}
 {% endif %}
   <form id="dropzone-additional-fields-form">
   {% if select_form_type %}

@@ -17,7 +17,7 @@ Import
       <span id="import-status-text"></span>
     </div>
 </div>
-<script src="{{ url_for('static', filename='dropzone.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='dropzone.js') }}"></script>
 {% set import_status_js %}
     // An import is one blocking request: MCRIT's /import is not queued and returns no
     // job_id, so there is no job for job_in_progress.html to draw a real percentage
@@ -112,5 +112,5 @@ Import
       window.location = {{ url_for('data.import_complete')|tojson }};
     });
 {% endset %}
-{{ dropzone.config(max_file_size=100000000, redirect_view=None, custom_init=import_status_js) }}
+{{ dropzone.config(max_file_size=100000000, redirect_view=None, nonce=csp_nonce(), custom_init=import_status_js) }}
 {% endblock %}

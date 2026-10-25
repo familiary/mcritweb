@@ -7,7 +7,7 @@ Settings
 {% block style %}
 {# deferred: in <head> it held back the first paint, and the lists below are only made
    sortable from whenReady, once it has run (issue #63) #}
-<script defer src="{{ url_for('static', filename='sortablejs/Sortable.min.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='sortablejs/Sortable.min.js') }}"></script>
 <style>
     .list-group.col {
         min-height: 50px;
@@ -314,7 +314,7 @@ Settings
 </div>
 
 
-    <script type="text/javascript">
+    <script nonce="{{ csp_nonce() }}" type="text/javascript">
       whenReady(function () {
         // Family Table
         var familyTableActive = document.getElementById('family_table_active');
