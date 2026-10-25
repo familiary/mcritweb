@@ -139,6 +139,13 @@ rather than reconstructing it from the commit log at release time.
 - Two registrations or renames at the same moment can no longer take one name in two cases, such as
   `Eve` and `eve` (#323, #284): the case-insensitive lookup and the write after it are one
   transaction under SQLite's write lock. Pairs already stored are left alone.
+- Every response's `Content-Security-Policy` now says what a page may load and send, not only who
+  may frame it (#330): no plugin (`object-src 'none'`), no `<base>` (`base-uri 'none'`), forms
+  posted only back to MCRITweb (`form-action 'self'`), fetches, fonts, images, workers and manifests
+  from MCRITweb's own origin only, and no audio or video. Everything MCRITweb loads already comes
+  from its own origin, so no page changes; markup injected past autoescaping can no longer load an
+  object, re-point the page's relative links or post a form to another site. A reverse proxy that
+  adds a policy of its own should stop doing so: browsers enforce both.
 
 ## [1.7.0] - 2026-10-29
 
