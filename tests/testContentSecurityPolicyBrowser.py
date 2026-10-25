@@ -249,13 +249,15 @@ def test_the_cross_compare_tabs_fill_and_its_controls_navigate(admin, live_serve
     admin.assert_clean()
 
 
-def test_a_matrix_cell_leads_to_its_matches_before_the_queued_scripts_are_in(admin, live_server):
+def test_a_matrix_cell_leads_to_its_matches_before_the_deferred_scripts_are_in(admin, live_server):
     """The cell's link is followed by a listener the page binds while it parses, as its
     onclick used to be, so a click does not wait for jQuery."""
     page = admin.page
     page.route("**/static/jquery.js", lambda route: None)
-    page.goto(live_server + f"/data/result/{job_id_of('cross_compare')}")
-    with page.expect_navigation():
+    # not "load", nor "domcontentloaded": a deferred script runs before DOMContentLoaded,
+    # so the held one keeps the page from ever reaching either, here and on the next page
+    page.goto(live_server + f"/data/result/{job_id_of('cross_compare')}", wait_until="commit")
+    with page.expect_navigation(wait_until="commit"):
         page.locator("tr.sample-row span[data-href]").first.click()
     assert re.search(r"/data/result/[0-9a-f]{24}\?samid=\d+$", page.url), page.url
     assert admin.violations() == [] and admin.problems == []
