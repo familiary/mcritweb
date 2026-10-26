@@ -52,9 +52,10 @@ def javascript_sources():
         if block:
             yield path, text, block
 
-    post_action = ROOT / "static" / "post_action.js"
-    text = post_action.read_text()
-    yield post_action, text, list(enumerate(text.splitlines(), 1))
+    for name in ("post_action.js", "show_apitoken.js"):
+        path = ROOT / "static" / name
+        text = path.read_text()
+        yield path, text, list(enumerate(text.splitlines(), 1))
 
 
 #: A binding form that introduces a name.

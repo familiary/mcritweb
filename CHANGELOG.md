@@ -186,10 +186,15 @@ rather than reconstructing it from the commit log at release time.
   clear in the page source, the browser's cache and on screen (#330). The field starts empty and the
   page says whether a token is set: an empty field keeps the stored token, a typed one replaces it,
   and the new "Remove Token" button removes it, which an empty field used to do.
-- The settings page (API token) and the server page (registration token) are sent with
-  `Cache-Control: no-store` (#330). Without it, Back after logout restored the page from the
-  browser's back/forward cache with the token on it, without asking the server. Every other page
-  keeps its caching.
+- The settings page no longer prints the API token (#330). "Show token" fetches it, with the CSRF
+  token, from a new `POST /admin/show_apitoken` that answers only the signed-in account's own token,
+  as JSON, uncompressed and with `Cache-Control: no-store`; a regenerated token is still shown at
+  once. With no secret left on it, the settings page is gzipped and may be cached like every other
+  page, which takes it from about 50 KB on the wire to about 11 KB, and the token is taken off it
+  when it is left, so Back does not bring it back from the back/forward cache.
+- The server page (registration token) is sent with `Cache-Control: no-store` (#330). Without it,
+  Back after logout restored the page from the browser's back/forward cache with the token on it,
+  without asking the server. Every other page keeps its caching.
 
 ## [1.7.0] - 2026-10-29
 
