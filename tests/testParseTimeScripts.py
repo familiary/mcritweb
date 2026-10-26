@@ -344,8 +344,9 @@ def walk(tokens, pairs, start, end, at_once):
 
 #: What the deferred scripts define, under the names a page's own script reaches them
 #: by: jQuery, Bootstrap, SortableJS (settings), the type-ahead widget, post_action.js,
-#: page_loading.js and status_message.js. None of it exists yet while an inline script runs.
-DEFERRED_GLOBALS = ("$", "jQuery", "bootstrap", "Sortable", "Autocomplete", "csrfToken", "postTo", "mcritwebPageLoading", "mcritStatus")
+#: page_loading.js, status_message.js and clipboard.js. None of it exists yet while an
+#: inline script runs.
+DEFERRED_GLOBALS = ("$", "jQuery", "bootstrap", "Sortable", "Autocomplete", "csrfToken", "postTo", "mcritwebPageLoading", "mcritStatus", "mcritCopied")
 
 
 def reaches(tokens, index, names=DEFERRED_GLOBALS, pairs=None):
