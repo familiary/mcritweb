@@ -31,6 +31,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- The test suite fails on anything pytest 10 will refuse (#343): `PytestRemovedIn10Warning` is an
+  error, set in `pyproject.toml`, and the CSRF form lint collects its forms into a list instead of
+  handing `parametrize` a generator, which pytest 9 only warns about.
 - Packaging metadata moved from `setup.py` to `pyproject.toml` (PEP 621), which is now the only
   place the version is declared: the running version shown on the server page and stored in the
   `server` table is read from it, through `get_mcritweb_version()`. `ruff.toml` and `pytest.ini`
