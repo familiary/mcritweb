@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcritweb"
-version = "1.6.0"
+version = "1.7.0"
 description = "Web frontend for the MinHash-based Code Relationship & Investigation Toolkit (MCRIT)"
 readme = "README.md"
 # inherited, not intrinsic: nothing in mcritweb's own source needs 3.12, but mcrit has
@@ -12,7 +12,7 @@ readme = "README.md"
 # mcrit exists any lower. Undeclared, an install on 3.11 fails with a resolver error
 # about mcrit that names neither Python nor the version the reader needs (#166).
 requires-python = ">=3.12"
-license = "GPL-3.0-only"
+license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 authors = [
     { name = "Daniel Plohmann", email = "daniel.plohmann@fkie.fraunhofer.de" },

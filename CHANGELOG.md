@@ -25,22 +25,9 @@ rather than reconstructing it from the commit log at release time.
   a checkout. Pre-release tags (`v1.5.0rc1`) are marked as such. See `RELEASING.md`.
 - A pull request that changes `mcritweb/` or `pyproject.toml` has to add a `CHANGELOG.md` entry or
   carry the `no-changelog` label; CI checks it.
-- The jobs list and the job page show who requested a job (#172). mcrit 1.10 and later record it;
-  an older backend, or a job from before, shows a dash. **Upgrading:** every user, visitors
-  included, sees the requester of every job.
-- Contributors can rename a function from its page, and through `PUT /api/functions/<id>` (#173).
-  **Upgrading:** this needs a backend of mcrit 1.10.0 or newer; against an older one the button is
-  disabled. A rename is recorded as a label on the backend.
-- The admin server page schedules the three corpus repairs mcrit 1.9.0 added, each behind a
-  confirmation; their jobs appear in the jobs list and their reports can be read (#212).
-- The search term is marked in the rows that matched it (#136).
-- The cross compare matrix can be ordered three ways: clustered, by sample id and by family (#159).
-- The jobs page search box works, ordering by job number covers the whole queue, and a tab lists the
-  per-sample jobs a cross compare runs (#115).
-- The Unique Blocks statistics table has a Version column, and each YARA rule comment names the
-  function its block comes from (#147).
-- The jobs mcrit 1.13 and 1.15 added (`rebuildBandDfIndex`, `rebuildFunctionRangeIndex`,
-  `deleteOrphanedQueueFiles`, `getBandDfCutoffCoverage`) have a name and an empty-state message.
+- The jobs page names mcrit 1.17.0's orphaned sample binary sweep (`deleteOrphanedSampleBinaries`)
+  and gives its tab an empty-state message, as for the other backend-only maintenance jobs; it was
+  listed under its method name.
 
 ### Changed
 
@@ -53,55 +40,12 @@ rather than reconstructing it from the commit log at release time.
   is now equivalent, and `pip install -e ".[dev]"` brings the test and lint tooling, which used
   to arrive as a side effect of `mcrit` and no longer does since MCRIT 1.8.0.
 - The release history moved out of `README.md` into this file; the entries below are unchanged.
-- Every job method has one name, used wherever a job is named; the Task row of the job and result
-  pages describes the job in words, with the raw call as its tooltip (#122). Long job descriptions
-  wrap (#117).
-- An empty table says what is missing, per job category, and no longer invites a visitor to a page
-  that answers 403 (#119).
-- The jobs list keeps its tab in the URL, so a refresh, the back button and a link reproduce the page
-  (#132).
-- A running job's overview polls its status and reloads only when something changed (#214).
-- Score columns round instead of truncating, and their tooltips state the fraction behind the
-  percentage (#148). The Matching Method Statistics are computed for the matches on screen (#142).
-- A cross compare result renders only the visible matrix and fills the other tabs on first click
-  (#213); its tooltips are built on hover (#226).
-- The match diagram is rendered by a request of its own into a reserved box, so the first view of a
-  result page shows the box and the image a moment later (#145).
-- The result cache is bounded, by `RESULT_CACHE_MAX_BYTES` and `RESULT_CACHE_MAX_FILES`, and stored
-  as compact JSON (#229). **Upgrading:** by default it holds 1 GiB or 1000 reports and evicts the
-  oldest written; the diagrams cache is still unbounded.
-- Sample and family changes are confirmed by reading them back instead of waiting 0.3 s. A family
-  rename counts as done only once the old family answers 404, since mcrit moves its samples to the
-  family with the new name and deletes the old one (#219).
-- Heading levels, labels, contrast and link target sizes, from the Lighthouse accessibility and
-  SEO audits (#244).
-- Searches are read through one adapter, `views/search.py` (#174).
-- The SQLite database runs in WAL mode, switched on at the first start after upgrading and then kept
-  in the file, so a write in one gunicorn worker no longer holds up reads in the other, nor a read a
-  write. **Backups of `instance/` change:** `mcritweb.sqlite-wal` and `mcritweb.sqlite-shm` now sit
-  next to `mcritweb.sqlite`, and copying `mcritweb.sqlite` alone while MCRITweb runs can miss the
-  latest changes; see "SQLite database" in `README.md`.
 
-### Fixed
+## [1.7.0] - 2026-10-29
 
-- The YARA copy button copies what the text area holds (#147).
-- One unreadable job no longer takes a job listing down (#115).
-- A match diagram is cached under its whole name, its aggregation is counted once, and cache files
-  are written atomically (#145).
-- The generated `instance/secret_key` is written atomically. When two gunicorn workers started
-  without the file, each could keep a key of its own, and a login or CSRF token from one worker was
-  then refused by the other until a restart. A fresh docker-mcrit install was not affected, because
-  `flask init-db` creates the key before gunicorn starts; upgrading from before 1.4.4, or starting
-  after the key file was deleted, was. An explicit `SECRET_KEY` in `instance/config.py` is
-  unaffected.
+Written for the README's version history, where it was published, and kept as it was.
 
-### Security
-
-- jQuery UI goes from 1.13.1 to 1.13.3, which fixes CVE-2022-31160: a `checkboxradio` widget re-read
-  its label's escaped text as HTML on refresh. MCRITweb creates no checkboxradio, so no page of its
-  own reached the flaw, but the library is loaded on every page. The only jQuery UI widget MCRITweb
-  uses, the sortable sample order on cross compare results, behaves as before. Static files only;
-  nothing to do beyond deploying the new code.
+Forty-eight merged pull requests: ten security fixes, a reworked jobs page and cross compare, and a UI pass for consistency, small screens and accessibility. **Three changes affect existing deployments.** *(1)* **Backups of `instance/` change:** the SQLite database runs in WAL mode from the first start after upgrading (#262), so `mcritweb.sqlite-wal` and `mcritweb.sqlite-shm` sit next to `mcritweb.sqlite`, and copying `mcritweb.sqlite` alone while MCRITweb runs can miss the latest changes; see "SQLite database" above. A read-only database file still starts (#322). *(2)* **The result cache is bounded** (#229): `RESULT_CACHE_MAX_BYTES` (1 GiB) and `RESULT_CACHE_MAX_FILES` (1000), and the oldest-written reports are evicted first, where before it grew without limit. Raise both in `instance/config.py` for an instance that relies on many large cached reports. The diagrams cache is still unbounded. *(3)* **Pre-1.5.0 API tokens can now be retired** (#254): users holding a 32-character token see a warning on `/settings`, the admin users page counts and marks those accounts and can regenerate them all at once, and `ACCEPT_LEGACY_APITOKENS = False` in `instance/config.py` then answers such a token with a 403 that says why. The default stays `True` for this release, so nothing changes until an operator chooses the moment; see "API tokens issued before 1.5.0" above. **Security fixes.** A crafted link could add event handlers to a result page's filter inputs, which wrote URL values into unquoted attributes; every such attribute is quoted (#325). A password change accepted an empty password, which then signed in with an empty password field; it is refused, and a sign-in with an empty password fails whatever the account holds (#326). Wrong current passwords on the settings forms count against the login throttle like failed logins (#329). The loop analysis behind the function pages was cubic and read any body it was sent, so one request from a logged-in visitor could hold a worker for minutes; it is close to linear, reads at most `FIND_LOOPS_MAX_BYTES` (32 MiB) and stops at 8000 blocks, and the page says when it skipped a function (#270, #282). Job ids from the URL are checked before they reach the backend client, on every job route including the status endpoint (#279), and the sha256 an SMDA report declares is checked before it goes into a backend path (#271). Query values stay inside the URL strings of the pagination handlers (#275). A cross compare's hash list is bounded and reports what it ignored (#280), as is an order that repeats a sample, which had let one id rendered 200 times make a 12.5 MB page (#159). A match diagram is rendered only for a family or sample the report matched, which closed a way to fill the diagrams cache with one image per family and sample in the corpus (#145). A throttled login logs at most 32 characters of the username (#281). jQuery UI goes to 1.13.3 for CVE-2022-31160, which no MCRITweb page reached (#261). **Fixes worth knowing.** An edit dialog kept "Delete" ticked into the next row's dialog, so a plain rename could delete a family, with its samples, or a sample; every dialog now opens disarmed (#327). Column settings Save and Reset answered 400 and work again, and deleting a user from the Admins tab stays on it (#253). The generated `instance/secret_key` is written atomically, also on filesystems without hard links, so two workers starting without it can no longer end up with different keys and refuse each other's logins (#263, #322). A failed backend call on a page that needs its answer shows a 502 or 503 page, or a 404 naming what is missing, instead of "not found" (#130). Upper-case job ids no longer miss the result cache (#322). Dropped dumps are recognised by name more reliably: a de-dump marker always means not a dump, `_0X` addresses in upper case are read, and only 32 or 64 bit is accepted (#141). **Jobs and results.** The jobs page names its tab in the URL, its search box works, it orders by job number over the whole queue and has a tab for the per-sample jobs of a cross compare (#132, #115); a running job's page polls its status and reloads only when it changed (#214); every job is named the same way everywhere, shows who requested it (#122, #172), and a Unique Blocks job folds its samples into ranges that open into the full list (#303). Cross compare shows its matrix in three orders and renders only the visible tab (#159, #213, #226), the cross-compare picker lets a pre-selected sample be clicked off again (#305), and only cells with matches link (#305). Result pages draw the match diagram on its own request (#145), round scores instead of truncating them (#148) and recompute the method statistics for the matches on screen (#142). The YARA copy button copies what the box holds (#147). **Search and editing.** The sample, family and per-family/per-sample searches filter as you type, and `0x<offset>` on a sample page finds that function (#293); matched terms are marked in the results (#136), and searches go through one adapter (#174). Contributors rename a function from its page or through `PUT /api/functions/<id>` (#173). Sample and family edits are confirmed by reading them back rather than by waiting (#219). The server page schedules mcrit's three corpus repairs, behind a confirmation (#212), and the Statistics page shows the MCRITweb, backend, client library and SMDA versions in labelled sections (#301). **Layout and accessibility.** One layout across the pages, with shared breadcrumbs on the comparison pages and no fixed 900 px minimum width (#253); the logos are smaller, and logged-out and pending users no longer get the upload overlay. Long job descriptions wrap (#117), every empty table says what is missing (#119), headings, labels, contrast and link targets pass Lighthouse's accessibility and SEO audits (#244, #302). Also #297. Tests: 2447 collected, 2428 passed and 19 skipped against mcrit 1.16.0, up from 1370 at v1.6.0.
 
 ## [1.6.0] - 2026-10-16
 
