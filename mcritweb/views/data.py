@@ -56,7 +56,7 @@ bp = Blueprint('data', __name__, url_prefix='/data')
 ################################################################
 
 #: A job id as the backend hands it out: a mongo ObjectId (24 hex), which a local
-#: queue mints too since mcrit 1.14 - before that it was a uuid4, and setup.py still
+#: queue mints too since mcrit 1.14 - before that it was a uuid4, and pyproject.toml still
 #: allows those releases. A cached report is named after its job id, and the id
 #: arrives straight from the URL - so keep it to characters that cannot leave the
 #: cache directory (no os.sep, no ".."), and to a length a filename can hold. `\Z`,
@@ -107,8 +107,8 @@ def quote_backend_query_value(value):
     "100%" stays "100%", "%41" stays "%41", "C++_sample.exe" keeps its plusses.
 
     Correct only while the client concatenates rather than passing `params=` to
-    requests, which would encode these a second time. `setup.py` has no ceiling on
-    mcrit, so tests/testSubmitMetadata.py asserts the concatenation is still there.
+    requests, which would encode these a second time. `pyproject.toml` has no ceiling
+    on mcrit, so tests/testSubmitMetadata.py asserts the concatenation is still there.
 
     Used for `addBinarySample`'s three text fields. `getQueueData` and
     `deleteQueueData` build their query strings the same way and are reached with
