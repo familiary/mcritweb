@@ -305,8 +305,9 @@ if __name__ == "__main__":
 
 @pytest.mark.parametrize("name", ["single_function.html", "result_compare_function_vs.html"])
 def test_the_graph_libraries_stay_out_of_the_head(name):
-    """d3, dagre-d3 and graphlib are only used by the CFG scripts at the end of the page
-    and by window.onload; loaded from the style block they blocked the first paint."""
+    """d3, dagre-d3 and graphlib are only used by the graph viewer, which the page loads
+    from window.onload once the graph comes into view; loaded from the style block they
+    blocked the first paint."""
     code = code_of(TEMPLATE_ROOT / name)
     style = re.search(r"{%\s*block style\s*%}(.*?){%\s*endblock\s*%}", code, re.S).group(1)
     assert "trace_CFG/lib/" not in style
