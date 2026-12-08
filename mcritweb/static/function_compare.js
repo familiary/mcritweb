@@ -281,6 +281,11 @@ var FunctionCompare = (function () {
             d3.select("#loading_c").classed("hidden", true);
             renderCombined(graph, laidOut);
           });
+        }, function () {
+          // dagre failed on it: said as for a failed fetch, and the next press tries again
+          isCombinedLoading = false;
+          d3.select("#loading_c").classed("hidden", true);
+          d3.select("#combined_error").classed("hidden", false);
         });
       });
     });

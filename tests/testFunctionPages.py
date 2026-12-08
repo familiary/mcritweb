@@ -291,6 +291,82 @@ class _ComparisonFailingClient:
         return getattr(self._corpus, name)
 
 
+class _ComparisonSizedClient:
+    """A backend whose comparison reports the two functions at the given block counts."""
+
+    def __init__(self, corpus, num_blocks_a, num_blocks_b):
+        self._corpus = corpus
+        self._num_blocks = (num_blocks_a, num_blocks_b)
+
+    def getMatchFunctionVs(self, *args, **kwargs):
+        answer = copy.deepcopy(self._corpus.getMatchFunctionVs(*args, **kwargs))
+        answer["function_entry_a"]["num_blocks"], answer["function_entry_b"]["num_blocks"] = self._num_blocks
+        return answer
+
+    def __getattr__(self, name):
+        return getattr(self._corpus, name)
+
+
+@pytest.mark.parametrize("num_blocks, deferred", [
+    ((500, 500), False),
+    ((501, 12), True),
+    ((12, 829), True),
+])
+def test_the_comparison_graphs_of_large_functions_wait_for_a_click(client, as_role, app, fake_mcrit, num_blocks, deferred):
+    """Above 500 blocks on either side a graph shows the function's shape more than its detail
+    and takes seconds to lay out, so the viewer starts from a button rather than on scrolling
+    into view, the same limit as CFG_DEFERRED_LAYOUT_BLOCKS on the function page."""
+    as_role("visitor")
+    app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: _ComparisonSizedClient(fake_mcrit, *num_blocks)
+    page = client.get(f"/data/matches/function/{DIFFERENT_PAIR[0]}/{DIFFERENT_PAIR[1]}").get_data(as_text=True)
+    assert ('id="drawGraphs"' in page) is deferred
+    assert ("IntersectionObserver" in page) is True  # the script is the same; the gate returns before it
+    if deferred:
+        assert f"These functions have {num_blocks[0]} and {num_blocks[1]} blocks." in page
+        start = page.index('getElementById("drawGraphs").addEventListener')
+        assert page.index("return;", start) < page.index("new IntersectionObserver", start)
+
+
+def test_both_graph_pages_use_the_same_drawing_limit():
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..", "mcritweb")
+    with open(os.path.join(root, "static", "trace_CFG", "main.js")) as f:
+        main = f.read()
+    with open(os.path.join(root, "templates", "result_compare_function_vs.html")) as f:
+        template = f.read()
+    limit = re.search(r"var CFG_DEFERRED_LAYOUT_BLOCKS = (\d+);", main).group(1)
+    assert "{% set cfg_deferred_layout_blocks = " + limit + " %}" in template
+
+
+@pytest.mark.parametrize("script", ["main.js", "main_duo.js"])
+def test_the_block_lookups_are_started_a_few_at_a_time(script):
+    """One lookup per block, all at once, ran the browser out of connections on a 5367-block
+    function: 434 of 1808 failed with ERR_INSUFFICIENT_RESOURCES."""
+    import os
+    path = os.path.join(os.path.dirname(__file__), "..", "mcritweb", "static", "trace_CFG", script)
+    with open(path) as f:
+        source = f.read()
+    assert "var PICBLOCK_LOOKUPS_IN_FLIGHT = 8;" in source
+    assert "lookups.push(fetchPicBlockMatches.bind(null, code, hash_only));" in source
+    assert "runLimited(lookups, PICBLOCK_LOOKUPS_IN_FLIGHT).then(" in source
+    assert "Promise.all(lookups)" not in source
+
+
+def test_a_graph_dagre_cannot_lay_out_is_not_laid_out_again_on_the_page():
+    """A worker that answers with dagre's error (a stack overflow on a very large graph)
+    would fail the same way on the page, after freezing it: each caller says so instead."""
+    import os
+    static = os.path.join(os.path.dirname(__file__), "..", "mcritweb", "static")
+    with open(os.path.join(static, "trace_CFG", "main_duo.js")) as f:
+        main_duo = f.read()
+    with open(os.path.join(static, "function_compare.js")) as f:
+        function_compare = f.read()
+    assert re.search(r"if \(event\.data\.error\) \{[^}]*notLaidOut\(\);\s*return;", main_duo)
+    for panel in ("a", "b"):
+        assert f'graphNotLaidOut("{panel}");' in main_duo
+    assert re.search(r'renderCombined\(graph, laidOut\);\s*\}\);\s*\}, function \(\) \{[^}]*combined_error', function_compare)
+
+
 def test_the_comparison_page_reports_a_failed_comparison_instead_of_500ing(client, as_role, app, fake_mcrit):
     """Both ids passed `isFunctionId`, so a None from the comparison went on into
     `match_info["function_entry_a"]` and took the page down."""

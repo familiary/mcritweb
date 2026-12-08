@@ -92,9 +92,12 @@
   // mcritweb, issue #267: above this many blocks the code panel is shown first and the graph
   // follows once it is laid out (on a real backend about 1 s at 250 blocks, 22 s at 971)
   var CFG_CODE_FIRST_BLOCKS = 250;
-  // and above this many, the graph waits for a click. The layout runs in a worker
-  // (layOutInWorker()), but drawing it takes the page's main thread, 1 to 2 s at 971 blocks
-  var CFG_DEFERRED_LAYOUT_BLOCKS = 1000;
+  // and above this many, the graph waits for a click. At that size a graph shows the
+  // function's shape (straight-line with loops, or wide with switches) more than its detail,
+  // and laying it out and drawing it takes 10 s and more; the owner's walkthrough of the
+  // 1.8.0 graph batch found 450 blocks borderline and 829 unusable. The layout runs in a
+  // worker (layOutInWorker()), but drawing takes the page's main thread, 1 to 2 s at 971 blocks
+  var CFG_DEFERRED_LAYOUT_BLOCKS = 500;
   // set by a click on "Draw the graph", after which focus follows the graph
   var isGraphRequested = false;
   // set when the code panel was built before the graph, so showGraph() leaves it be
@@ -3556,19 +3559,45 @@ function highlightUERs(UERtype){
       if (picblockhash) {
         var hash_only = picblockhash.substring(picblockhash.indexOf('x') + 1);
         
-        lookups.push(fetchPicBlockMatches(code, hash_only));
+        // started by runLimited(), a few at a time; bound, since `code` is rebound per block
+        lookups.push(fetchPicBlockMatches.bind(null, code, hash_only));
       }
       codes[i] = code;
     }    
     
-    // mcritweb: lookups are asynchronous and parallel (synchronous XHR is deprecated); render once all settle
+    // mcritweb: lookups are asynchronous (synchronous XHR is deprecated) and at most
+    // PICBLOCK_LOOKUPS_IN_FLIGHT at a time; render once all settle
     var blockCodes = codes;
-    Promise.all(lookups).then(function(){
+    runLimited(lookups, PICBLOCK_LOOKUPS_IN_FLIGHT).then(function(){
       // initialize() replaces `codes` when another graph is loaded; drop this one's late result
       if (blockCodes === codes) {
         renderCodefromGraph();
       }
     });
+  }
+
+  // mcritweb: a large function has one lookup per block, and starting them all at once ran
+  // the browser out of connections: of 1808 lookups for a 5367-block function, 434 failed
+  // with ERR_INSUFFICIENT_RESOURCES and their blocks showed no matches
+  var PICBLOCK_LOOKUPS_IN_FLIGHT = 8;
+
+  // Starts the tasks (functions returning a promise that does not reject) with at most `limit`
+  // of them pending, in order, and resolves once all of them have settled.
+  function runLimited(tasks, limit) {
+    var next = 0;
+    function startNext() {
+      if (next >= tasks.length) {
+        return Promise.resolve();
+      }
+      var task = tasks[next];
+      next += 1;
+      return task().then(startNext, startNext);
+    }
+    var runners = [];
+    for (var i = 0; i < Math.min(limit, tasks.length); i++) {
+      runners.push(startNext());
+    }
+    return Promise.all(runners);
   }
 
   // A failed lookup leaves the block as it is without a picblockhash: no match line.

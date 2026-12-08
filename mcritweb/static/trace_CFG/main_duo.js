@@ -1378,6 +1378,8 @@ function highlightUERs(UERtype){
                   renderLoopBoundaries("a");  // mcritweb: issue #69, was loopify_dagre.addBackground()
 
                   fnManip.init();
+                }, function() {
+                  graphNotLaidOut("a");
                 });
                 // loopCollapser.init();
               });
@@ -1424,6 +1426,8 @@ function highlightUERs(UERtype){
                 renderLoopBoundaries("b");  // mcritweb: issue #69, see the "a" loader
 
                 fnManip.init();
+              }, function() {
+                graphNotLaidOut("b");
               });
               // loopCollapser.init();
             });
@@ -1433,6 +1437,12 @@ function highlightUERs(UERtype){
     d3.select("#loading").classed("hidden", true);
   }
 
+  // mcritweb: a panel whose graph could not be laid out says so where the graph would be
+  function graphNotLaidOut(graph_id) {
+    d3.select("#loading_" + graph_id).classed("hidden", false)
+      .text("This graph of " + cfgPanels[graph_id].graph.nodes().length + " blocks could not be laid out.");
+  }
+
   // mcritweb: dagre's layout takes seconds on a large graph, so it runs in a worker
   // (layout_worker.js, which the single function page uses too) and the page keeps
   // responding meanwhile. Sizing the blocks needs the DOM, so they are measured here first,
@@ -1440,8 +1450,10 @@ function highlightUERs(UERtype){
   // is the graph, sized by dagre-d3's own code, that the renderer would have laid out. Calls
   // back with the layout, as dagre-d3's renderer takes it from its layout, or with
   // undefined when the worker cannot do it, and the graph is then laid out on the page as
-  // before. function_compare.js lays the combined graph out the same way.
-  function layOutGraph(graph, container_id, laidOut) {
+  // before. function_compare.js lays the combined graph out the same way. When dagre itself
+  // fails in the worker (a very large graph overflows its stack), laying the graph out on the
+  // page would fail the same way after freezing it, so notLaidOut is called instead.
+  function layOutGraph(graph, container_id, laidOut, notLaidOut) {
     var measured;
     try {
       measured = measureGraph(graph, container_id);
@@ -1461,8 +1473,8 @@ function highlightUERs(UERtype){
     worker.onmessage = function(event) {
       worker.terminate();
       if (event.data.error) {
-        console.warn("laying the graph out on the page, the layout worker could not", event.data.error);
-        laidOut(undefined);
+        console.warn("the graph could not be laid out", event.data.error);
+        notLaidOut();
         return;
       }
       var answer = event.data.graph;
@@ -3599,19 +3611,45 @@ function highlightUERs(UERtype){
       if (picblockhash) {
         var hash_only = picblockhash.substring(picblockhash.indexOf('x') + 1);
         
-        lookups.push(fetchPicBlockMatches(code, hash_only));
+        // started by runLimited(), a few at a time; bound, since `code` is rebound per block
+        lookups.push(fetchPicBlockMatches.bind(null, code, hash_only));
       }
       codes[i] = code;
     }    
     
-    // mcritweb: lookups are asynchronous and parallel (synchronous XHR is deprecated); render once all settle
+    // mcritweb: lookups are asynchronous (synchronous XHR is deprecated) and at most
+    // PICBLOCK_LOOKUPS_IN_FLIGHT at a time; render once all settle
     var blockCodes = codes;
-    Promise.all(lookups).then(function(){
+    runLimited(lookups, PICBLOCK_LOOKUPS_IN_FLIGHT).then(function(){
       // initialize() replaces `codes` when another graph is loaded; drop this one's late result
       if (blockCodes === codes) {
         renderCodefromGraph();
       }
     });
+  }
+
+  // mcritweb: a large function has one lookup per block, and starting them all at once ran
+  // the browser out of connections: of 1808 lookups for a 5367-block function, 434 failed
+  // with ERR_INSUFFICIENT_RESOURCES and their blocks showed no matches
+  var PICBLOCK_LOOKUPS_IN_FLIGHT = 8;
+
+  // Starts the tasks (functions returning a promise that does not reject) with at most `limit`
+  // of them pending, in order, and resolves once all of them have settled.
+  function runLimited(tasks, limit) {
+    var next = 0;
+    function startNext() {
+      if (next >= tasks.length) {
+        return Promise.resolve();
+      }
+      var task = tasks[next];
+      next += 1;
+      return task().then(startNext, startNext);
+    }
+    var runners = [];
+    for (var i = 0; i < Math.min(limit, tasks.length); i++) {
+      runners.push(startNext());
+    }
+    return Promise.all(runners);
   }
 
   // A failed lookup leaves the block as it is without a picblockhash: no match line.

@@ -86,7 +86,7 @@ Function: {{ function_id }}
   });
 </script>
 
-<div class="container">
+<div class="container-fluid">
   <div class="row">
     <div class="col">
       <h1>Function: {{ function_id }}</h1>
@@ -130,7 +130,7 @@ Function: {{ function_id }}
   </div>
 </div>
 
-<div class="container">
+<div class="container-fluid">
   {% if entry is not none %}
   <div class="accordion accordion-flush mb-3" id="functionAccordion">
     <div class="accordion-item">
@@ -265,7 +265,7 @@ Function: {{ function_id }}
                   </div>
                   {# issue #267: main.js shows this instead of laying out a large graph on load #}
                   <div id="cfgDeferred" class="hidden" style="margin: 20px;">
-                    <p id="cfgDeferredNote" role="status" aria-live="polite" tabindex="-1">This function has <span id="cfgDeferredBlocks"></span> blocks. Its code is on the right; its graph is drawn when asked, since laying out and drawing this many blocks takes a while.</p>
+                    <p id="cfgDeferredNote" role="status" aria-live="polite" tabindex="-1">This function has <span id="cfgDeferredBlocks"></span> blocks. Its code is on the right. At this size the graph shows the function's shape more than its detail, and laying it out takes a while, so it is drawn only when asked.</p>
                     <button type="button" class="btn btn-primary" id="drawGraph">Draw the graph</button>
                   </div>
                   <svg id="graphContainer" data-layout-worker="{{ url_for('static', filename='trace_CFG/layout_worker.js') }}">

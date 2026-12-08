@@ -14,7 +14,7 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
 {% endblock %}
 {% block content %}
 
-<div class="container">
+<div class="container-fluid">
 <span><h1>Function Comparison: {{ format_function_id(function_id_a) }} vs. {{ format_function_id(function_id_b) }}</h1></span>
     <div id="match_score">
         <h2 class="h3">Match Score: <span id="match_score_value"></span>{% if match_result.matched_score is not none %}{{ "%.0f"|format(match_result.matched_score) }}{% else %}n/a{% endif %}
@@ -40,6 +40,10 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
       ("Function B with its CFG", "/functions/%d?with_xcfg=true" % function_id_b),
     ], "match_info = client.getMatchFunctionVs(%d, %d)\nprint(match_info[\"match_entry\"])" % (function_id_a, function_id_b)) }}
 
+    {# above this many blocks on either side the graphs are drawn only when asked: the same
+       limit, for the same reasons, as CFG_DEFERRED_LAYOUT_BLOCKS on the function page (main.js) #}
+    {% set cfg_deferred_layout_blocks = 500 %}
+    {% set cfg_deferred = [entry_a.num_blocks or 0, entry_b.num_blocks or 0]|max > cfg_deferred_layout_blocks %}
     <script type="text/javascript">
     window.onload = function() {
         var js_function_id_a = {{ function_id_a }};
@@ -142,6 +146,14 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
             loadWithDotGraphAndFunctionIdA(js_function_id_a, diff.node_colors)
             loadWithDotGraphAndFunctionIdB(js_function_id_b, diff.node_colors)
         }
+        {% if cfg_deferred %}
+        // too large to be worth drawing on its own: only the button starts the viewer
+        document.getElementById("drawGraphs").addEventListener("click", function () {
+            document.getElementById("cfgDeferred").hidden = true;
+            drawGraphs();
+        });
+        return;
+        {% endif %}
         ["pointerdown", "focusin", "keydown"].forEach(function (type) {
             controls.addEventListener(type, drawGraphs, true);
         });
@@ -188,6 +200,12 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
         <div id="loopAnalysisNote_b" role="status"></div>
     </div>
     <div id="viewer_error" role="alert" hidden style="margin: 20px; color: darkred;">Part of the graph viewer could not be loaded. Reload the page to try again.</div>
+    {% if cfg_deferred %}
+    <div id="cfgDeferred" style="margin: 20px;">
+        <p>These functions have {{ entry_a.num_blocks }} and {{ entry_b.num_blocks }} blocks. At this size their graphs show each function's shape more than its detail, and laying them out takes a while, so they are drawn only when asked.</p>
+        <button type="button" class="btn btn-primary" id="drawGraphs">Draw the graphs</button>
+    </div>
+    {% endif %}
     <div id="xcfg_container">
         <div id="xcfg_left">
             <div id="tooltip_a" class="hidden">
