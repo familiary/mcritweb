@@ -31,6 +31,20 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
+  loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
+  is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
+  function, now it responds in 0.2 s. Above 500 blocks the graph is drawn only when asked: at that
+  size it shows a function's shape more than its detail and takes 10 s and more.
+- The function comparison page loads its graph viewer and block colours only once the graphs come
+  into view, and lays both graphs and the combined one out in a worker, so the page keeps responding
+  (#308, #310, #316, #317). When either function has more than 500 blocks, the graphs are drawn
+  only when asked.
+- Control flow graphs are laid out about three times faster on large functions, with the same
+  result: 5.6 s instead of 21.7 s for a 971-block function. A patch to the vendored dagre builds the
+  graph of each rank in one pass instead of walking the whole graph once per rank (#291).
+- Both function pages use the full window width, as the other data pages do; the graphs were held
+  to 1296 px.
 - The test suite fails on anything pytest 10 will refuse (#343): `PytestRemovedIn10Warning` is an
   error, set in `pyproject.toml`, and the CSRF form lint collects its forms into a list instead of
   handing `parametrize` a generator, which pytest 9 only warns about.
@@ -43,6 +57,18 @@ rather than reconstructing it from the commit log at release time.
   is now equivalent, and `pip install -e ".[dev]"` brings the test and lint tooling, which used
   to arrive as a side effect of `mcrit` and no longer does since MCRIT 1.8.0.
 - The release history moved out of `README.md` into this file; the entries below are unchanged.
+
+### Fixed
+
+- Hovering a block in a function's graph scrolls the code panel to it again; it threw an error on
+  every hover, looking for the comparison page's panel (#269). On the comparison page, a block's
+  tooltip is as wide as its longest instruction and stays inside its pane and the window.
+- A function's block lookups run at most 8 at a time. One per block at once ran the browser out of
+  connections on large functions: on a 5367-block function 434 of 1808 failed, and their blocks
+  showed no matches.
+- A graph dagre cannot lay out (it overflows its stack on very large graphs) is reported on the
+  comparison page, side by side and combined, instead of being laid out again on the page, which
+  froze it for minutes before failing the same way.
 
 ## [1.7.0] - 2026-10-29
 
