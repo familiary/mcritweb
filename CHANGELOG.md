@@ -47,6 +47,9 @@ rather than reconstructing it from the commit log at release time.
   #247, #63). Inline code that needs it runs from `whenReady()`. While the page is still being
   read, a click on a menu, tab, accordion or dialog does nothing; the pickers' searches and the
   pagination, sort and remove links already work.
+- The scripts every page needs, jQuery and Bootstrap included, are fetched once the page has been
+  painted instead of alongside its stylesheets (#313, #63). A press on a menu, dialog or post
+  button before they are in is held and made again once they are.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
