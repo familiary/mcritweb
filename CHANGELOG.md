@@ -57,6 +57,37 @@ rather than reconstructing it from the commit log at release time.
   is now equivalent, and `pip install -e ".[dev]"` brings the test and lint tooling, which used
   to arrive as a side effect of `mcrit` and no longer does since MCRIT 1.8.0.
 - The release history moved out of `README.md` into this file; the entries below are unchanged.
+- Pages weigh less (#126, part of #63). jQuery UI loads only on the cross compare result, its one
+  user, and DataTables is gone: its one call, on the jobs page, matched nothing. Together they were
+  623 KB of render-blocking script and 41 KB of CSS on every page. Bootstrap ships minified and
+  deferred, Font Awesome's stylesheet is cut to the icons the templates draw, and Dropzone loads
+  only when a file is dragged in or an upload page opens. MCRITweb now gzips its stylesheets,
+  scripts and JSON itself for browsers that accept it, so a deployment without a compressing proxy,
+  such as docker-mcrit's NGINX, is no longer sent them uncompressed; downloads, the `/api`
+  passthrough and bodies over 1 MiB are left alone. **Upgrading:** a new setting,
+  `MCRITWEB_COMPRESS_RESPONSES` (default `True`); set it to `False` in `instance/config.py` to leave
+  compression to a proxy.
+- No script in a page's `<head>` holds back the first paint any more (#245, #304). The type-ahead
+  and page-loading scripts and jQuery itself are deferred, and the inline code that needs jQuery
+  runs from `whenReady()`, which waits for it (ADR-0018). A click on a jQuery-driven control before
+  the page has finished loading is not acted on later; it has to be repeated. `/help` loads its
+  screenshots after the first lazily, and gives every screenshot its size, so a `/help#section` link
+  lands on the section.
+- HTML pages are gzipped too, and to make that safe the CSRF token in a page is masked with a fresh
+  random pad on every render, so no two responses carry the same token for a BREACH attack to read
+  out of their lengths (#306). Tokens of pages rendered before the upgrade are still accepted, and
+  the session's token is unchanged. Pages that print another secret are never compressed:
+  `/settings` (the API token) and the admin server page (the registration and backend tokens). Pages
+  are 4 to 15 times smaller on the wire.
+- The icon webfonts are cut to the glyphs the templates draw (#307): the solid face every signed-in
+  page preloads goes from 150,472 to 6,144 bytes, and the icon stylesheet drops the brand-icon rules
+  it kept by mistake. Run `scripts/subset_fontawesome.py` (it needs `fonttools` and `brotli`) after
+  adding an icon; a test fails until then.
+- Bootstrap's stylesheet is cut to the rules a page can match (#309), from 156,958 to 54,459 bytes.
+  Run `scripts/subset_bootstrap.py` after using a Bootstrap class no template used before; a test
+  fails until then.
+- The help page's first screenshot is a 254-colour lossless WebP of 20,670 bytes instead of an
+  88,783-byte PNG (#311).
 
 ### Fixed
 
@@ -69,6 +100,9 @@ rather than reconstructing it from the commit log at release time.
 - A graph dagre cannot lay out (it overflows its stack on very large graphs) is reported on the
   comparison page, side by side and combined, instead of being laid out again on the page, which
   froze it for minutes before failing the same way.
+- WebP images and WOFF2 fonts are served with their types on Python images without
+  `/etc/mime.types`, such as `python:3.12-slim`, where they went out as `application/octet-stream`
+  and, under `nosniff`, were refused by the browser (#311).
 
 ## [1.7.0] - 2026-10-29
 
