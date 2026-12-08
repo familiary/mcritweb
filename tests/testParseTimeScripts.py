@@ -546,8 +546,11 @@ def names_jquery(filename):
 
 
 def test_the_plain_scripts_are_the_expected_ones():
-    """So that the check below cannot pass on an empty list."""
-    assert {"dropzone.js", "trace_CFG/main.js", "trace_CFG/main_duo.js", "trace_CFG/lib/d3.min.js"} <= set(plain_scripts())
+    """So that the check below cannot pass on an empty list. The CFG viewer's scripts
+    were the bulk of these until the function pages started loading them from
+    window.onload, once the graph comes into view (#310, #312): by then the deferred
+    jQuery has run, so they are out of this check's reach and need no place in it."""
+    assert {"dropzone.js", "live_search.js"} <= set(plain_scripts())
 
 
 @pytest.mark.parametrize("filename", plain_scripts())
