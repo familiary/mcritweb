@@ -47,6 +47,9 @@ rather than reconstructing it from the commit log at release time.
   #247, #63). Inline code that needs it runs from `whenReady()`. While the page is still being
   read, a click on a menu, tab, accordion or dialog does nothing; the pickers' searches and the
   pagination, sort and remove links already work.
+- The upload form's code and the family type-ahead's moved out of every page's HTML into
+  `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
+  once instead of with each page: about 10 KB per page (#314, #63).
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block

@@ -79,31 +79,6 @@
 
   {% if not suppress_dropzone_overlay and g.user and g.user.role != 'pending' %}
     {{ submit_or_query_dropzone_js(select_form_type=True, lazy=True) }}
-    <script>
-    whenReady(function(){
-      function showDropModal() {
-        $("#submitFileModal").modal("show");
-      }
-      function clearDropzone(e) {
-        if (!window.Dropzone) { return; }
-        const myDropzone = Dropzone.forElement("#myDropzone");
-        myDropzone.removeAllFiles();
-      }
-
-      $("#submitFileModal").on("hidden.bs.modal", function () {
-          clearDropzone();
-      });
-
-      // the drop overlay is on every page, but Dropzone itself (its script and
-      // stylesheet) is only fetched once a file is actually dragged in - issue #63
-      window.addEventListener('dragover', function(e) {
-        var dt = e.dataTransfer;
-        if (dt.effectAllowed == "copy" || dt.dropEffect == "copy"){
-          mcritLoadDropzone(showDropModal);
-        }
-      });
-    });
-    </script>
   {% endif %}
   {{ clipboard_js() }}
   {% block style %}{% endblock %}
