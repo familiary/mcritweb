@@ -250,7 +250,7 @@ var FunctionCompare = (function () {
     }
     isCombinedLoading = true;
     // a failed load's message goes when the next load starts: its note stands in the same place
-    d3.select("#combined_error").classed("hidden", true);
+    d3.select("#combined_error").classed("hidden", true).text("The combined graph could not be loaded.");
     d3.select("#loading_c").classed("hidden", false);
     d3.xhr(config.combinedUrl).header("Content-Type", "text/plain").get(function (error, result) {
       if (error || !result.responseText) {
@@ -282,10 +282,12 @@ var FunctionCompare = (function () {
             renderCombined(graph, laidOut);
           });
         }, function () {
-          // dagre failed on it: said as for a failed fetch, and the next press tries again
+          // dagre failed on it, as it overflows its stack on a large combined graph; the next
+          // press tries again
           isCombinedLoading = false;
           d3.select("#loading_c").classed("hidden", true);
-          d3.select("#combined_error").classed("hidden", false);
+          d3.select("#combined_error").classed("hidden", false)
+            .text("The combined graph of " + graph.nodes().length + " blocks could not be laid out.");
         });
       });
     });

@@ -364,7 +364,7 @@ def test_a_graph_dagre_cannot_lay_out_is_not_laid_out_again_on_the_page():
     assert re.search(r"if \(event\.data\.error\) \{[^}]*notLaidOut\(\);\s*return;", main_duo)
     for panel in ("a", "b"):
         assert f'graphNotLaidOut("{panel}");' in main_duo
-    assert re.search(r'renderCombined\(graph, laidOut\);\s*\}\);\s*\}, function \(\) \{[^}]*combined_error', function_compare)
+    assert re.search(r'renderCombined\(graph, laidOut\);\s*\}\);\s*\}, function \(\) \{[^}]*combined_error[^}]*could not be laid out', function_compare)
 
 
 def test_the_comparison_page_reports_a_failed_comparison_instead_of_500ing(client, as_role, app, fake_mcrit):
