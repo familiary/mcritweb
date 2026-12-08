@@ -50,6 +50,10 @@ rather than reconstructing it from the commit log at release time.
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).
+- The query, submit and import pages, and the drop overlay on its first drag, load Dropzone
+  minified: `static/dropzone-patched.min.js`, which `scripts/minify_dropzone.py` writes from the
+  patched `static/dropzone.js`, at two thirds of its size (#324, #63). The `dev` extra installs
+  rjsmin for it.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block

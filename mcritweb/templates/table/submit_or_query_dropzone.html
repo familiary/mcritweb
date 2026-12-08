@@ -46,13 +46,13 @@ function handleSliderChange_dropzone(val) {
   {{ dropzone.config(max_file_size=100000000, redirect_view=None, custom_options='autoProcessQueue: false')|replace('Dropzone.options.myDropzone ='|safe, 'window.mcritDropzoneOptions ='|safe) }}
 {% else %}
   {{ dropzone.create(action=target_link) }}
-  <script src="{{ url_for('static', filename='dropzone.js') }}"></script>
+  <script src="{{ url_for('static', filename='dropzone-patched.min.js') }}"></script>
   {{ dropzone.config(max_file_size=100000000, redirect_view=None, custom_options='autoProcessQueue: false') }}
 {% endif %}
   {# what static/upload_form.js needs from the template: where to ask about a dropped
      file, and on the overlay, where Dropzone is fetched from on the first drag #}
   <form id="dropzone-additional-fields-form" data-filename-info="{{ url_for('data.request_filename_info') }}"
-    {%- if lazy %} data-lazy data-dropzone-css="{{ url_for('static', filename='dropzone.min.css') }}" data-dropzone-js="{{ url_for('static', filename='dropzone.js') }}"{% endif %}>
+    {%- if lazy %} data-lazy data-dropzone-css="{{ url_for('static', filename='dropzone.min.css') }}" data-dropzone-js="{{ url_for('static', filename='dropzone-patched.min.js') }}"{% endif %}>
   {% if select_form_type %}
     <div class="container-fluid">
       <div class="form-check form-check-inline col-xs-6" align="left">
