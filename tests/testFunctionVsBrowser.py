@@ -820,14 +820,8 @@ def test_the_combined_graph_is_drawn_where_its_pane_showed_it_loading(browser_pa
     assert thrown == []
 
 
-@pytest.mark.parametrize("worker", ["missing", "failing"])
-def test_without_a_working_worker_the_page_lays_the_graphs_out_itself(browser_page, live_server, thrown, worker):
-    if worker == "missing":
-        browser_page.route("**/static/trace_CFG/layout_worker.js", lambda route: route.fulfill(status=404, body=""))
-    else:
-        browser_page.route("**/static/trace_CFG/layout_worker.js", lambda route: route.fulfill(
-            content_type="application/javascript",
-            body="self.onmessage = function () { self.postMessage({ error: 'injected layout failure' }); };"))
+def test_without_a_working_worker_the_page_lays_the_graphs_out_itself(browser_page, live_server, thrown):
+    browser_page.route("**/static/trace_CFG/layout_worker.js", lambda route: route.fulfill(status=404, body=""))
     drawing = open_and_draw(browser_page, live_server)
     assert all(drawing[panel] != "[[],[]]" for panel in ("a", "b"))
     browser_page.wait_for_function("!document.getElementById('viewCombined').disabled")
@@ -835,6 +829,22 @@ def test_without_a_working_worker_the_page_lays_the_graphs_out_itself(browser_pa
     browser_page.wait_for_selector("#graphContainer_c g.node", state="attached")
     # Chromium logs the missing worker script itself as an error
     assert [error for error in thrown if not error.startswith("Failed to load resource")] == []
+
+
+def test_a_graph_dagre_cannot_lay_out_is_reported_rather_than_laid_out_on_the_page(browser_page, live_server, thrown):
+    """The worker ran and dagre failed in it, as it overflows its stack on a very large
+    graph: the page would fail the same way after freezing, so each panel says so instead."""
+    browser_page.route("**/static/trace_CFG/layout_worker.js", lambda route: route.fulfill(
+        content_type="application/javascript",
+        body="self.onmessage = function () { self.postMessage({ error: 'injected layout failure' }); };"))
+    browser_page.goto(f"{live_server}/data/matches/function/{FUNCTION_A}/{FUNCTION_B}")
+    scroll_to_the_graphs(browser_page)
+    for panel in ("a", "b"):
+        browser_page.wait_for_function(
+            f"!document.getElementById('loading_{panel}').classList.contains('hidden')"
+            f" && document.getElementById('loading_{panel}').textContent.includes('could not be laid out')")
+        assert browser_page.locator(f"#graphContainer_{panel} g.node").count() == 0
+    assert thrown == []
 
 
 # --- the hover, tooltip and edge-click handlers ---------------------------------
