@@ -39,6 +39,10 @@ rather than reconstructing it from the commit log at release time.
   the CSRF token they carry. `/explore/samples` went from 1,822 KB to 368 KB on the wire.
   **Upgrading:** `MCRITWEB_COMPRESS_RESPONSES = False` in `instance/config.py` turns the
   compression off.
+- `autocomplete.js` and `page_loading.js` are deferred, and the manual's screenshots after the
+  first load as they are scrolled to, so none of them holds back the first paint (#245, #63). The
+  screenshots carry their size, so a `/help#section` link lands on its section while they load,
+  and are drawn at their own pixel size instead of 2px narrower.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
