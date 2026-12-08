@@ -86,11 +86,15 @@ def browser_page(app, live_server, make_user):
 
 def open_function(page, live_server, function_id=FUNCTION_A):
     page.goto(f"{live_server}/explore/functions/{function_id}")
+    # the function page loads its graph viewer once the graph comes into view (#312)
+    page.evaluate("document.getElementById('xcfg_top').scrollIntoView()")
     page.wait_for_selector("#graphContainer g.node", state="attached")
 
 
 def open_comparison(page, live_server):
     page.goto(f"{live_server}/data/matches/function/{FUNCTION_A}/{FUNCTION_B}")
+    # the comparison draws its graphs once they come into view (#308)
+    page.evaluate("document.getElementById('xcfg_container').scrollIntoView()")
     for panel in ("a", "b"):
         page.wait_for_selector(f"#graphContainer_{panel} g.node", state="attached")
 
