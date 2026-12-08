@@ -31,6 +31,14 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- Every page loads less (#126, #63). jQuery UI is loaded only by the cross compare, the one page
+  that uses it, and DataTables is gone: its one call matched no table. Bootstrap's stylesheet
+  ships minified and its script deferred, Font Awesome is cut to the icons the templates use, and
+  Dropzone is fetched on the first drag instead of with every page. Stylesheets, scripts, JSON and
+  SVG leave gzipped, for deployments without a compressing proxy; HTML pages do not, because of
+  the CSRF token they carry. `/explore/samples` went from 1,822 KB to 368 KB on the wire.
+  **Upgrading:** `MCRITWEB_COMPRESS_RESPONSES = False` in `instance/config.py` turns the
+  compression off.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
