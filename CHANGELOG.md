@@ -43,6 +43,10 @@ rather than reconstructing it from the commit log at release time.
   first load as they are scrolled to, so none of them holds back the first paint (#245, #63). The
   screenshots carry their size, so a `/help#section` link lands on its section while they load,
   and are drawn at their own pixel size instead of 2px narrower.
+- jQuery is deferred too, so no script in a page's `<head>` holds back the first paint (#304,
+  #247, #63). Inline code that needs it runs from `whenReady()`. While the page is still being
+  read, a click on a menu, tab, accordion or dialog does nothing; the pickers' searches and the
+  pagination, sort and remove links already work.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
