@@ -74,6 +74,14 @@ on the search page and on the family, sample and function listings. An exact hit
 listed once, at the top of the first page of results; paging onwards shows the text hits
 alone.
 
+On a sample's page, the family list, the sample list and a family's page, the table
+follows the search box as you type: it updates once you pause, without reloading the
+page, and Enter still loads the page as before. On a sample's page a term that is only a
+hex number, such as `0x6840`, finds the function at that offset, as `offset:0x6840` does;
+any other term is searched as typed, so a part of a name finds the functions with that
+name. The function list and the combined search page wait for Enter, for the reason
+below.
+
 The result tables can be sorted by clicking a column header.
 The sort order you last chose is remembered separately for families, samples, and functions, and stays in effect for the rest of your browser session - a new search or a return to one of the lists keeps it, while logging out clears it.
 A link that already carries sort parameters always wins over the remembered order, so a shared URL shows everyone the same table.
@@ -140,7 +148,7 @@ The page is organized in collapsible sections:
 * **Function Info**: sample and family, offset, name and labels, size, PicHash with how many families/samples/functions share it, and whether a MinHash has been calculated for the function.
 * **MinHash & Shingles**: the MinHash signature itself and, if the backend tracks it (`MINHASH_TRACK_SHINGLES`), which shingler produced how many of its slots.
 * **Basic Blocks & PicBlockHashes**: the basic blocks the backend indexed with their PicBlockHash.
-* **Control Flow Graph**: the CFG, with the occurrence of every basic block across the database listed next to it.
+* **Control Flow Graph**: the CFG, with the occurrence of every basic block across the database listed next to it. Above 250 blocks the code is shown first and the graph follows; above 500 blocks it is drawn only when you press *Draw the graph*, since at that size it shows the function's shape more than its detail and takes a while to lay out.
 
 ![The MinHash and basic block sections](images/function_sections.png "The MinHash and basic block sections")
 
@@ -161,7 +169,15 @@ The API usage lists the requests that fetch the same data through the API passth
 
 #### Statistics
 
-Provides a short numerical summary of the MCRIT database contents.
+Provides a short summary of the MCRIT installation and its database contents:
+
+* **Versions**: MCRITweb, the MCRIT backend, the mcrit client library MCRITweb talks to the backend with, and the SMDA version the backend disassembles with.
+* **Corpus**: how many families, samples, functions and unique PicHashes the database holds.
+* **Index**: the storage, the number of MinHash bands, the oldest SMDA whose MinHashes are still comparable, and the database revision with the time of its last change.
+* **Maintenance**: samples whose hashes an older SMDA produced and that a maintenance job under *Server Management* can redo, or a storage migration still to run on the backend. When nothing is due, it says so.
+* **Escaper fingerprints**: per architecture, how the backend escapes instructions before hashing them. MinHashes are only comparable between functions escaped the same way.
+
+A value the backend reports that the page has no label for is listed under *Other*.
 
 ### Analyze
 
@@ -333,6 +349,7 @@ This also allows to select a match, for which a BinDiff-like function comparison
 
 Here, blue indicates PIC matches (solid blue is indexed, light blue ad-hoc matched), green indicates a full match, yellow orange a partial match and red diversion that was too strong to be matched.
 
+When either function has more than 500 blocks, the graphs are drawn only when you press *Draw the graphs*.
 The two graphs are panned and zoomed together while *Sync graphs* is ticked, so that corresponding regions stay next to each other.
 Hovering a basic block outlines the blocks it was matched to on the other side, and clicking it centers the other graph on its first match.
 
@@ -417,6 +434,7 @@ The user settings page allows user to edit their preferences.
 On the home screen, name and registration date for the user are shown.
 If the user has access level contributor or administrator, it further shows an apitoken.
 This token can be used for API passthrough, using the MCRIT Web front-end as a relay when using the MCRIT python client to interact with (normally not exposed) MCRIT server.
+A token issued before MCRITweb 1.5.0 has only 32 characters; the settings page marks it as deprecated and asks you to regenerate it, since a deployment may be configured to refuse such tokens.
 
 ![An example for the user information](images/user_info.png "An example for the user information")
 
