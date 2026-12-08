@@ -47,6 +47,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
 logging.disable(logging.CRITICAL)
 
 TEMPLATE_ROOT = pathlib.Path(__file__).resolve().parents[1] / "mcritweb" / "templates"
+STATIC_ROOT = TEMPLATE_ROOT.parent / "static"
 BASE = TEMPLATE_ROOT / "base.html"
 
 #: assets base.html must not load, and where they belong instead
@@ -90,6 +91,13 @@ def code_of(path):
 
 def templates_containing(needle):
     return {path.name for path in TEMPLATE_ROOT.rglob("*.html") if needle in code_of(path)}
+
+
+@pytest.mark.parametrize("asset", ["jquery.dataTables.min.js", "dataTables.bootstrap5.min.js", "dataTables.bootstrap5.min.css"])
+def test_datatables_is_not_shipped(asset):
+    """Nothing loads DataTables any more, and unlike all.css or the full Bootstrap build it
+    is no subset's source, so the files went with it (#63's first item)."""
+    assert not (STATIC_ROOT / asset).exists()
 
 
 @pytest.mark.parametrize("asset", RETIRED)
@@ -314,8 +322,9 @@ if __name__ == "__main__":
 
 @pytest.mark.parametrize("name", ["single_function.html", "result_compare_function_vs.html"])
 def test_the_graph_libraries_stay_out_of_the_head(name):
-    """d3, dagre-d3 and graphlib are only used by the CFG scripts at the end of the page
-    and by window.onload; loaded from the style block they blocked the first paint."""
+    """d3, dagre-d3 and graphlib are only used by the graph viewer, which the page loads
+    from window.onload once the graph comes into view; loaded from the style block they
+    blocked the first paint."""
     code = code_of(TEMPLATE_ROOT / name)
     style = re.search(r"{%\s*block style\s*%}(.*?){%\s*endblock\s*%}", code, re.S).group(1)
     assert "trace_CFG/lib/" not in style
