@@ -16,6 +16,11 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- A function's page has a "Referenced APIs" section listing the APIs the function references, each
+  with the offset of the referencing instruction, its library and its name (#350). SMDA takes them
+  from a file's import table; for a memory dump the backend resolves them only when it has an
+  ApiScout WinAPI database (`MCRIT_API_COLLECTION_FILES`). Names come from the analysed binary and
+  are shown escaped.
 - Pushing a `vX.Y.Z` tag now cuts the release. The workflow refuses to continue unless the tag
   matches `pyproject.toml`, `CHANGELOG.md` has a section for it, the commit is on `master` and CI
   passed there; it then builds the sdist and wheel, checks their metadata, installs the wheel into a
