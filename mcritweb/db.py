@@ -341,6 +341,16 @@ def why_account_kept(user_id):
     return _why_kept(get_db(), user_id)
 
 
+def why_role_kept(user_id):
+    """Why this account's role cannot be changed, or None: what the users page explains
+    instead of offering the role menu. change_role asks again under the write lock.
+
+    It asks about a change to a role other than admin. Only the root account is refused
+    a change to admin, and it is refused every change, so the answer holds for each role
+    the menu offers."""
+    return _why_kept(get_db(), user_id, new_role="visitor")
+
+
 def _under_write_lock(change):
     """Run change(database) holding SQLite's write lock from its first read to the commit.
 
