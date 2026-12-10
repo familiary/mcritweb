@@ -66,9 +66,10 @@
 
      The same ordering is why Bootstrap is loaded below {% block style %} rather than
      here. Bootstrap 5.0.2 defines its jQuery plugins as it runs, once the document has
-     been parsed - which it has, by the time a deferred script runs - and jQuery UI has a
-     `.tooltip()` and a `.button()` of its own, so whichever of the two runs last owns
-     those names. It has to be Bootstrap: copy_to_clipboard asks
+     been parsed - which it has, by the time a deferred script runs - and a page's own
+     plugin can define the same names: the full jQuery UI build has a `.tooltip()` and a
+     `.button()` (the sortable cut the cross compare loads has neither), so whichever
+     runs last owns those names. It has to be Bootstrap: copy_to_clipboard asks
      `bootstrap.Tooltip.getInstance()` for the tooltip that `.tooltip()` built. A library
      loaded *lazily*, after the page is up, would run after Bootstrap whatever the order
      of the tags, and take the names. See ADR-0015. #}
@@ -81,31 +82,6 @@
 
   {% if not suppress_dropzone_overlay and g.user and g.user.role != 'pending' %}
     {{ submit_or_query_dropzone_js(select_form_type=True, lazy=True) }}
-    <script>
-    whenReady(function(){
-      function showDropModal() {
-        $("#submitFileModal").modal("show");
-      }
-      function clearDropzone(e) {
-        if (!window.Dropzone) { return; }
-        const myDropzone = Dropzone.forElement("#myDropzone");
-        myDropzone.removeAllFiles();
-      }
-
-      $("#submitFileModal").on("hidden.bs.modal", function () {
-          clearDropzone();
-      });
-
-      // the drop overlay is on every page, but Dropzone itself (its script and
-      // stylesheet) is only fetched once a file is actually dragged in - issue #63
-      window.addEventListener('dragover', function(e) {
-        var dt = e.dataTransfer;
-        if (dt.effectAllowed == "copy" || dt.dropEffect == "copy"){
-          mcritLoadDropzone(showDropModal);
-        }
-      });
-    });
-    </script>
   {% endif %}
   {{ clipboard_js() }}
   {% block style %}{% endblock %}
