@@ -23,6 +23,7 @@ import threading
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from conftest import session_cookie_for
 from fixtureData import job_id_of
 from testAccessibility import ADMIN_PAGES, ANONYMOUS_PAGES, CONTRIBUTOR_PAGES, VISITOR_PAGES
 from werkzeug.serving import make_server
@@ -86,7 +87,7 @@ def open_as(app, browser, make_user):
         user_id = make_user(role="admin" if role == "anonymous" else role)
         context = browser.new_context()
         if role != "anonymous":
-            cookie = app.session_interface.get_signing_serializer(app).dumps({"user_id": user_id})
+            cookie = session_cookie_for(app, user_id)
             context.add_cookies([{"name": app.config["SESSION_COOKIE_NAME"], "value": cookie, "domain": "127.0.0.1", "path": "/"}])
         page = context.new_page()
         page.set_default_timeout(SCRIPT_TIMEOUT_MS)
@@ -146,6 +147,24 @@ def test_the_cross_compare_keeps_both_libraries(open_as, live_server):
     assert page.evaluate(f"""() => Array.from(document.querySelectorAll('{target} [data-toggle="tooltip"]'))
         .every(element => bootstrap.Tooltip.getInstance(element) !== null)""")
     assert page.evaluate(f"() => document.querySelectorAll('{target} [data-toggle=\"tooltip\"]').length") > 0
+    assert page.errors == []
+
+
+def test_a_sample_dragged_in_the_list_moves(open_as, live_server):
+    """What jQuery UI is loaded for, done with the mouse: the first sample dragged below the
+    second swaps the two."""
+    page = ready(open_as("visitor"), f"{live_server}/data/result/{job_id_of('cross_compare')}")
+    order = """() => Array.from(document.querySelectorAll('#sortable li'), item => item.textContent.split(' ')[0])"""
+    before = page.evaluate(order)
+    assert len(before) >= 2
+    first, second = (page.locator("#sortable li").nth(index).bounding_box() for index in (0, 1))
+    x, y = first["x"] + 10, first["y"] + first["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for step in range(1, 11):
+        page.mouse.move(x, y + (second["y"] + second["height"] - y) * step / 10 + 2)
+    page.mouse.up()
+    assert page.evaluate(order) == [before[1], before[0], *before[2:]]
     assert page.errors == []
 
 
@@ -386,4 +405,32 @@ def test_a_search_keeps_the_pickers_state(held_back, live_server, picker, when):
     for name, value in carried.items():
         assert parameters.get(name) == [value], f"{name} in {page.url}"
     assert dropped is None or dropped not in parameters, page.url
+    assert page.errors == []
+
+
+def test_the_slider_label_follows_the_slider_moved_before_the_scripts_are_in(held_back, live_server):
+    """The label beside the upload form's minhash slider follows it before the upload
+    form's script has run, and after: its handler stays in the template, which is all it
+    needs."""
+    page, release = held_back("contributor")
+    page.goto(f"{live_server}/analyze/query", wait_until="commit")
+    page.wait_for_selector("#minhashBandRange_dropzone")
+    page.eval_on_selector("#minhashBandRange_dropzone", "range => { range.value = 0; range.dispatchEvent(new Event('input')); }")
+    assert page.inner_text("#minhashBandRange-currentSelection_dropzone").strip() == "Off"
+    release()
+
+    page.eval_on_selector("#minhashBandRange_dropzone", "range => { range.value = 3; range.dispatchEvent(new Event('input')); }")
+    assert page.inner_text("#minhashBandRange-currentSelection_dropzone").strip() == "Complete"
+    assert page.errors == []
+
+
+def test_a_page_that_includes_the_family_type_ahead_twice_attaches_it_once(open_as, live_server):
+    """A listing includes js/ac_family_names.html for its edit modals and again with the
+    drop overlay's form, so static/family_names.js runs twice there. The type-ahead is on
+    the overlay's family field once."""
+    page = open_as("contributor")
+    ready(page, f"{live_server}/explore/samples")
+    assert page.eval_on_selector_all('script[src$="/static/family_names.js"]', "tags => tags.length") == 2
+    assert page.eval_on_selector("#family", "field => field.dataset.familyAutocomplete") == "attached"
+    assert page.eval_on_selector("#family", "field => field.parentElement.querySelectorAll('.dropdown-menu').length") == 1
     assert page.errors == []
