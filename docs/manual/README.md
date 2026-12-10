@@ -148,6 +148,7 @@ The page is organized in collapsible sections:
 * **Function Info**: sample and family, offset, name and labels, size, PicHash with how many families/samples/functions share it, and whether a MinHash has been calculated for the function.
 * **MinHash & Shingles**: the MinHash signature itself and, if the backend tracks it (`MINHASH_TRACK_SHINGLES`), which shingler produced how many of its slots.
 * **Basic Blocks & PicBlockHashes**: the basic blocks the backend indexed with their PicBlockHash.
+* **Referenced APIs**: the APIs the function references, each with the offset of the referencing instruction, its library and its name. SMDA takes them from the import table of a file; for a memory dump the MCRIT backend resolves them only when it has been given an ApiScout WinAPI database (`MCRIT_API_COLLECTION_FILES`). A function whose disassembly the backend did not keep has none to show.
 * **Control Flow Graph**: the CFG, with the occurrence of every basic block across the database listed next to it. Above 250 blocks the code is shown first and the graph follows; above 500 blocks it is drawn only when you press *Draw the graph*, since at that size it shows the function's shape more than its detail and takes a while to lay out.
 
 ![The MinHash and basic block sections](images/function_sections.png "The MinHash and basic block sections")
@@ -440,6 +441,10 @@ A token issued before MCRITweb 1.5.0 has only 32 characters; the settings page m
 ![An example for the user information](images/user_info.png "An example for the user information")
 
 Additionally, users with level contributor and above can also change their username and password.
+Changing the password logs the account out in every other browser; logging out logs it out everywhere, this browser included.
+Logging out leaves the API token as it is, so a token that may have been copied has to be replaced with the button next to it.
+
+Under "Delete account", every user can delete their own account by typing their password again. This removes the username, password, API token and preferences from MCRIT Web, signs the account out in every browser, and cannot be undone. Samples and families you added and jobs you started stay on the MCRIT backend, where a job can still show the username it was requested under. A wrong password counts towards the same limit as a failed login. The first account registered on an instance cannot be deleted, by its owner or by an admin: it stays an administrator, so that the instance always has one. For the same reason the only administrator left can neither be deleted nor given another role, and the only account left cannot be deleted either, since the next registration would make whoever sends it an administrator.
 
 All users with level visitor or above can also set a number of filter preferences, that are automatically applied to all matching results.
 

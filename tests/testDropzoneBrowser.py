@@ -1,8 +1,9 @@
 #!/usr/bin/python
 """The drop overlay's Dropzone, loaded on the first drag (issue #63), in a browser.
 
-It has to be the project's patched `static/dropzone.js`: stock Dropzone sends no head of
-the file, and the submit form is pre-filled from that head. The browser tests need
+It has to be the project's patched Dropzone, `static/dropzone-patched.min.js` written from
+`static/dropzone.js`: stock Dropzone sends no head of the file, and the submit form is
+pre-filled from that head. The browser tests need
 playwright with a chromium build; without either they skip, as in CI.
 """
 
@@ -13,6 +14,7 @@ import threading
 import unittest
 
 import pytest
+from conftest import session_cookie_for
 
 LOG = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
@@ -27,10 +29,8 @@ def fake_mcrit(corpus_mcrit):
 
 
 def session_cookie_value(app, user_id):
-    from flask.sessions import SecureCookieSessionInterface
-
-    serializer = SecureCookieSessionInterface().get_signing_serializer(app)
-    return serializer.dumps({"user_id": user_id})
+    # the session mark #323 requires, as `log_in_as` puts it in a test client's session
+    return session_cookie_for(app, user_id)
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def test_a_failed_load_is_tried_again_and_waiting_callers_are_queued_once(app, l
     with sync_api.sync_playwright() as playwright:
         browser, page = open_samples_page(playwright, app, live_url, user_id)
         try:
-            page.route("**/static/dropzone.js", serve_dropzone)
+            page.route("**/static/dropzone-patched.min.js", serve_dropzone)
             page.goto(live_url + "/explore/samples")
             page.wait_for_load_state("load")
             page.evaluate("() => { window.calls = 0; window.count = () => window.calls++; mcritLoadDropzone(window.count); }")
