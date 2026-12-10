@@ -35,8 +35,8 @@ rather than reconstructing it from the commit log at release time.
   login. The first account registered cannot delete itself, as an admin cannot delete it either: it
   is the administrator the instance always keeps, and so is an admin when no other account holds the
   role, in case that account was demoted or removed in the database. The admin users page no longer
-  deletes or demotes those accounts either, and says why. Samples, families and jobs stay on the
-  backend.
+  deletes or demotes those accounts either, nor offers to in their menus, and says why there.
+  Samples, families and jobs stay on the backend.
 
 ### Changed
 

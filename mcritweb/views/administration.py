@@ -239,9 +239,23 @@ def users(tab = None):
     # nothing used to tell anyone about them - issue #250. The template marks the rows
     # and offers a regenerate-all action for the ones nobody has moved on yet.
     legacy_token_user_ids = {user_info.user_id for user_info in g.all_users if is_legacy_apitoken(user_info.apitoken)}
-    if tab is None:
-        return render_template("users.html", active='all', legacy_token_user_ids=legacy_token_user_ids)
-    return render_template("users.html", active=tab, legacy_token_user_ids=legacy_token_user_ids)
+    # the menu leaves out the role changes and the delete that db.change_role and
+    # db.delete_user would refuse, and says why instead
+    kept = {}
+    for user_info in g.all_users:
+        role_kept = db.why_role_kept(user_info.user_id)
+        delete_kept = db.why_account_kept(user_info.user_id)
+        if role_kept or delete_kept:
+            kept[user_info.user_id] = (role_kept, delete_kept, KEPT_NOTES.get(delete_kept or role_kept))
+    return render_template("users.html", active=tab or 'all', legacy_token_user_ids=legacy_token_user_ids, kept=kept)
+
+
+#: What the users page says in place of the actions db.KEPT_* leaves out.
+KEPT_NOTES = {
+    db.KEPT_ROOT: "The first account registered keeps its role and cannot be deleted.",
+    db.KEPT_LAST_ADMIN: "The only administrator keeps its role and cannot be deleted.",
+    db.KEPT_LAST_ACCOUNT: "The only account left cannot be deleted.",
+}
 
 
 def get_users():

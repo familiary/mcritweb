@@ -12,6 +12,7 @@ import re
 
 import pytest
 
+from mcritweb import db
 from mcritweb.views.authentication import KNOWN_ROLES
 
 LOG = logging.getLogger(__name__)
@@ -60,3 +61,42 @@ def test_the_tab_url_shows_its_pane_and_every_pane_fades(client, as_role, path, 
     assert sorted(tab for _, tab, _ in tabs) == sorted([*PANE_ROLE, "all"])
     for classes, tab, selected in tabs:
         assert ("active" in classes.split(), selected) == ((True, "true") if tab == active else (False, "false")), tab
+
+
+def actions_offered(html, user_id):
+    """The actions `user_id`'s menus offer, across the panes listing it, and their notes."""
+    rows = [row for row in html.split("<tr")[1:] if f'scope="row">{user_id}</th>' in row]
+    assert rows
+    posts = {post for row in rows for post in re.findall(r'data-post="/admin/(change_user_role|delete_user)/', row)}
+    notes = {note for row in rows for note in re.findall(r'class="dropdown-item-text[^"]*">([^<]*)<', row)}
+    return posts, notes
+
+
+def test_the_menu_leaves_out_what_the_server_refuses_and_says_why(app, client, as_role, make_user):
+    """The first account and the last admin were offered "Change role" and "Delete User",
+    which db.change_role and db.delete_user refuse (#328)."""
+    root = as_role("admin")
+    other_admin = make_user(role="admin", username="other_admin")
+    contributor = make_user(role="contributor")
+
+    html = client.get("/admin/users/").get_data(as_text=True)
+
+    assert actions_offered(html, root) == (set(), {"The first account registered keeps its role and cannot be deleted."})
+    assert actions_offered(html, other_admin)[0] == {"change_user_role", "delete_user"}
+    assert actions_offered(html, contributor)[0] == {"change_user_role", "delete_user"}
+
+
+def test_the_last_admin_is_offered_neither(app, client, as_role, make_user):
+    """With the first account demoted by hand, the one admin left is the one kept."""
+    root = make_user(role="admin", username="root")
+    last_admin = as_role("admin")
+    with app.app_context():
+        connection = db.get_db()
+        connection.execute("UPDATE user SET role = 'contributor' WHERE id = ?", (root,))
+        connection.commit()
+
+    html = client.get("/admin/users/").get_data(as_text=True)
+
+    assert actions_offered(html, last_admin) == (set(), {"The only administrator keeps its role and cannot be deleted."})
+    # still the first account, which keeps every role it is given
+    assert actions_offered(html, root) == (set(), {"The first account registered keeps its role and cannot be deleted."})
