@@ -1,8 +1,9 @@
 #!/usr/bin/python
 """The drop overlay's Dropzone, loaded on the first drag (issue #63), in a browser.
 
-It has to be the project's patched `static/dropzone.js`: stock Dropzone sends no head of
-the file, and the submit form is pre-filled from that head. The browser tests need
+It has to be the project's patched Dropzone, `static/dropzone-patched.min.js` written from
+`static/dropzone.js`: stock Dropzone sends no head of the file, and the submit form is
+pre-filled from that head. The browser tests need
 playwright with a chromium build; without either they skip, as in CI.
 """
 
@@ -77,7 +78,7 @@ def test_a_failed_load_is_tried_again_and_waiting_callers_are_queued_once(app, l
     with sync_api.sync_playwright() as playwright:
         browser, page = open_samples_page(playwright, app, live_url, user_id)
         try:
-            page.route("**/static/dropzone.js", serve_dropzone)
+            page.route("**/static/dropzone-patched.min.js", serve_dropzone)
             page.goto(live_url + "/explore/samples")
             page.wait_for_load_state("load")
             page.evaluate("() => { window.calls = 0; window.count = () => window.calls++; mcritLoadDropzone(window.count); }")

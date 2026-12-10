@@ -37,6 +37,10 @@ rather than reconstructing it from the commit log at release time.
 - The cross compare loads jQuery UI cut down to its sortable widget and what that is built on,
   76 KB of the full build's 529 KB (#315, #63). `scripts/subset_jquery_ui.py` writes it from the
   vendored build.
+- The query, submit and import pages, and the drop overlay on its first drag, load Dropzone
+  minified: `static/dropzone-patched.min.js`, which `scripts/minify_dropzone.py` writes from the
+  patched `static/dropzone.js`, at two thirds of its size (#324, #63). The `dev` extra installs
+  rjsmin for it.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
