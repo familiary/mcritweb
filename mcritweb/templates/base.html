@@ -49,12 +49,12 @@
      for them only: called after DOMContentLoaded it would wait for an event that has
      already fired. See ADR-0018; tests/testParseTimeScripts.py fails on a `$` that
      runs while the page parses. #}
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     function whenReady(fn) {
       document.addEventListener("DOMContentLoaded", function () { jQuery(fn); });
     }
   </script>
-  <script defer src="{{ url_for('static', filename='jquery.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='jquery.js') }}"></script>
   {# DataTables and jQuery UI used to be here: 623 KB of render-blocking JavaScript and
      41 KB of CSS, on every page, for two calls.
 
@@ -76,9 +76,9 @@
   {# `defer`: nothing below is called while the page parses. post_action.js and
      page_loading.js only listen for events, and every `new Autocomplete` waits for
      DOMContentLoaded. See issue #63. #}
-  <script defer src="{{ url_for('static', filename='post_action.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='page_loading.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='autocomplete.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='post_action.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='page_loading.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='autocomplete.js') }}"></script>
 
   {% if not suppress_dropzone_overlay and g.user and g.user.role != 'pending' %}
     {{ submit_or_query_dropzone_js(select_form_type=True, lazy=True) }}
@@ -88,7 +88,7 @@
   {# below the block, so that it runs after a page's own deferred jQuery plugins - see
      above. Its declarative behaviour and its jQuery plugins are in place before
      DOMContentLoaded, and so before any whenReady handler. #}
-  <script defer src="{{ url_for('static', filename='bootstrap-5.0.2-dist/js/bootstrap.bundle.min.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='bootstrap-5.0.2-dist/js/bootstrap.bundle.min.js') }}"></script>
 </head>
 <body style="font-family: sans-serif">
   <header>

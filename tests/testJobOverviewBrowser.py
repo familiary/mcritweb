@@ -128,7 +128,7 @@ def test_an_idle_tick_does_not_reload(browser_page, live_server, backend):
 def test_progress_alone_is_updated_in_place(browser_page, live_server, backend):
     browser_page.route(f"**/data/jobs/{PARENT_JOB_ID}/status", lambda route: route.fulfill(status=200, content_type="application/json", body=status(progress=0.5)))
     traffic = open_overview(browser_page, live_server)
-    browser_page.wait_for_function("document.getElementById('job-progress').textContent.trim() === '50.00%'")
+    browser_page.wait_for_function("() => document.getElementById('job-progress').textContent.trim() === '50.00%'")
 
     assert traffic.loads == 1
 
