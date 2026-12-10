@@ -34,6 +34,9 @@ rather than reconstructing it from the commit log at release time.
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).
+- The cross compare loads jQuery UI cut down to its sortable widget and what that is built on,
+  76 KB of the full build's 529 KB (#315, #63). `scripts/subset_jquery_ui.py` writes it from the
+  vendored build.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
