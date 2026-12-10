@@ -57,7 +57,7 @@ def test_the_drop_zone_is_as_wide_before_dropzone_has_filled_it_as_after(app, li
                 context.add_cookies([{"name": app.config["SESSION_COOKIE_NAME"], "value": cookie, "domain": "127.0.0.1", "path": "/"}])
                 page = context.new_page()
                 if held_back:
-                    page.route("**/static/dropzone.js", lambda route: route.abort())
+                    page.route("**/static/dropzone-patched.min.js", lambda route: route.abort())
                 page.goto(live_server + path)
                 if not held_back:
                     page.wait_for_selector("#myDropzone .dz-message")
