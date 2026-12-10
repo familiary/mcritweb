@@ -42,6 +42,15 @@ rather than reconstructing it from the commit log at release time.
   role, in case that account was demoted or removed in the database. The admin users page no longer
   deletes or demotes those accounts either, and says why. Samples, families and jobs stay on the
   backend.
+- Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
+  account, a table of what its role may do here, the jobs and the sample submissions the backend
+  recorded under the username, the query uploads this instance kept for the account (an admin sees
+  everyone's), and, for a role the API accepts, the API token behind a "Show token" button with
+  `mcrit` and `curl` examples. The token is fetched from `POST /admin/show_apitoken`, which answers
+  only the caller's own token, and is never written into the page. The `/api/jobs` passthrough
+  forwards `username` and gains `jobs/count`. **Upgrading:** the `query_upload` table gains a
+  `user_id` column on the first start; uploads kept before it have no owner, so they show on no
+  one's profile but an admin's.
 
 ### Changed
 

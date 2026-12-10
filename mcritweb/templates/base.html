@@ -164,7 +164,7 @@
           {% endif %}
           <hr class="dropdown-divider">
         {% endif %}
-        <a class="dropdown-item" href="{{ url_for('index') }}">View profile</a>
+        <a class="dropdown-item" href="{{ url_for('authentication.profile') }}">View profile</a>
         <a class="dropdown-item" href="{{ url_for('authentication.settings') }}">Settings</a>
         {# a form, since logging out ends the account's sessions everywhere (#284) #}
         <form method="post" action="{{ url_for('authentication.logout') }}">

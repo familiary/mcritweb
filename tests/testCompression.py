@@ -52,7 +52,9 @@ SECRET_VIEWS = {"mcritweb.views.authentication.settings": "settings.html",
 #: whether one is asked for
 NOT_SECRETS = {"register.html": {"query_token", "proposed_registration_token", "is_registration_token_required"},
                # #254: who still holds a legacy token, and the button that rotates them
-               "users.html": {"legacy_token_user_ids", "admin.regenerate_legacy_apitokens"}}
+               "users.html": {"legacy_token_user_ids", "admin.regenerate_legacy_apitokens"},
+               # #347: the profile fetches the token on a click and never prints it
+               "profile.html": {"admin.regenerate_apitoken", "admin.show_apitoken", "legacy_apitoken", "show_apitoken.js"}}
 #: a {{ }} or {% %} block, wherever a token can be printed from: directly, through a macro,
 #: a subscript or a variable set first. What it finds are names with "token" in them; the
 #: views hand templates the user and server records, whose fields are printed by name.
