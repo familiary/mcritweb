@@ -115,6 +115,8 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
+  it swaps in, now runs its callback; it waited for an event that had already fired.
 - Hovering a block in a function's graph scrolls the code panel to it again; it threw an error on
   every hover, looking for the comparison page's panel (#269). On the comparison page, a block's
   tooltip is as wide as its longest instruction and stays inside its pane and the window.

@@ -434,3 +434,18 @@ def test_a_page_that_includes_the_family_type_ahead_twice_attaches_it_once(open_
     assert page.eval_on_selector("#family", "field => field.dataset.familyAutocomplete") == "attached"
     assert page.eval_on_selector("#family", "field => field.parentElement.querySelectorAll('.dropdown-menu').length") == 1
     assert page.errors == []
+
+
+#: whenReady from a script that runs after DOMContentLoaded, as one live_search.js runs in the
+#: content it swaps in; rejected after three seconds rather than left waiting for an event that
+#: has fired already
+WHEN_READY_LATE = """() => new Promise((resolve, reject) => {
+    whenReady(() => resolve(typeof bootstrap));
+    setTimeout(() => reject(new Error("whenReady never called back")), 3000);
+})"""
+
+
+def test_when_ready_after_domcontentloaded_runs_at_once(open_as, live_server):
+    page = ready(open_as("visitor"), f"{live_server}/explore/samples")
+    assert page.evaluate(WHEN_READY_LATE) == "object"
+    assert page.errors == []
