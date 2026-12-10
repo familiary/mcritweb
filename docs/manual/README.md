@@ -6,7 +6,7 @@ This document outlines the different functionalities of the MCRIT web frontend.
 
 After installation (e.g. via docker) and when starting MCRIT Web for the first time, you will be greeted with the following screen:
 
-![initial setup and registration for admin user](images/first_login.png "initial setup and registration for admin user")
+![initial setup and registration for admin user](images/first_login.webp "initial setup and registration for admin user")
 
 You will need to register your primary user first, which will automatically be assigned the `admin` role and have maximimum access rights.
 It can also never be degraded from `admin`.
@@ -151,7 +151,7 @@ The page is organized in collapsible sections:
 * **Function Info**: sample and family, offset, name and labels, size, PicHash with how many families/samples/functions share it, and whether a MinHash has been calculated for the function.
 * **MinHash & Shingles**: the MinHash signature itself and, if the backend tracks it (`MINHASH_TRACK_SHINGLES`), which shingler produced how many of its slots.
 * **Basic Blocks & PicBlockHashes**: the basic blocks the backend indexed with their PicBlockHash.
-* **Control Flow Graph**: the CFG, with the occurrence of every basic block across the database listed next to it.
+* **Control Flow Graph**: the CFG, with the occurrence of every basic block across the database listed next to it. Above 250 blocks the code is shown first and the graph follows; above 500 blocks it is drawn only when you press *Draw the graph*, since at that size it shows the function's shape more than its detail and takes a while to lay out.
 
 ![The MinHash and basic block sections](images/function_sections.png "The MinHash and basic block sections")
 
@@ -366,6 +366,7 @@ This also allows to select a match, for which a BinDiff-like function comparison
 
 Here, blue indicates PIC matches (solid blue is indexed, light blue ad-hoc matched), green indicates a full match, yellow orange a partial match and red diversion that was too strong to be matched.
 
+When either function has more than 500 blocks, the graphs are drawn only when you press *Draw the graphs*.
 The two graphs are panned and zoomed together while *Sync graphs* is ticked, so that corresponding regions stay next to each other.
 Hovering a basic block outlines the blocks it was matched to on the other side, and clicking it centers the other graph on its first match.
 

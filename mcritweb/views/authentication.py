@@ -11,6 +11,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
+from mcritweb.compression import uncompressed
 from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken, utc_now
 
 bp = Blueprint('authentication', __name__, url_prefix='/')
@@ -317,7 +318,10 @@ def login():
 
         user_info = UserInfo.fromDb(username=username)
         error = None
-        if user_info is None:
+        # an empty password never signs in, whatever an account holds - one could be set by
+        # a password change before it refused one. It costs the check an unknown name does,
+        # so the time the answer takes says nothing about whether the name exists
+        if user_info is None or not password:
             _spend_a_password_check(password)
             error = LOGIN_FAILED
         elif not check_password_hash(user_info.password, password):
@@ -404,6 +408,7 @@ def login_required(view):
 
 @bp.route('/settings')
 @login_required
+@uncompressed
 def settings():
     # login_required has settled that g.user holds this session's row
     user_info = g.user
