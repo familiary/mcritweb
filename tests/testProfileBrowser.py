@@ -16,6 +16,7 @@ import os
 import threading
 
 import pytest
+from conftest import session_cookie_for
 from werkzeug.serving import make_server
 
 from mcritweb.db import remember_query_filename
@@ -57,7 +58,7 @@ def populated(app, make_user, fake_mcrit):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as upload:
             upload.write(b"MZquery")
-    return app.session_interface.get_signing_serializer(app).dumps({"user_id": user_id})
+    return session_cookie_for(app, user_id)
 
 
 @pytest.fixture

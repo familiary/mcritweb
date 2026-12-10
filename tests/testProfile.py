@@ -20,6 +20,7 @@ import re
 
 import pytest
 import requests
+from conftest import log_in_as
 from routePolicy import ADMIN, CONTRIBUTOR, LOGGED_IN, ROLE_ORDER, VISITOR
 
 from mcritweb.db import UserInfo, get_db, remember_query_filename, utc_now
@@ -419,8 +420,7 @@ def test_the_next_holder_of_a_freed_name_sees_nothing_of_the_old_one(client, as_
         database.execute("DELETE FROM user WHERE id = ?;", (old_id,))
         database.commit()
     new_id = make_user(role="visitor", username="reused")
-    with client.session_transaction() as test_session:
-        test_session["user_id"] = new_id
+    log_in_as(client, new_id)
     html = client.get("/profile").get_data(as_text=True)
     assert "Profile: reused" in html
     assert "old_holders.exe" not in html and "No query upload is kept for this account" in html

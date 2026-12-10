@@ -1,4 +1,5 @@
 import datetime
+import mimetypes
 import os
 
 from flask import Flask, g, redirect, render_template, request, send_from_directory, url_for
@@ -88,7 +89,7 @@ def create_app(test_config=None, instance_path=None):
     # import - including a test that only wants a pure-python helper. See issue #88.
     from flask_dropzone import Dropzone
 
-    from . import backend_errors, db, manual
+    from . import backend_errors, compression, db, manual
     from .csrf import CsrfProtect
     from .jobnames import folded_sample_ids, job_method_name, job_task, unique_blocks_samples
     from .search_highlighting import get_highlight_terms, split_search_matches
@@ -102,9 +103,17 @@ def create_app(test_config=None, instance_path=None):
         describable_jobs,
         ensure_local_data_paths,
         forget_server_probe,
-        get_mcritweb_version_from_setup,
+        get_mcritweb_version,
         job_is_describable,
     )
+
+    # Flask sends a file with the type mimetypes guesses from /etc/mime.types, falling
+    # back on Python's own table. Images without that file, such as python:3.12-slim,
+    # have only the table, which knows no WOFF2 at all and WebP only from Python 3.13 on,
+    # so the help page's WebP screenshot and the icon fonts went out as
+    # application/octet-stream, and under nosniff the browser refuses those.
+    mimetypes.add_type("image/webp", ".webp")
+    mimetypes.add_type("font/woff2", ".woff2")
 
     # create and configure the app
     # instance_path is overridable so tests get their own cache/temp/uploads tree
@@ -269,6 +278,9 @@ def create_app(test_config=None, instance_path=None):
     # authenticates by `apitoken` header, never by the session cookie, so a
     # cross-site request has nothing to ride on. See mcritweb/csrf.py.
     csrf.exempt(api.bp)
+    # a token looked for in the form would have the whole upload parsed before
+    # analyze.query could refuse one over the caller's cap. See mcritweb/csrf.py.
+    csrf.header_only(analyze.query)
 
     db.init_app(app)
     db.migrate(app)
@@ -280,7 +292,9 @@ def create_app(test_config=None, instance_path=None):
     app.register_blueprint(api.bp)
     # a failed backend call answers with a page saying so, not a stack trace (#43)
     backend_errors.register(app)
-    app.config['MCRITWEB_VERSION'] = get_mcritweb_version_from_setup()
+    app.config['MCRITWEB_VERSION'] = get_mcritweb_version()
+    # gzip the text responses for deployments without a compressing proxy (issue #63)
+    compression.register(app)
     app.config['DROPZONE_DEFAULT_MESSAGE'] = "Drop file or click here to import"
     app.config['DROPZONE_ALLOWED_FILE_CUSTOM'] = True
     app.config['DROPZONE_ALLOWED_FILE_TYPE'] = ""
@@ -304,6 +318,15 @@ def create_app(test_config=None, instance_path=None):
         # CSP for browsers that read it and X-Frame-Options for those that do not
         response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        return response
+
+    @app.after_request
+    def no_referrer_to_other_sites(response):
+        # our URLs carry job ids, sample hashes and search terms. Current browsers send
+        # another site only our origin by default, but that still names an instance that
+        # may be internal, and an older browser sends the whole URL. Requests within
+        # MCRITweb keep their Referer
+        response.headers.setdefault("Referrer-Policy", "same-origin")
         return response
 
     @app.template_filter('silent')
