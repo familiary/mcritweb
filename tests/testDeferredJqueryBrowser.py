@@ -23,10 +23,10 @@ import threading
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from conftest import session_cookie_for
 from fixtureData import job_id_of
 from testAccessibility import ADMIN_PAGES, ANONYMOUS_PAGES, CONTRIBUTOR_PAGES, VISITOR_PAGES
 from werkzeug.serving import make_server
-from conftest import session_cookie_for
 
 sync_api = pytest.importorskip("playwright.sync_api", reason="playwright is not installed")
 

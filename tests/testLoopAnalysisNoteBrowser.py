@@ -20,10 +20,10 @@ import os
 import threading
 
 import pytest
+from conftest import session_cookie_for
 from werkzeug.serving import make_server
 
 import mcritweb.views.cfg_explorer_detector as cfg_explorer_detector
-from conftest import session_cookie_for
 
 sync_api = pytest.importorskip("playwright.sync_api", reason="playwright is not installed")
 

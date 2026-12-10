@@ -13,9 +13,9 @@ skips there rather than failing.
 import threading
 
 import pytest
+from conftest import session_cookie_for
 from fixtureData import job_id_of
 from werkzeug.serving import make_server
-from conftest import session_cookie_for
 
 sync_api = pytest.importorskip("playwright.sync_api", reason="playwright is not installed")
 
