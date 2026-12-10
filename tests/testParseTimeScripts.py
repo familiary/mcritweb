@@ -547,16 +547,19 @@ def names_jquery(filename):
 
 
 def test_the_plain_scripts_are_the_expected_ones():
-    """So that the check below cannot pass on an empty list. The graph viewer's scripts
-    were here until the graph pages started loading them from `window.onload`, after
-    jQuery has run."""
+    """So that the check below cannot pass on an empty list. The CFG viewer's scripts
+    were the bulk of these until the function pages started loading them from
+    window.onload, once the graph comes into view (#310, #312): by then the deferred
+    jQuery has run, so they are out of this check's reach and need no place in it."""
     assert {"dropzone-patched.min.js", "live_search.js"} <= set(plain_scripts())
 
 
 @pytest.mark.parametrize("filename", plain_scripts())
 def test_a_plain_script_does_not_need_jquery(filename):
-    """A plain script runs while the page parses, before the deferred jQuery. A library
-    that uses it - jQuery UI - has to be deferred, after jQuery."""
+    """A plain script runs while the page parses, before the deferred jQuery. The CFG
+    scripts are the bulk of these, and they do not use jQuery, although ADR-0015 counted
+    two of them among its users: every `$(...)` in trace_CFG/main.js and main_duo.js is
+    in a comment. A library that does use it - jQuery UI - has to be deferred, after jQuery."""
     if filename in NAMES_JQUERY_BUT_DOES_NOT_NEED_IT:
         source = (STATIC_ROOT / filename).read_text()
         start = source.index(NAMES_JQUERY_BUT_DOES_NOT_NEED_IT[filename])
