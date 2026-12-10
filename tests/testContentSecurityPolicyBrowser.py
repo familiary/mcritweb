@@ -171,12 +171,34 @@ def test_a_file_dropped_on_the_submit_page_prefills_the_form(admin, live_server)
     admin.assert_clean()
 
 
+@pytest.mark.parametrize("path, takes_a_file", [("/analyze/query", True), ("/data/import", False)])
+def test_the_query_and_import_pages_attach_their_dropzone(admin, live_server, path, takes_a_file):
+    """Both load Dropzone up front, with the config script flask-dropzone writes. The
+    query form only queues a file it is given; an import would upload it at once, so
+    that page is only checked for the zone being attached."""
+    page = admin.page
+    admin.open(live_server + path)
+    page.wait_for_function("() => document.getElementById('myDropzone').dropzone !== undefined")
+    if takes_a_file:
+        page.set_input_files("input.dz-hidden-input", {"name": "sample.bin", "mimeType": "application/octet-stream", "buffer": b"MZ" * 100})
+        page.wait_for_selector("#myDropzone .dz-preview")
+    admin.assert_clean()
+
+
 def test_the_drop_overlay_fetches_dropzone_on_demand(admin, live_server):
-    """mcritLoadDropzone() adds Dropzone's script itself, on the first drag over a page."""
+    """upload_form.js adds Dropzone's script and stylesheet itself, on the first drag over
+    a page."""
     page = admin.page
     admin.open(live_server + "/explore/samples")
-    # what the overlay's dragover listener does with a file held over the page
-    page.evaluate("() => mcritLoadDropzone(() => $('#submitFileModal').modal('show'))")
+    assert page.evaluate("() => window.Dropzone === undefined"), "Dropzone is on the page before a drag"
+    # the first drag over the page. Chromium leaves effectAllowed at "none" on a
+    # DataTransfer made outside a real drag, so the event carries a stand-in with the one
+    # field the overlay's dragover listener reads, as in testDeferredJqueryBrowser.py
+    page.evaluate("""() => {
+        const event = new Event("dragover", {bubbles: true});
+        Object.defineProperty(event, "dataTransfer", {value: {effectAllowed: "copy", dropEffect: "none"}});
+        window.dispatchEvent(event);
+    }""")
     page.wait_for_selector("#submitFileModal.show")
     page.wait_for_function("() => window.mcritDropzoneReady === true")
     page.set_input_files("input.dz-hidden-input", {"name": "sample.bin", "mimeType": "application/octet-stream", "buffer": b"MZ" * 100})
