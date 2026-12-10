@@ -1,4 +1,5 @@
 import datetime
+import mimetypes
 import os
 
 from flask import Flask, g, redirect, render_template, request, send_from_directory, url_for
@@ -88,9 +89,9 @@ def create_app(test_config=None, instance_path=None):
     # import - including a test that only wants a pure-python helper. See issue #88.
     from flask_dropzone import Dropzone
 
-    from . import db, manual
+    from . import backend_errors, compression, db, manual
     from .csrf import CsrfProtect
-    from .jobnames import job_method_name, job_task
+    from .jobnames import folded_sample_ids, job_method_name, job_task, unique_blocks_samples
     from .search_highlighting import get_highlight_terms, split_search_matches
     from .secret_key import INSECURE_DEFAULT, load_or_create_secret_key
     from .views import administration, analyze, api, authentication, data, explore
@@ -102,9 +103,17 @@ def create_app(test_config=None, instance_path=None):
         describable_jobs,
         ensure_local_data_paths,
         forget_server_probe,
-        get_mcritweb_version_from_setup,
+        get_mcritweb_version,
         job_is_describable,
     )
+
+    # Flask sends a file with the type mimetypes guesses from /etc/mime.types, falling
+    # back on Python's own table. Images without that file, such as python:3.12-slim,
+    # have only the table, which knows no WOFF2 at all and WebP only from Python 3.13 on,
+    # so the help page's WebP screenshot and the icon fonts went out as
+    # application/octet-stream, and under nosniff the browser refuses those.
+    mimetypes.add_type("image/webp", ".webp")
+    mimetypes.add_type("font/woff2", ".woff2")
 
     # create and configure the app
     # instance_path is overridable so tests get their own cache/temp/uploads tree
@@ -134,6 +143,16 @@ def create_app(test_config=None, instance_path=None):
         # uncapped beyond MAX_CONTENT_LENGTH. Issue #19: this was hardcoded at 1 MiB for
         # visitors, which is the right default but the wrong place for it.
         QUERY_UPLOAD_LIMITS={'visitor': 1 * 2**20},
+        # Whether the API still accepts the pre-1.5.0 (32-character) API tokens. Issue
+        # #250 retired them deliberately rather than leaving them valid forever: flip
+        # this to False in instance/config.py to answer them with a 403 that says why.
+        # The default stays True for one release so operators can warn their users
+        # first - the settings page and the admin users page now point those out.
+        ACCEPT_LEGACY_APITOKENS=True,
+        # Bytes of a control flow graph that /explore/findLoops/ reads to look for loops.
+        # A larger body is answered unread, without loops, and the graph is drawn without
+        # them. A real 8000-block graph, the most loop analysis takes, is a few MB.
+        FIND_LOOPS_MAX_BYTES=32 * 2**20,
         # Seconds to reuse the backend reachability answer for. `mcrit_server_required`
         # is on 36 routes and probed on every request to each of them, so a page load
         # could pay for several round-trips to say the same thing (issue #89). Short
@@ -268,7 +287,11 @@ def create_app(test_config=None, instance_path=None):
     app.register_blueprint(administration.bp)
     app.register_blueprint(data.bp)
     app.register_blueprint(api.bp)
-    app.config['MCRITWEB_VERSION'] = get_mcritweb_version_from_setup()
+    # a failed backend call answers with a page saying so, not a stack trace (#43)
+    backend_errors.register(app)
+    app.config['MCRITWEB_VERSION'] = get_mcritweb_version()
+    # gzip the text responses for deployments without a compressing proxy (issue #63)
+    compression.register(app)
     app.config['DROPZONE_DEFAULT_MESSAGE'] = "Drop file or click here to import"
     app.config['DROPZONE_ALLOWED_FILE_CUSTOM'] = True
     app.config['DROPZONE_ALLOWED_FILE_TYPE'] = ""
@@ -313,6 +336,12 @@ def create_app(test_config=None, instance_path=None):
     @app.template_filter('job_task')
     def job_task_filter(job):
         return job_task(job)
+
+    # the jobs list and the result page name a unique blocks job's samples the way its
+    # Task row does (issue #300)
+    app.add_template_filter(unique_blocks_samples, 'unique_blocks_samples')
+    # and the ids that line folds, which the Task row lists under it
+    app.add_template_filter(folded_sample_ids, 'folded_sample_ids')
 
     @app.template_filter('date')
     def date(input):

@@ -124,6 +124,7 @@ ROUTE_POLICY = {
     "admin.change_column_settings": (LOGGED_IN, WRITES_ON_POST),
     "admin.reset_column_settings": (LOGGED_IN, WRITES_ON_POST),
     "admin.regenerate_apitoken": (LOGGED_IN, WRITES_ON_POST),   # only ever the caller's own row
+    "admin.regenerate_legacy_apitokens": (ADMIN, WRITES_ON_POST),  # rotates every pre-1.5.0 (32-char) token - issue #250
 
     # --- visitor and above -------------------------------------------------------
     "explore.families": (VISITOR, READ_ONLY),
@@ -186,6 +187,7 @@ ROUTE_POLICY = {
     "data.download_result": (VISITOR, READ_ONLY),
     "data.linkhunt": (VISITOR, READ_ONLY),
     "data.match_functions": (VISITOR, READ_ONLY),
+    "data.match_functions_diff": (VISITOR, READ_ONLY),
     # serves instance/cache/diagrams, and since issue #68 renders the diagram when it
     # is not cached yet - which reads the report and draws it, so the visitor gate now
     # also keeps that work behind a session rather than only keeping a cached diagram

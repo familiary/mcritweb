@@ -13,9 +13,11 @@ Compare
 
 {% block style %}
 <script>
-  var selected = {{ cached|tojson }};
+  // the ids the URL carried arrive as numbers and a clicked row's as the text of its id
+  // cell, and indexOf compares strictly: kept as strings, a row the URL tinted clicks off
+  var selected = {{ cached|tojson }}.map(String);
   console.log(selected)
-  $(document).ready(function(){
+  whenReady(function(){
     $("tr.parent").click(function(){
       if(this.style.backgroundColor != "yellowgreen")
       {
@@ -38,23 +40,29 @@ Compare
 
     });
 
-    $('#cross_search_form').submit(function(eventObj) {
-      eventObj.preventDefault();
-      eventObj.stopPropagation();
-      const base_url = window.location.href;
-      const args = fetchState();
-      args.cache = null;
-      args["query"] = $("#Search").val();
-      args["_anchor"] = "Search"
-      const null_keys = {{ pagination.params_list|tojson }};
-      for(var i = 0, size = null_keys.length; i < size ; i++){
-        args[null_keys[i]] = null;
-      }
-      // overwrites base_link with args and forwards to the resulting url
-      pagination_js_helper(base_url, args);
-      return true;
-    });
+  });
 
+  // The search form is the box a page opens with focus in, so Enter can come before the
+  // deferred jQuery has run. Bound from whenReady, the submit was a plain one until then
+  // and kept only the query; bound here, to document, while the page parses - the form is
+  // not there yet - it carries the rest of the state from the first paint on (ADR-0018).
+  document.addEventListener("submit", function(eventObj) {
+    if (eventObj.target.id !== "cross_search_form") {
+      return;
+    }
+    eventObj.preventDefault();
+    eventObj.stopPropagation();
+    const base_url = window.location.href;
+    const args = fetchState();
+    args.cache = null;
+    args["query"] = document.getElementById("Search").value;
+    args["_anchor"] = "Search"
+    const null_keys = {{ pagination.params_list|tojson }};
+    for(var i = 0, size = null_keys.length; i < size ; i++){
+      args[null_keys[i]] = null;
+    }
+    // overwrites base_link with args and forwards to the resulting url
+    pagination_js_helper(base_url, args);
   });
 
   // The full selection is what the URL carried (selected_ids) plus what has been clicked
@@ -80,8 +88,11 @@ Compare
   function goInitCrossFromHashlist() {
     window.location.href="/analyze/cross_compare_from_hash_list";
   }
+  // deleteSample, and fetchState below, which createJob, setSelected and the pagination
+  // and sort links call, run from onclick= - which a click can reach before the deferred
+  // jQuery has run, so both read the page without it (ADR-0018)
   function deleteSample(element) {
-    var del = $(element).parent().parent().children("th.id").text();
+    var del = element.closest("tr").querySelector("th.id").textContent;
     var params = fetchState();
     params.samples = {{ selected_ids|tojson }}.filter(function(e) { return e.toString() !== del }).join(",");
     pagination_js_helper(window.location.href, params);
@@ -93,8 +104,8 @@ Compare
   }
   function fetchState() {
     var string = selected.join(',');
-    var force_rematch_value = $("#force_rematch").is(":checked");
-    var only_selected_value = $("#only_selected").is(":checked");
+    var force_rematch_value = document.getElementById("force_rematch").checked;
+    var only_selected_value = document.getElementById("only_selected").checked;
     var minhashBandRange = document.getElementById('minhashBandRange').value;
     return {
       "rematch": force_rematch_value,
@@ -122,16 +133,16 @@ function handleSliderChange(val) {
 <h1>Cross Compare</h1>
 <div>
   <table class="table table-hover">
-    <thead class="thead-light">
+    <thead class="table-light">
       <tr>
-        <th scope="col"><i class="fa-solid fa-virus" title="Sample ID"></th>
+        <th scope="col"><i class="fa-solid fa-virus" title="Sample ID" aria-hidden="true"></i><span class="visually-hidden">Sample ID</span></th>
         <th scope="col">SHA256</th>
         <th scope="col">Family</th>
         <th scope="col">Version</th>
         <th scope="col">Filename</th>
         <th scope="col">Bitness</th>
         <th scope="col">Functions</th>
-        <th scope="col"></th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
       </tr>
     </thead>
     {% if selected_samples %}
@@ -153,9 +164,9 @@ function handleSliderChange(val) {
     {% endif %}
   </table>
   {% if not selected_ids %}
-  <center>
+  <div class="text-center">
   <h2 class="h4">Selected samples will show here</h2>
-  </center>
+  </div>
   {% else %}
   {{ pagination_widget(pagination_selected, _js_argument_provider="fetchState") }}
   {% endif %}
@@ -168,7 +179,7 @@ function handleSliderChange(val) {
   {% if samples %}
   {{ set_pagination_params(pagination, _anchor="Search", _js_argument_provider="fetchState") }}
   <table class="table table-hover">
-      <thead class="thead-light">
+      <thead class="table-light">
         {{ sample_header(show_analyze=False, sort_pagination=pagination) }}
       </thead>
       <tbody>
@@ -187,7 +198,7 @@ function handleSliderChange(val) {
       </tbody>
     </table>
     {{ pagination_widget(pagination) }}
-    <center>
+    <div class="text-center">
     <div class="form-group">
       <div class="col-sm-6 d-inline-flex justify-content-center">
         <div class="col-sm-4 d-inline-flex justify-content-center">
@@ -206,7 +217,7 @@ function handleSliderChange(val) {
       <div class="col-sm-8 d-inline-flex justify-content-center">
         <div class="col-sm-2">
           <label class="form-check-label" for="minhashBandRange">
-            Minhash Matching:
+            MinHash Matching:
           </label>
         </div>
         <div class="col-sm-2" id="minhashBandRange-currentSelection">&nbsp;{{ minhash_slider_mapping[request.args.get('minhashBandRange', '2')|int] }}</div>
@@ -216,12 +227,12 @@ function handleSliderChange(val) {
       </div>
 </div>
       <br>
-      <button type="button"  onclick="goInitCrossFromHashlist()" id="button2" class="btn btn-outline-primary">Initialize from hash list</button>
-      <button type="button"  onclick="setSelected()" id="button2" class="btn btn-outline-primary">Add</button>
+      <button type="button" onclick="goInitCrossFromHashlist()" id="btn-hashlist" class="btn btn-outline-primary">Initialize from hash list</button>
+      <button type="button" onclick="setSelected()" id="btn-add-samples" class="btn btn-outline-primary">Add</button>
       {% if selected_ids %}
-      <button type="button"  onclick="createJob()" id="button2" class="btn btn-primary">Compare</button>
+      <button type="button" onclick="createJob()" id="btn-compare" class="btn btn-primary">Compare</button>
       {% endif %}
-  </center>
+  </div>
   {% else %}
   {# a search box sits directly above this table, so "upload your first sample" is
      almost never what happened - the collection is full and the term missed. Routed
