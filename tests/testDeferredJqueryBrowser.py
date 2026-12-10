@@ -387,3 +387,19 @@ def test_a_search_keeps_the_pickers_state(held_back, live_server, picker, when):
         assert parameters.get(name) == [value], f"{name} in {page.url}"
     assert dropped is None or dropped not in parameters, page.url
     assert page.errors == []
+
+
+#: whenReady from a script that runs after DOMContentLoaded, as one live_search.js runs in the
+#: content it swaps in; rejected after three seconds rather than left waiting for an event that
+#: has fired already
+WHEN_READY_LATE = """() => new Promise((resolve, reject) => {
+    whenReady(() => resolve(typeof bootstrap));
+    setTimeout(() => reject(new Error("whenReady never called back")), 3000);
+})"""
+
+
+def test_when_ready_after_domcontentloaded_runs_at_once(open_as, live_server):
+    page = ready(open_as("visitor"), f"{live_server}/explore/samples")
+    assert page.evaluate(WHEN_READY_LATE) == "object"
+    assert page.errors == []
+
