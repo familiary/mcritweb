@@ -42,6 +42,13 @@ rather than reconstructing it from the commit log at release time.
   role, in case that account was demoted or removed in the database. The admin users page no longer
   deletes or demotes those accounts either, and says why. Samples, families and jobs stay on the
   backend.
+- The sample page shows where a sample's sha256 comes from, in its SHA256 row (#321,
+  familiary/mcrit#270). A sample MCRIT disassembled from an uploaded binary is marked "verified
+  against the uploaded binary"; one indexed from a submitted report or an import carries a note that
+  its sha256 was taken from there and not checked against a binary. A sample stored before mcrit
+  recorded this shows nothing. Neither does any sample while the `mcrit` package installed with
+  MCRITweb predates the field, since MCRITweb reads samples through its `SampleEntry`: nothing
+  breaks, the marker appears once the package is upgraded.
 
 ### Changed
 
@@ -112,6 +119,15 @@ rather than reconstructing it from the commit log at release time.
   fails until then.
 - The help page's first screenshot is a 254-colour lossless WebP of 20,670 bytes instead of an
   88,783-byte PNG (#311).
+- Submitting the binary of a sample MCRIT has not verified against a binary - one indexed from a
+  submitted report or an import, or stored before mcrit recorded this - sends it to MCRIT instead of
+  stopping at "Sample was already in database", and so does promoting a binary query of such a
+  sample (#321, familiary/mcrit#270, familiary/mcrit#306). MCRIT then replaces the sample's stored
+  analysis with its own disassembly of the file under the same sample id, and you are taken to the
+  job. A family or version left blank is not sent, so the sample keeps its own. An mcrit without
+  familiary/mcrit#306 refuses the upload, and MCRITweb then says the sample was already in the
+  database and opens it, as before; a verified sample, and an .smda report of a known sha256, are
+  handled as before without asking MCRIT.
 
 ### Fixed
 
