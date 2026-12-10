@@ -73,5 +73,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
+      # -n auto spreads the suite over the runner's cores. Run one test at a time it
+      # takes about 13 minutes here, and with the open PRs merged it outgrows the
+      # default job timeout; the tests do not depend on each other or on their order.
       - name: Run unit tests
-        run: python -m pytest
+        run: python -m pytest -n auto

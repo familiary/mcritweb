@@ -97,6 +97,8 @@ rather than reconstructing it from the commit log at release time.
   fails until then.
 - The help page's first screenshot is a 254-colour lossless WebP of 20,670 bytes instead of an
   88,783-byte PNG (#311).
+- The test suite runs on every core, in CI and with `make test` (#348); the `dev` extra installs
+  pytest-xdist for it. One test at a time the suite takes about 13 minutes on a CI runner.
 
 ### Fixed
 

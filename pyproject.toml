@@ -53,6 +53,7 @@ dev = [
     # pinned, like ruff below and for the same reason: CI and `make init` install these
     "pytest==9.1.1",
     "pytest-cov==7.1.0",
+    "pytest-xdist==3.8.0",
     # pinned: a ruff release can add rules and redden an unchanged tree on someone else's schedule
     "ruff==0.16.0",
 ]
