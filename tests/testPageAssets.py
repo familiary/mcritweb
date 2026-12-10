@@ -166,10 +166,10 @@ def test_bootstrap_comes_after_the_page_libraries():
 
 def test_nothing_touches_bootstrap_while_the_page_parses():
     """The one construction that needs Bootstrap at once - `new Autocomplete`, which
-    builds a Bootstrap dropdown - waits for DOMContentLoaded, by which time the
-    deferred bundle has run. Measured: without the wait every page logged
+    builds a Bootstrap dropdown - waits for DOMContentLoaded or in whenReady, by which
+    time the deferred bundle has run. Measured: without the wait every page logged
     "bootstrap is not defined" from autocomplete.js."""
-    for path in TEMPLATE_ROOT.rglob("*.html"):
+    for path in [*TEMPLATE_ROOT.rglob("*.html"), STATIC_ROOT / "family_names.js"]:
         code = path.read_text()
         for match in re.finditer(r"new Autocomplete\(", code):
             before = code[max(0, match.start() - 600):match.start()]
