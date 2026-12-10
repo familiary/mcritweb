@@ -17,7 +17,7 @@ Import
       <span id="import-status-text"></span>
     </div>
 </div>
-<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='dropzone.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='dropzone-patched.min.js') }}"></script>
 {% set import_status_js %}
     // An import is one blocking request: MCRIT's /import is not queued and returns no
     // job_id, so there is no job for job_in_progress.html to draw a real percentage

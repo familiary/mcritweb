@@ -16,6 +16,11 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- A function's page has a "Referenced APIs" section listing the APIs the function references, each
+  with the offset of the referencing instruction, its library and its name (#350). SMDA takes them
+  from a file's import table; for a memory dump the backend resolves them only when it has an
+  ApiScout WinAPI database (`MCRIT_API_COLLECTION_FILES`). Names come from the analysed binary and
+  are shown escaped.
 - Pushing a `vX.Y.Z` tag now cuts the release. The workflow refuses to continue unless the tag
   matches `pyproject.toml`, `CHANGELOG.md` has a section for it, the commit is on `master` and CI
   passed there; it then builds the sdist and wheel, checks their metadata, installs the wheel into a
@@ -40,6 +45,16 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- The upload form's code and the family type-ahead's moved out of every page's HTML into
+  `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
+  once instead of with each page: about 10 KB per page (#314, #63).
+- The cross compare loads jQuery UI cut down to its sortable widget and what that is built on,
+  76 KB of the full build's 529 KB (#315, #63). `scripts/subset_jquery_ui.py` writes it from the
+  vendored build.
+- The query, submit and import pages, and the drop overlay on its first drag, load Dropzone
+  minified: `static/dropzone-patched.min.js`, which `scripts/minify_dropzone.py` writes from the
+  patched `static/dropzone.js`, at two thirds of its size (#324, #63). The `dev` extra installs
+  rjsmin for it.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
@@ -190,7 +205,7 @@ rather than reconstructing it from the commit log at release time.
   token, from a new `POST /admin/show_apitoken` that answers only the signed-in account's own token,
   as JSON, uncompressed and with `Cache-Control: no-store`; a regenerated token is still shown at
   once. With no secret left on it, the settings page is gzipped and may be cached like every other
-  page, which takes it from about 50 KB on the wire to about 11 KB, and the token is taken off it
+  page, which takes it from about 39 KB on the wire to about 8 KB, and the token is taken off it
   when it is left, so Back does not bring it back from the back/forward cache.
 - The server page (registration token) is sent with `Cache-Control: no-store` (#330). Without it,
   Back after logout restored the page from the browser's back/forward cache with the token on it,

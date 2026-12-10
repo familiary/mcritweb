@@ -521,8 +521,9 @@ def test_no_template_puts_a_blocking_script_in_head(path):
 #: `$.fn.dropzone` plugin if, and only if, jQuery is already there when it runs. On the
 #: upload pages, where it is a plain script, jQuery is not there yet and the plugin is
 #: not attached; everywhere else the drop overlay's loader inserts it after
-#: DOMContentLoaded, jQuery is there, and it is. Nothing calls it either way.
-NAMES_JQUERY_BUT_DOES_NOT_NEED_IT = {"dropzone.js": 'if (typeof jQuery !== "undefined" && jQuery !== null) {'}
+#: DOMContentLoaded, jQuery is there, and it is. Nothing calls it either way. The pages load
+#: the minified build, where the guard is one line.
+NAMES_JQUERY_BUT_DOES_NOT_NEED_IT = {"dropzone-patched.min.js": 'if(typeof jQuery!=="undefined"&&jQuery!==null){'}
 
 
 def plain_scripts():
@@ -550,7 +551,7 @@ def test_the_plain_scripts_are_the_expected_ones():
     were the bulk of these until the function pages started loading them from
     window.onload, once the graph comes into view (#310, #312): by then the deferred
     jQuery has run, so they are out of this check's reach and need no place in it."""
-    assert {"dropzone.js", "live_search.js"} <= set(plain_scripts())
+    assert {"dropzone-patched.min.js", "live_search.js"} <= set(plain_scripts())
 
 
 @pytest.mark.parametrize("filename", plain_scripts())
@@ -562,7 +563,7 @@ def test_a_plain_script_does_not_need_jquery(filename):
     if filename in NAMES_JQUERY_BUT_DOES_NOT_NEED_IT:
         source = (STATIC_ROOT / filename).read_text()
         start = source.index(NAMES_JQUERY_BUT_DOES_NOT_NEED_IT[filename])
-        end = source.index("\n}", start)
+        end = source.index("\n", start)
         outside = [token for token in js_tokens(source) if token.text == "jQuery" and not start <= token.position < end]
         assert outside == [], f"{filename} names jQuery outside its guard"
         callers = [path.name for path in templates() if ".dropzone(" in code_of(path)]
@@ -573,6 +574,7 @@ def test_a_plain_script_does_not_need_jquery(filename):
 
 def test_the_library_check_would_catch_jquery_ui():
     assert names_jquery("jquery-ui.js")
+    assert names_jquery("jquery-ui-sortable.js")
     assert not names_jquery("trace_CFG/main.js")
 
 
