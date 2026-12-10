@@ -33,9 +33,9 @@ PACKAGE_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 TEMPLATE_ROOT = os.path.join(PACKAGE_ROOT, "templates")
 
 SCRIPT_TAG = re.compile(r"<script\b[^>]*>", re.IGNORECASE)
-DATA_BLOCK = re.compile(r"""\btype\s*=\s*["']application/json["']""", re.IGNORECASE)
+DATA_BLOCK = re.compile(r"""(?<![\w-])type\s*=\s*["']application/json["']""", re.IGNORECASE)
 TEMPLATE_NONCE = 'nonce="{{ csp_nonce() }}"'
-NONCE_ATTRIBUTE = re.compile(r"""\bnonce\s*=\s*["']([^"']*)["']""")
+NONCE_ATTRIBUTE = re.compile(r"""(?<![\w-])nonce\s*=\s*["']([^"']*)["']""")
 SCRIPT_NONCE = re.compile(r"'nonce-([^']+)'")
 
 

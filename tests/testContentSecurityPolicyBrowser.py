@@ -227,6 +227,29 @@ def test_the_rows_a_live_search_swaps_in_bring_their_script_with_the_pages_nonce
     admin.assert_clean()
 
 
+
+def test_a_live_search_leaves_out_a_script_that_got_past_autoescaping(admin, app, live_server):
+    """The policy refuses a script injected into the listing on a page load. Live search
+    re-creates the scripts of the rows it swaps in, with this page's nonce, so it takes
+    only the ones that carried their own response's nonce; it used to take every one."""
+    injected = "</table><script>window.injectedRan = (window.injectedRan || 0) + 1;</script><table>"
+
+    @app.after_request
+    def inject(response):
+        if response.mimetype == "text/html" and b'id="family-list"' in response.get_data():
+            response.set_data(response.get_data(as_text=True).replace("<tbody>", "<tbody>" + injected, 1))
+        return response
+
+    page = admin.page
+    admin.open(live_server + "/explore/families")
+    assert page.evaluate("() => window.injectedRan || 0") == 0
+    page.fill("input[name=query]", "citadel")
+    page.wait_for_function("() => new URL(location.href).searchParams.get('query') === 'citadel'")
+    assert page.evaluate("() => window.injectedRan || 0") == 0
+    # the rows' own script still came along
+    page.locator("[data-bs-target='#editFamilyModal']").first.click()
+    page.wait_for_selector("#editFamilyModal.show")
+
 def test_the_function_page_draws_its_graph_with_the_worker(admin, live_server):
     page = admin.page
     admin.open(live_server + f"/explore/functions/{FUNCTION_A}")

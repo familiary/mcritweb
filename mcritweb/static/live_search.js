@@ -53,17 +53,23 @@
   // this page's nonce: the Content-Security-Policy admits an inline script by its nonce,
   // even one a script of ours made ('strict-dynamic' covers only scripts it fetches,
   // though Chromium is laxer), and the nonce in the fetched page was its own response's.
-  function adopt(fresh) {
+  // Only a script carrying that response's nonce is ours; any other got into the page past
+  // autoescaping and is left out, as the policy would have refused it on a page load. An
+  // answer without a nonce in its policy (a proxy replaced it) had nothing to refuse with.
+  function adopt(fresh, theirs) {
     var nonce = (document.querySelector("script[nonce]") || {}).nonce || "";
-    return Array.prototype.map.call(fresh.childNodes, function (node) {
-      if (node.nodeName === "SCRIPT") {
+    var nodes = [];
+    fresh.childNodes.forEach(function (node) {
+      if (node.nodeName !== "SCRIPT") {
+        nodes.push(document.importNode(node, true));
+      } else if (!theirs || node.getAttribute("nonce") === theirs) {
         var script = document.createElement("script");
         script.nonce = nonce;
         script.textContent = node.textContent;
-        return script;
+        nodes.push(script);
       }
-      return document.importNode(node, true);
     });
+    return nodes;
   }
 
   function liveSearch(form) {
@@ -93,11 +99,13 @@
       inFlight = controller;
       var url = urlFor(term);
       region.setAttribute("aria-busy", "true");
+      var theirs = null;
       fetch(url, { signal: controller.signal, credentials: "same-origin" })
         .then(function (response) {
           if (!response.ok) {
             throw new Error("HTTP " + response.status);
           }
+          theirs = (/'nonce-([^']+)'/.exec(response.headers.get("Content-Security-Policy") || "") || [])[1];
           return response.text();
         })
         .then(function (html) {
@@ -113,7 +121,7 @@
             document.addEventListener("hidden.bs.modal", search, { once: true });
             return;
           }
-          region.replaceChildren.apply(region, adopt(fresh));
+          region.replaceChildren.apply(region, adopt(fresh, theirs));
           var failed = showMessages(page);
           shownTerm = term;
           window.history.replaceState(null, "", url);
