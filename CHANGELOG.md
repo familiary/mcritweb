@@ -28,6 +28,15 @@ rather than reconstructing it from the commit log at release time.
 - The jobs page names mcrit 1.17.0's orphaned sample binary sweep (`deleteOrphanedSampleBinaries`)
   and gives its tab an empty-state message, as for the other backend-only maintenance jobs; it was
   listed under its method name.
+- Every user can delete their own account under Settings (#328), "Delete account", by typing their password
+  again; until now only an admin could, from the users page. It removes what the admin's delete
+  removes - the account with its password, API token and preferences - signs it out in every
+  browser and lands on the login page. A wrong password counts against the same limit as a failed
+  login. The first account registered cannot delete itself, as an admin cannot delete it either: it
+  is the administrator the instance always keeps, and so is an admin when no other account holds the
+  role, in case that account was demoted or removed in the database. The admin users page no longer
+  deletes or demotes those accounts either, and says why. Samples, families and jobs stay on the
+  backend.
 
 ### Changed
 
@@ -103,6 +112,33 @@ rather than reconstructing it from the commit log at release time.
 - WebP images and WOFF2 fonts are served with their types on Python images without
   `/etc/mime.types`, such as `python:3.12-slim`, where they went out as `application/octet-stream`
   and, under `nosniff`, were refused by the browser (#311).
+
+### Security
+
+- **Logging out ends every session of the account, in every browser, and everyone has to log in
+  once more after upgrading** (#323, #284). The session is a signed cookie, so logging out cleared
+  only the browser's own copy, and a copy taken from it (a shared machine, a proxy log, a browser
+  profile) stayed valid for the 31 days Flask accepts it. Each account now has a session generation
+  that a logout moves on, folded into the mark sessions carry since #288, so every session issued
+  before the logout ends on its next request. Changing the password still ends the account's other
+  sessions. Logging out does not replace the API token, since every client using it would break on
+  each logout; the logout message points to `/settings` for issuing a new one. A session without a
+  mark is ended rather than given one, which closes the gap v1.6.0 noted. **Upgrading:** the
+  `user` table gains a `session_generation` column, added on first start by an idempotent
+  migration that starts every account at 0.
+- Logging out is a POST from the navbar (#323); `GET /logout` only shows a page asking to confirm,
+  so a link or an image on another page can no longer log a user out.
+- Every response carries `Referrer-Policy: same-origin` (#323, #284), so following a link from a
+  MCRITweb page to another site no longer tells that site where it came from: current browsers sent
+  it the instance's address, older ones the whole URL, with its job id, sample hash or search terms.
+  A reverse proxy that adds the header itself should stop doing so, or browsers receive it twice.
+- A visitor's query upload over the cap is refused before any of it is parsed, wherever its CSRF
+  token was put (#323, #284). `/analyze/query` takes its token from the `X-CSRFToken` or
+  `X-CSRF-Token` header only, which is how its upload dropzone sends it; a script posting the token
+  there as a form field gets a 400.
+- Two registrations or renames at the same moment can no longer take one name in two cases, such as
+  `Eve` and `eve` (#323, #284): the case-insensitive lookup and the write after it are one
+  transaction under SQLite's write lock. Pairs already stored are left alone.
 
 ## [1.7.0] - 2026-10-29
 
