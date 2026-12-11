@@ -33,6 +33,13 @@ rather than reconstructing it from the commit log at release time.
 - The jobs page names mcrit 1.17.0's orphaned sample binary sweep (`deleteOrphanedSampleBinaries`)
   and gives its tab an empty-state message, as for the other backend-only maintenance jobs; it was
   listed under its method name.
+- The token API can now do everything the web UI does (#346, #345): account setup and preferences,
+  deleting your own account, browsing and editing the corpus, submitting analyses and reading their
+  results, LinkHunt, YARA, diagrams, function graphs and diffs, query promotion, import and export,
+  and user and server administration. No operation needs a lower role than the page it stands for,
+  tests fail when a new page or `McritClient` method has no API counterpart, and
+  `GET /api/capabilities` lists what the installed mcrit supports. `auth/token` and `auth/register`
+  take no token, so they accept only `application/json`. See `docs/api.md`.
 - Every user can delete their own account under Settings (#328), "Delete account", by typing their password
   again; until now only an admin could, from the users page. It removes what the admin's delete
   removes - the account with its password, API token and preferences - signs it out in every
