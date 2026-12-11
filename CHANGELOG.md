@@ -43,7 +43,8 @@ rather than reconstructing it from the commit log at release time.
   deletes or demotes those accounts either, and says why. Samples, families and jobs stay on the
   backend.
 - A dark theme (#160, #70). Every user picks Light, Dark or Match my system under Settings, "Change
-  theme". Accounts start on Light, so nothing changes until someone picks another. The server picks the stylesheet and
+  theme". New accounts, and the pages seen before signing in, follow the system; an account from
+  before the setting keeps Light until its user picks another. The server picks the stylesheet and
   images, so nothing switches after the page has loaded. **Upgrading:** the `user` table gains a
   `theme` column, added on first start by an idempotent migration that leaves existing rows NULL,
   which reads as Light.

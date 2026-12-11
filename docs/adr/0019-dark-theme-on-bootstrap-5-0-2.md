@@ -25,7 +25,8 @@ every later colour change has to follow it.
 
 1. **The preference is stored per user**: `user.theme` is `light`, `dark` or `system`. NULL,
    which every account from before #70 has, reads as `light`, so nobody's pages change until
-   they pick something in Settings.
+   they pick something in Settings. A new account starts on `system`, and so does a page
+   nobody is signed in to, so that a dark system gets dark pages without a trip to Settings.
 2. **The server decides, not a script.** `mcritweb/theme.py` turns the preference into one
    media query, and `base.html` puts it on the `<link>` of `static/theme-dark.css`: `all` for
    dark, `(prefers-color-scheme: dark)` for system, and no link at all for light. The same

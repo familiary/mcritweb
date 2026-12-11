@@ -56,6 +56,9 @@ THEMES = ("light", "dark", "system")
 #: An account that never picked one - every account from before #70, whose column is
 #: NULL - keeps the light pages it always had.
 DEFAULT_THEME = "light"
+#: What a new account starts on, and what a page nobody is signed in to follows: the
+#: browser's preference, so that a dark system gets dark pages without a trip to Settings.
+NEW_THEME = "system"
 
 
 def normalize_theme(theme):
@@ -112,7 +115,8 @@ class UserInfo:
         self.registered = None
         self.last_login = None
         self.apitoken = None
-        self.theme = DEFAULT_THEME
+        # a new account's; fromDb replaces it with the stored one
+        self.theme = NEW_THEME
         # what the column starts at, see endSessions
         self.session_generation = 0
         # the values the row had when it was read, see saveToDb

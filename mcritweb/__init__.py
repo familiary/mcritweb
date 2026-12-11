@@ -376,10 +376,10 @@ def create_app(test_config=None, instance_path=None):
 
     # the colour theme (#70): load_logged_in_user resolves it onto g.theme, and every
     # template - base.html above all - renders it from these. A page rendered before that
-    # hook ran, or without a request, gets the default.
+    # hook ran, or without a request, has nobody signed in, and gets what a signed-out page gets.
     @app.context_processor
     def colour_theme():
-        return theme_context(getattr(g, "theme", db.DEFAULT_THEME))
+        return theme_context(getattr(g, "theme", db.NEW_THEME))
 
     @app.template_global()
     def join_hint_strings(list_of_strings):

@@ -384,8 +384,8 @@ def load_logged_in_user():
         elif user_info is None:
             session.clear()
         g.user = user_info
-    # the colour theme every page renders with; a logged-out page has the default (#70)
-    g.theme = g.user.theme if g.user is not None else db.DEFAULT_THEME
+    # the colour theme every page renders with; a logged-out page follows the browser (#70)
+    g.theme = g.user.theme if g.user is not None else db.NEW_THEME
 
 
 @bp.after_app_request

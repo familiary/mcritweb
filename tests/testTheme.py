@@ -209,7 +209,7 @@ def test_a_new_account_stores_the_normalized_theme(app, assigned, stored):
     assert stored_theme(app, "newcomer") == stored
 
 
-def test_an_account_that_never_chose_stores_the_default_and_not_null(app):
+def test_a_new_account_that_never_chose_follows_the_system_and_is_not_null(app):
     with app.app_context():
         user_info = UserInfo()
         user_info.username = "undecided"
@@ -218,7 +218,7 @@ def test_an_account_that_never_chose_stores_the_default_and_not_null(app):
         user_info.apitoken = "token"
         user_info.saveToDb()
 
-    assert stored_theme(app, "undecided") == "light"
+    assert stored_theme(app, "undecided") == "system" == accounts.NEW_THEME
 
 
 def test_a_null_column_reads_back_as_light(app):
@@ -908,15 +908,15 @@ def test_a_signed_in_page_carries_its_accounts_theme(client, signed_in_as_theme,
 
 
 @pytest.mark.parametrize("page", ["/login", "/register", "/help"])
-def test_a_page_nobody_is_signed_in_to_is_always_light(client, app, page):
-    """The theme is the account's. A visitor who is not signed in has none, and gets the
-    light pages whatever their browser prefers; "system" is only ever an account's choice."""
+def test_a_page_nobody_is_signed_in_to_follows_the_system(client, app, page):
+    """The theme is the account's. A visitor who is not signed in has none, and gets what
+    their browser prefers, not another account's choice."""
     add_user(app, "somebody", theme="dark")
 
     response = client.get(page, follow_redirects=False)
 
     assert response.status_code == 200, page
-    check_theme_on_the_page(response.data.decode(), "light")
+    check_theme_on_the_page(response.data.decode(), "system")
 
 
 def test_signing_out_ends_the_theme_with_the_session(client, app):
@@ -925,7 +925,7 @@ def test_signing_out_ends_the_theme_with_the_session(client, app):
 
     client.post("/logout", data={FIELD_NAME: csrf_token(client)})
 
-    check_theme_on_the_page(client.get("/login").data.decode(), "light")
+    check_theme_on_the_page(client.get("/login").data.decode(), "system")
 
 
 @pytest.mark.parametrize("theme", ["dark", "system"])

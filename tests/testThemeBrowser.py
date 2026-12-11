@@ -144,9 +144,9 @@ def browser():
 @pytest.fixture(scope="module")
 def contexts(browser, served):
     """One browser context per account, and one signed out. Each prefers the colour scheme opposite
-    to what its theme says (dark and light prefer light and dark, the signed-out one dark), so that
-    a theme which leaks the browser's preference shows. "system" starts on dark and the tests that
-    care set it."""
+    to what its theme says (dark and light prefer light and dark), so that a theme which leaks
+    the browser's preference shows; the signed-out one prefers dark, which it follows. "system"
+    starts on dark and the tests that care set it."""
     _base, cookies = served
     made = {}
     for name, scheme in (("dark", "light"), ("light", "dark"), ("system", "dark"), ("anonymous", "dark")):
@@ -763,7 +763,7 @@ def test_the_picker_rows_are_painted_from_the_dark_palette_in_each_state(visit):
     assert report["text"] == [] and report["light"] == [], f"{report['text'][:4]} {report['light'][:4]}"
 
 
-# --- signed out: always light -----------------------------------------------------------------
+# --- signed out: the browser decides -----------------------------------------------------------
 
 #: the colours of the light pages, as the browser reports them
 LIGHT_PAGE = "rgb(255, 255, 255)"
@@ -776,26 +776,21 @@ def asked_for_dark(requests):
 
 
 @pytest.mark.parametrize("path", ["/login", "/register", "/help"])
-def test_a_page_nobody_is_signed_in_to_is_light_whatever_the_browser_prefers(visit, path):
+def test_a_page_nobody_is_signed_in_to_follows_what_the_browser_prefers(visit, path):
     """The context prefers dark. Nobody is signed in, so there is no account to have chosen a
-    theme, and the page is light: its canvas, its text, its logos, its stylesheets."""
+    theme, and the page follows the browser as "system" does: dark canvas, light text, the dark
+    stylesheet and logos."""
     opened = visit("anonymous")
     page = opened.goto(path)
     settle(page)
 
     assert page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches"), "the context was meant to prefer dark"
-    assert page.get_attribute("html", "data-theme") == "light"
-    assert page.evaluate("getComputedStyle(document.documentElement).backgroundColor") == LIGHT_PAGE
-    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == LIGHT_PAGE
-    assert_text = page.evaluate("getComputedStyle(document.body).color")
-    assert themeCss.luminance(as_rgb(assert_text)) < 0.05, f"the text of a light page is {assert_text}"
-    assert page.evaluate("document.querySelector('meta[name=color-scheme]').content") == "light"
-    assert asked_for_dark(opened.requests) == [], "a light page fetched a dark file"
-    assert [image["src"].rsplit("/", 1)[-1] for image in page.evaluate("[...document.querySelectorAll('nav picture img')].map((image) => ({src: image.currentSrc}))")] == [
-        "d20_mcrit_cabaret.png",
-        "d20_mcrit_cabaret.png",
-        "fkie_190x52.gif",
-    ]
+    assert page.get_attribute("html", "data-theme") == "system"
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == DARK_PAGE
+    text = page.evaluate("getComputedStyle(document.body).color")
+    assert themeCss.luminance(as_rgb(text)) > 0.5, f"the text of a dark page is {text}"
+    assert page.evaluate("document.querySelector('meta[name=color-scheme]').content") == "light dark"
+    assert asked_for_dark(opened.requests), "a dark page fetched no dark file"
 
 
 # --- "system": the browser decides, live ------------------------------------------------------
