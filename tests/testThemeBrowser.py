@@ -38,6 +38,7 @@ import threading
 
 import pytest
 import themeCss
+from conftest import session_cookie_for
 from fixtureData import job_id_of
 from testResultPages import CorpusWithEveryMatchedFunction
 from werkzeug.security import generate_password_hash
@@ -109,7 +110,7 @@ def served(tmp_path_factory):
             user_id = UserInfo.fromDb(username=user_info.username).user_id
             cookies[theme] = {
                 "name": app.config["SESSION_COOKIE_NAME"],
-                "value": app.session_interface.get_signing_serializer(app).dumps({"user_id": user_id}),
+                "value": session_cookie_for(app, user_id),
                 "domain": "127.0.0.1",
                 "path": "/",
             }
@@ -375,9 +376,16 @@ def settle(page, ready=None):
     """Wait for the page to have finished: the network quiet, every image decoded, what the page
     script draws (the graphs, the lazily filled panes) there, and the colours at rest."""
     page.wait_for_load_state("networkidle")
+    # a function page draws its graphs once they are scrolled to, and the manual's pictures load
+    # lazily: bring both on, so that what is probed is what a reader who scrolls down sees
+    page.evaluate("""() => {
+        document.getElementById('xcfg_container')?.scrollIntoView();
+        document.querySelectorAll('img[loading="lazy"]').forEach((image) => { image.loading = 'eager'; });
+    }""")
     if ready:
         page.wait_for_selector(ready, state="attached")
     page.wait_for_function("[...document.images].every((image) => image.complete)")
+    page.evaluate("window.scrollTo(0, 0)")
     calm(page)
 
 
@@ -600,6 +608,15 @@ def test_the_canvas_the_navbar_the_table_head_and_the_fields_are_the_palettes_co
     assert_colour(computed(page, "table.table td a", "color")[0], "--link", "a link in a table")
 
 
+def open_the_drop_dialog(page):
+    """Show the drop zone's dialog as a drag does: Dropzone fetched first (the overlay loads it on
+    the first drag, #63), then the dialog, faded in."""
+    page.evaluate("() => new Promise((resolve) => mcritLoadDropzone(resolve))")
+    page.evaluate("$('#submitFileModal').modal('show')")
+    page.wait_for_selector("#submitFileModal.show")
+    page.wait_for_function("getComputedStyle(document.querySelector('#submitFileModal')).opacity === '1'")
+
+
 def test_the_menus_and_the_dialog_are_raised_dark_surfaces(visit):
     page = visit("dark").goto("/explore/samples")
     settle(page, "table.table tbody tr")
@@ -616,9 +633,7 @@ def test_the_menus_and_the_dialog_are_raised_dark_surfaces(visit):
     page.click("body", position={"x": 5, "y": 400})
 
     # the drop zone's dialog
-    page.evaluate("$('#submitFileModal').modal('show')")
-    page.wait_for_selector("#submitFileModal.show")
-    page.wait_for_function("getComputedStyle(document.querySelector('#submitFileModal')).opacity === '1'")
+    open_the_drop_dialog(page)
     modal = computed(page, "#submitFileModal .modal-content", "background-color", "border-top-color", "color")
     assert_colour(modal[0], "--surface-raised", "the dialog")
     assert_colour(modal[1], "--border", "the dialog's border")
@@ -639,9 +654,7 @@ def test_the_drop_zone_outline_holds_3_to_1_in_the_dialog(visit):
     the fill inside it and the dialog around it (the dialog is what every page shows it in)."""
     page = visit("dark").goto("/explore/samples")
     settle(page, "table.table tbody tr")
-    page.evaluate("$('#submitFileModal').modal('show')")
-    page.wait_for_selector("#submitFileModal.show")
-    page.wait_for_function("getComputedStyle(document.querySelector('#submitFileModal')).opacity === '1'")
+    open_the_drop_dialog(page)
 
     border = as_rgb(computed(page, "#submitFileModal .dropzone", "border-top-color")[0])
     inside = as_rgb(computed(page, "#submitFileModal .dropzone", "background-color")[0])
@@ -920,7 +933,7 @@ def test_the_probe_catches_a_light_background_unreadable_text_a_faint_icon_and_a
             plant('<div id="planted-light" style="background: #eee; width: 80px; height: 30px">x</div>');
             plant('<p id="planted-faint" style="color: #3a4654">planted faint text</p>');
             plant('<p id="planted-over" style="color: #cfd7e0; background: #e8eef4">planted text on a light background</p>');
-            plant('<i id="planted-icon" class="fa-solid fa-check" style="color: #1c242e; font-size: 20px"></i>');
+            plant('<i id="planted-icon" class="fa-solid fa-square-check" style="color: #1c242e; font-size: 20px"></i>');
             plant('<input id="planted-field" value="planted field" style="color: #151c24">');
             plant('<style>#planted-placeholder::placeholder { color: #3a4654 }</style><input id="planted-placeholder" placeholder="planted placeholder">');
             plant('<span class="score-swatch" id="planted-swatch" style="display:inline-block; width: 25px; height: 25px; background: #ffff00"></span>');

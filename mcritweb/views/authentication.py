@@ -11,6 +11,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
+from mcritweb.compression import uncompressed
 from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken, utc_now
 
 bp = Blueprint('authentication', __name__, url_prefix='/')
@@ -341,26 +342,26 @@ def login():
     return render_template('login.html')
 
 
-#: The session key holding `password_mark()` of the password the session logged in with.
+#: The session key holding `password_mark()` of the account as the session logged in.
 PASSWORD_MARK = 'password_mark'
 
 
 def password_mark(user_info):
-    """A digest of the account's stored password hash, keyed with SECRET_KEY.
+    """A digest of the account's stored password hash and session generation, keyed
+    with SECRET_KEY.
 
-    The session is a signed cookie, not a server-side record, so logging out elsewhere
-    cannot reach a copy of it. What can be checked is whether the password it was issued
-    for is still the account's password: the session carries this mark, and a password
-    change makes every mark issued before it stop matching. Keyed, because the cookie is
-    signed but readable, and an unkeyed digest of the hash would be something to test
-    password guesses against. It names the account it was issued for, so a session whose
-    user_id was set without logging in - the test suite does that - is not taken for one
-    whose password changed.
+    The session is a signed cookie, not a server-side record, so ending a session cannot
+    reach a copy of it. What can be checked is whether the account is still as it was
+    when the session logged in: the session carries this mark, and a password change, or
+    a logout moving the session generation on, makes every mark issued before it stop
+    matching. Keyed, because the cookie is signed but readable, and an unkeyed digest of
+    the hash would be something to test password guesses against.
     """
     key = current_app.secret_key
     if isinstance(key, str):
         key = key.encode()
-    return f"{user_info.user_id}:" + hmac.new(key, user_info.password.encode(), hashlib.sha256).hexdigest()
+    marked = f"{user_info.session_generation}:{user_info.password}"
+    return hmac.new(key, marked.encode(), hashlib.sha256).hexdigest()
 
 
 @bp.before_app_request
@@ -371,13 +372,17 @@ def load_logged_in_user():
     else:
         user_info = UserInfo.fromDb(user_id=user_id)
         mark = session.get(PASSWORD_MARK)
-        # a session from before marks existed has none, and gets one at the end of this
-        # request; it cannot have had one removed, since the cookie is signed
-        if user_info is not None and isinstance(mark, str) and mark.startswith(f"{user_id}:") \
-                and not hmac.compare_digest(mark, password_mark(user_info)):
-            # the password was changed after this session logged in
+        # a session from before marks existed has none. It cannot be told apart from a
+        # copy that outlived a password change or a logout, so it ends the same way, and
+        # its user logs in once more
+        if user_info is not None and not (isinstance(mark, str) and hmac.compare_digest(mark, password_mark(user_info))):
             session.clear()
             user_info = None
+        # an account deleted since this session signed in, from another browser or by an
+        # admin: left in the cookie, its id made /login answer "You are logged in." and
+        # refuse every sign-in from this browser until the cookie expired
+        elif user_info is None:
+            session.clear()
         g.user = user_info
     # the colour theme every page renders with; a logged-out page has the default (#70)
     g.theme = g.user.theme if g.user is not None else db.DEFAULT_THEME
@@ -385,12 +390,11 @@ def load_logged_in_user():
 
 @bp.after_app_request
 def mark_the_session_with_the_current_password(response):
-    """Give a session that got this far the mark of the account's current password.
+    """Give a session that got this far the mark of the account as it is now.
 
-    That covers two cases. A session from before marks existed is marked on its first
-    request, so a later password change ends it too. And a request that changed the
-    account's own password - /admin/change_password - keeps its own session, while every
-    other session of the account still carries the old mark and ends on its next request.
+    A request that changed the account's own password - /admin/change_password - keeps
+    its own session this way, while every other session of the account still carries the
+    old mark and ends on its next request.
     """
     user_info = g.get('user')
     if user_info is not None and session.get(PASSWORD_MARK) != password_mark(user_info):
@@ -409,6 +413,7 @@ def login_required(view):
 
 @bp.route('/settings')
 @login_required
+@uncompressed
 def settings():
     # login_required has settled that g.user holds this session's row
     user_info = g.user
@@ -422,7 +427,7 @@ def settings():
     if user_column_settings is None:
         user_column_settings = UserColumnSettings.fromDict(user_id, {})
         user_column_settings.saveToDb()
-    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken))
+    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id))
 
 def admin_required(view):
     @functools.wraps(view)
@@ -490,9 +495,87 @@ def token_required(view):
     return wrapped_view
 
 
-@bp.route('/logout')
+@bp.route('/logout', methods=['GET', 'POST'])
 @login_required
 def logout():
+    if request.method != 'POST':
+        # ending every session of the account is a write, so a link - one on another
+        # site, followed with the Lax cookie, among them - only gets to ask
+        return render_template('logout.html', can_use_api=g.user.role in API_ROLES)
+    # clearing the cookie only ends this browser's copy of the session, and a copy taken
+    # elsewhere would stay valid for PERMANENT_SESSION_LIFETIME. Moving the generation on
+    # ends every session of the account, this one included
+    g.user.endSessions()
+    # the API token is left as it is, since replacing it would break every client using
+    # it on each logout; whoever may have copied it is pointed at /settings instead
+    can_use_api = g.user.role in API_ROLES
+    # and nobody is logged in for the rest of this request, so the cleared session is
+    # not given a mark on its way out
+    g.user = None
     session.clear()
-    flash('You\'re logged out now', category='success')
+    if can_use_api:
+        flash('You\'re logged out now, in every browser. Your API token still works: if it may have been copied, issue a new one on Settings.', category='success')
+    else:
+        flash('You\'re logged out now', category='success')
     return redirect(url_for('index'))
+
+
+#: What the root account is told if it asks to be deleted. Its settings page offers no
+#: form, so only a request made by hand gets here.
+ROOT_ACCOUNT_KEPT = ('This account cannot be deleted: it is the first one registered here, '
+                     'which stays an administrator so that the instance always has one.')
+
+#: And if the root account is gone or demoted and this is the one admin left.
+LAST_ADMIN_KEPT = ('This account cannot be deleted: it is the only administrator, and the '
+                   'instance needs one. Make another account an administrator first.')
+
+#: And if no other account is left at all, admin or not.
+LAST_ACCOUNT_KEPT = ('This account cannot be deleted: it is the only account left, and the next '
+                     'registration would make whoever sends it an administrator.')
+
+#: What each reason db.delete_user keeps an account for tells its owner.
+ACCOUNT_KEPT = {
+    db.KEPT_ROOT: ROOT_ACCOUNT_KEPT,
+    db.KEPT_LAST_ADMIN: LAST_ADMIN_KEPT,
+    db.KEPT_LAST_ACCOUNT: LAST_ACCOUNT_KEPT,
+}
+
+
+@bp.route('/delete_account', methods=('POST',))
+@login_required
+def delete_account():
+    """Delete the caller's own account, as an admin deleting it from the users page would.
+
+    The password is asked for again, so that a session left open on a shared machine, or
+    a copy of its cookie, cannot end the account on its own. That makes the check a
+    password guess like one at /login, and it is metered by the same throttle: otherwise
+    whoever holds a stolen session could guess at the password here without limit.
+    """
+    user_info = g.user
+    # the root account, the last admin and the last account stay (see db._why_kept).
+    # Refused before the password check, so that asking costs no guess; db.delete_user
+    # asks again under the write lock, as another deletion may land in between
+    reason = db.why_account_kept(user_info.user_id)
+    if reason in ACCOUNT_KEPT:
+        flash(ACCOUNT_KEPT[reason], category='error')
+        return redirect(url_for('authentication.settings'))
+    if _throttled(user_info.username):
+        flash(TOO_MANY_ATTEMPTS, category='error')
+        return redirect(url_for('authentication.settings'))
+    password = request.form.get('password', '')
+    if not password or not check_password_hash(user_info.password, password):
+        db.record_failed_login(request.remote_addr, user_info.username)
+        flash('Incorrect password. Your account was not deleted.', category='error')
+        return redirect(url_for('authentication.settings'))
+    reason = db.delete_user(user_info.user_id)
+    if reason in ACCOUNT_KEPT:
+        # another admin, or the last other account, went while the password was checked
+        flash(ACCOUNT_KEPT[reason], category='error')
+        return redirect(url_for('authentication.settings'))
+    db.clear_login_failures(request.remote_addr, user_info.username)
+    # with the row gone, every other session of the account, a copied cookie included,
+    # finds nobody to sign in on its next request. This one ends now, as a logout's does
+    g.user = None
+    session.clear()
+    flash('Your account was deleted, together with its settings and its API token.', category='success')
+    return redirect(url_for('authentication.login'))

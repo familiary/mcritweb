@@ -246,7 +246,12 @@ tr.row-pending { background-color: var(--row-pending); }
      Markdown output carries no Bootstrap classes, so the few elements it produces
      that need them are styled here rather than by post-processing the HTML. */
   .manual img {
-    max-width: 100%;
+    /* The width and height attributes (manual.py) are the file's size, which is the size of
+       the picture: with border-box, as everything else here, the 1px border came out of it and
+       the screenshot was drawn 2px narrower, resampled. The border goes around the picture,
+       and the 2px come off the largest width the column allows. */
+    box-sizing: content-box;
+    max-width: calc(100% - 2px);
     height: auto;
     display: block;
     margin: 1rem auto;
@@ -348,6 +353,12 @@ form.form-inline input {
   min-height: 100px;
   height: calc(100vh - 106px);
 }
+/* out of the flow, so the graph does not move up by the note's 400 px when it goes: the
+   graph is drawn when its layout comes back from the worker, seconds after the click on a
+   large pair, when the move counts as a layout shift */
+#loading_c {
+  position: absolute;
+}
 #graphContainer_c {
   width: 100%;
   height: 100%;
@@ -359,7 +370,6 @@ form.form-inline input {
 }
 #tooltip_c {
   position: absolute;
-  max-width: 45%;
   padding: 3px;
   background-color: var(--cfg-tooltip-bg);
   border-radius: 10px;
