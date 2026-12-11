@@ -16,14 +16,18 @@
   field, and came back empty. `error` is what the view hands the page: {"fields": [ids],
   "message": text}, or none. The fields are marked invalid and described by the message,
   which is printed once, under the last of them; static/form_fields.js withdraws both once
-  the field is edited.
+  the field is edited. Any other field is marked valid, aria-invalid="false", which keeps some
+  screen readers from calling an empty required field invalid before it has been touched, and
+  which static/form_fields.js keeps up to date; `mark_valid=false` leaves that out on a page
+  without it.
 
   `hint` is the id of the field's own description, which it keeps.
 #}
-{% macro error_attrs(error, field, hint=none) -%}
+{% macro error_attrs(error, field, hint=none, mark_valid=true) -%}
   {%- set described_by = [hint] if hint else [] -%}
   {%- if error and field in error.fields -%}
     {%- set described_by = described_by + [error.fields[-1] ~ "-error"] %} aria-invalid="true" data-server-invalid
+  {%- elif mark_valid %} aria-invalid="false"
   {%- endif -%}
   {%- if described_by %} aria-describedby="{{ described_by|join(' ') }}"{% endif -%}
 {%- endmacro %}

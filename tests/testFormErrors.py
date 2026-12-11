@@ -87,9 +87,20 @@ def test_a_refused_registration_marks_the_field_it_concerns(client, empty_instan
 
     assert form.fields["inputPassword2"].get("aria-invalid") == "true"
     assert "The passwords do not match" in described_by(form, "inputPassword2")
-    assert "aria-invalid" not in form.fields["username"]
+    assert form.fields["username"].get("aria-invalid") == "false"
     # the field to fix is the one the page focuses
     assert "autofocus" in form.fields["inputPassword2"] and "autofocus" not in form.fields["username"]
+
+
+@pytest.mark.parametrize("path", ["/login", "/register"])
+def test_an_untouched_field_is_marked_valid(client, empty_instance, path):
+    """Left without aria-invalid, an empty required field is called invalid by some screen
+    readers before anything has been typed into it."""
+    form = Form(client.get(path).get_data(as_text=True))
+
+    required = [name for name, attrs in form.fields.items() if "required" in attrs]
+    assert required
+    assert all(form.fields[name].get("aria-invalid") == "false" for name in required), required
 
 
 def test_a_malformed_username_is_marked_and_kept_with_its_rule(client, empty_instance):
@@ -171,7 +182,7 @@ def test_the_message_is_shown_once(client, as_role):
     form = Form(client.get("/settings").get_data(as_text=True))
 
     assert form.tabs["pills-info-tab"] == "true"
-    assert "aria-invalid" not in form.fields["username"] and "value" not in form.fields["username"]
+    assert form.fields["username"].get("aria-invalid") == "false" and "value" not in form.fields["username"]
 
 
 def test_a_long_value_is_not_carried_in_the_session(app, client, make_user):

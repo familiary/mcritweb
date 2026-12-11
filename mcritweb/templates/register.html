@@ -45,7 +45,7 @@ Register
       <h3 class="mt-4 mb-3">Define Server Details:</h3>
       <div class="mb-3">
         <label for="server" class="form-label">Choose MCRIT backend server:</label>
-        <input type="url" name='url' class="form-control" id="server" value="{{ default_mcrit_server }}" required>
+        <input type="url" name='url' class="form-control" id="server" value="{{ default_mcrit_server }}" required{{ error_attrs(field_error, "server") }}>
       </div>
       <div class="mb-3">
         <label for="mcritServerToken" class="form-label">Enter optional Server Token (sent as AUTH_TOKEN):</label>

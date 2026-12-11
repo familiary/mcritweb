@@ -34,7 +34,7 @@
       {%- elif kind == "ids" %} type="text" pattern="[0-9]+(\s*,\s*[0-9]+)*" title="Numbers separated by commas"
       {%- else %} type="text"{% endif %}
       {%- if placeholder %} placeholder="{{ placeholder }}"{% endif %}
-      {%- if value is not none %} value="{{ value }}"{% endif %}{{ error_attrs(error, name) }}>
+      {%- if value is not none %} value="{{ value }}"{% endif %}{{ error_attrs(error, name, mark_valid=false) }}>
     {{- error_message(error, name) }}
   </div>
 {%- endmacro %}

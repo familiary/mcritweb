@@ -5,7 +5,10 @@
 //
 // aria-invalid follows the browser's own verdict, :user-invalid, which matches only once the
 // user has left a field or tried to submit, so a screen reader hears "invalid" when a sighted
-// user sees the red border and not before. A field the server refused
+// user sees the red border and not before. Until then it is "false", which the templates set
+// as well: left out, some screen readers take an empty required field for an invalid one. The
+// red border comes with the browser's reason in words beside the field, so that colour is not
+// all that says something is wrong. A field the server refused
 // (templates/table/field_feedback.html) comes marked already; editing it withdraws the mark and
 // the message beside it, which no longer describe what is there.
 
@@ -14,12 +17,45 @@
         return element.matches && element.matches("input, select, textarea");
     }
 
+    // the browser's reason beside the field, under the Show button's row for a password
+    function showReason(field, reason) {
+        if (!field.id) {
+            return;
+        }
+        const id = field.id + "-check";
+        let message = document.getElementById(id);
+        if (!message && reason) {
+            message = document.createElement("div");
+            message.className = "field-error";
+            message.id = id;
+            message.innerHTML = '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span></span>';
+            (field.closest(".password-field") || field).after(message);
+        }
+        if (!message) {
+            return;
+        }
+        message.querySelector("span").textContent = reason;
+        message.hidden = !reason;
+        const describedBy = (field.getAttribute("aria-describedby") || "").split(" ").filter((each) => each && each !== id);
+        if (reason) {
+            describedBy.push(id);
+        }
+        if (describedBy.length) {
+            field.setAttribute("aria-describedby", describedBy.join(" "));
+        } else {
+            field.removeAttribute("aria-describedby");
+        }
+    }
+
     function syncValidity(field) {
+        const serverVerdict = field.hasAttribute("data-server-invalid");
         if (field.matches(":user-invalid")) {
             field.setAttribute("aria-invalid", "true");
-        } else if (!field.hasAttribute("data-server-invalid")) {
-            field.removeAttribute("aria-invalid");
+        } else if (!serverVerdict) {
+            field.setAttribute("aria-invalid", "false");
         }
+        // the server's message says it already
+        showReason(field, field.matches(":user-invalid") && !serverVerdict ? field.validationMessage : "");
     }
 
     function withdrawServerVerdict(field) {
@@ -27,7 +63,7 @@
             return;
         }
         field.removeAttribute("data-server-invalid");
-        field.removeAttribute("aria-invalid");
+        field.setAttribute("aria-invalid", "false");
         // the message describes every field it names; it goes with the first edit to any of them
         const describedBy = (field.getAttribute("aria-describedby") || "").split(" ");
         describedBy.filter((id) => id.endsWith("-error")).forEach(function (id) {
@@ -44,7 +80,7 @@
                 }
                 if (other !== field && other.hasAttribute("data-server-invalid")) {
                     other.removeAttribute("data-server-invalid");
-                    other.removeAttribute("aria-invalid");
+                    other.setAttribute("aria-invalid", "false");
                 }
             });
         });

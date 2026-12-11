@@ -65,13 +65,32 @@ def test_a_field_is_announced_invalid_when_it_is_shown_invalid(page):
     refuse; aria-invalid now says the same, at the same moment, and not before."""
     open_ready(page, "/register")
     page.fill("#username", "a")
-    assert invalid(page, "#username") is None, "invalid before the user left the field"
+    assert invalid(page, "#username") == "false", "invalid before the user left the field"
     page.press("#username", "Tab")
     assert invalid(page, "#username") == "true"
     assert page.evaluate("() => document.getElementById('username').matches(':user-invalid')")
 
     page.fill("#username", "alice")
-    assert invalid(page, "#username") is None
+    assert invalid(page, "#username") == "false"
+    assert page.errors == []
+
+
+def test_a_field_shown_invalid_says_why_in_words(page):
+    """The red border alone said something was wrong only in colour. The browser's reason
+    stands beside it, with an icon, describes the field, and goes once the field is right."""
+    open_ready(page, "/register")
+    page.fill("#username", "a")
+    assert not page.is_visible("#username-check")
+    page.press("#username", "Tab")
+
+    reason = page.evaluate("() => document.getElementById('username').validationMessage")
+    assert reason and page.inner_text("#username-check").strip() == reason
+    assert page.is_visible("#username-check .fa-triangle-exclamation")
+    assert "username-check" in page.get_attribute("#username", "aria-describedby").split()
+
+    page.fill("#username", "alice")
+    assert not page.is_visible("#username-check")
+    assert "username-check" not in (page.get_attribute("#username", "aria-describedby") or "").split()
     assert page.errors == []
 
 
@@ -89,7 +108,7 @@ def test_editing_a_refused_field_withdraws_the_verdict(page):
     assert page.is_visible("#current-password-error")
 
     page.keyboard.type("password")
-    assert invalid(page, "#current-password") is None and invalid(page, "#username") is None
+    assert invalid(page, "#current-password") == invalid(page, "#username") == "false"
     assert not page.is_visible("#current-password-error")
     assert page.get_attribute("#username", "aria-describedby") is None
     assert page.errors == []
