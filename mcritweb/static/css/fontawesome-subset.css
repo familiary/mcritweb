@@ -568,6 +568,10 @@
   content: "\f044"; }
 
 
+.fa-users::before {
+  content: "\f0c0"; }
+
+
 .fa-angle-right::before {
   content: "\f105"; }
 

@@ -295,6 +295,12 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 @media (prefers-reduced-motion:reduce){.nav-link{transition:none}}
 .nav-link:hover,.nav-link:focus{color:#0a58ca}
 .nav-link.disabled{color:#6c757d;pointer-events:none;cursor:default}
+.nav-tabs{border-bottom:1px solid #dee2e6}
+.nav-tabs .nav-link{margin-bottom:-1px;background:none;border:1px solid transparent;border-top-left-radius:0.25rem;border-top-right-radius:0.25rem}
+.nav-tabs .nav-link:hover,.nav-tabs .nav-link:focus{border-color:#e9ecef #e9ecef #dee2e6;isolation:isolate}
+.nav-tabs .nav-link.disabled{color:#6c757d;background-color:transparent;border-color:transparent}
+.nav-tabs .nav-link.active,.nav-tabs .nav-item.show .nav-link{color:#495057;background-color:#fff;border-color:#dee2e6 #dee2e6 #fff}
+.nav-tabs .dropdown-menu{margin-top:-1px;border-top-left-radius:0;border-top-right-radius:0}
 .nav-pills .nav-link{background:none;border:0;border-radius:0.25rem}
 .nav-pills .nav-link.active,.nav-pills .show>.nav-link{color:#fff;background-color:#0d6efd}
 .tab-content>.tab-pane{display:none}
@@ -516,6 +522,7 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 .d-none{display:none!important}
 .shadow{box-shadow:0 0.5rem 1rem rgba(0,0,0,0.15)!important}
 .shadow-none{box-shadow:none!important}
+.position-relative{position:relative!important}
 .border{border:1px solid #dee2e6!important}
 .border-bottom{border-bottom:1px solid #dee2e6!important}
 .w-100{width:100%!important}
