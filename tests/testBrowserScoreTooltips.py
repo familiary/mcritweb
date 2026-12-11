@@ -283,17 +283,18 @@ def focused_description(page):
 
 def test_a_hint_takes_the_keyboard_focus_and_shows_its_tooltip(live_server, browser_page):
     """hint.css shows a tooltip on :focus as well as on :hover, but no element with one
-    could take the focus, so 200 presses of Tab never showed one: what "Total (since
-    queued)" measures was there for a mouse only. The label takes the focus now, its
-    tooltip shows, and a screen reader is given the same text as its description."""
+    could take the focus, so Tab never showed one: why a family-filtered page's self
+    matches still count the "(whole job)" was there for a mouse only. The label takes the
+    focus now, its tooltip shows, and a screen reader is given the same text as its
+    description."""
     page, console_errors = browser_page
-    page.goto(f"{live_server}/data/result/{job_id_of('cross_compare')}")
+    page.goto(f"{live_server}/data/result/{job_id_of('matches_for_sample')}?famid=3")
     page.wait_for_load_state()
 
     focused = tab_to_a_hint(page)
     assert focused is not None, "Tab never reached an element with a tooltip"
     hint, shown = focused
-    assert hint.startswith("Measured from when this job was queued"), f"the first tooltip Tab reaches is {hint!r}"
+    assert hint.startswith("Matches of the sample against itself"), f"the first tooltip Tab reaches is {hint!r}"
     assert shown, "the focused label's tooltip is not on screen"
     assert focused_description(page) == " ".join(hint.split())
     assert not console_errors, console_errors

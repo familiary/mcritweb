@@ -12,8 +12,8 @@
 // popovers it is a manual one, opened once, so that it is drawn in the top layer, above a
 // dialog and its backdrop; elsewhere it is a fixed box. Either way it is drawn over the page
 // and moves nothing on it, and while it is empty it has no size.
-// Queued with later() from base.html, so a script reaches it through whenReady(): a click
-// can come before the queue has run.
+// Deferred from base.html, so a script reaches it through whenReady(): a click can come
+// before it has run.
 
 var mcritStatus = (function () {
     var SHOWN = "status-message-shown";
@@ -44,16 +44,33 @@ var mcritStatus = (function () {
 
     var timer = null;
     var pending = null;
+    // where the focus was when the message showed, for the close button to hand it back to:
+    // a button that hides itself would otherwise leave the focus on <body>
+    var returnTo = null;
 
     function hide() {
         clearTimeout(timer);
         clearTimeout(pending);
+        var hadFocus = box.contains(document.activeElement);
         box.classList.remove(SHOWN);
         text.textContent = "";
         value.textContent = "";
         close.hidden = true;
+        if (hadFocus && returnTo && returnTo.isConnected) {
+            returnTo.focus({preventScroll: true});
+        }
     }
     close.addEventListener("click", hide);
+
+    // a message is not taken away while it is being read: under the pointer or with the
+    // focus on its close button it waits, and goes a moment after both have left
+    function hideWhenLeft() {
+        if (box.matches(":hover, :focus-within")) {
+            timer = setTimeout(hideWhenLeft, 1000);
+        } else {
+            hide();
+        }
+    }
 
     return function (message, options) {
         options = options || {};
@@ -62,6 +79,9 @@ var mcritStatus = (function () {
         // emptied, and written a moment later, so that the same message twice is read out twice
         text.textContent = "";
         pending = setTimeout(function () {
+            if (!box.contains(document.activeElement)) {
+                returnTo = document.activeElement;
+            }
             text.textContent = message;
             value.textContent = options.select || "";
             box.classList.add(SHOWN);
@@ -70,7 +90,7 @@ var mcritStatus = (function () {
                 window.getSelection().selectAllChildren(value);
             }
             if (!options.lasting && !options.select) {
-                timer = setTimeout(hide, 5000);
+                timer = setTimeout(hideWhenLeft, 5000);
             }
         }, 50);
     };
@@ -80,9 +100,8 @@ var mcritStatus = (function () {
 // copy - the status message above, and "Copied!" in the button's own tooltip. The copy itself
 // is copy_to_clipboard() in the page (table/links.html), which a press right after the first
 // paint can reach before this file has loaded; it calls mcritCopied() from whenReady() once
-// the queue has run. It is here rather than in a file of its own because each file the queue
-// adds costs every page on a slow phone: as clipboard.js, these 25 lines added about 40 ms of
-// blocking time to the index page in Lighthouse's mobile run.
+// the page's scripts have run. It is here rather than in a file of its own, one request fewer
+// on every page.
 
 whenReady(function () {
     $('[data-bs-toggle="tooltip"], [data-toggle="tooltip"]').tooltip();
@@ -94,7 +113,7 @@ function mcritCopied(btn, value, copied) {
         return;
     }
     mcritStatus("Copied to the clipboard.");
-    // a press from before the queue ran reports first: its report was asked for earlier than
+    // a press from before the scripts ran reports first: its report was asked for earlier than
     // the set-up above, so the button may not have its tooltip yet
     var tooltip = bootstrap.Tooltip.getInstance(btn) || new bootstrap.Tooltip(btn);
     var title = btn.getAttribute('data-bs-original-title');
@@ -108,8 +127,8 @@ function mcritCopied(btn, value, copied) {
 // on its element, with no way to put it away short of moving off (WCAG 1.4.13). Escape
 // hides the one that is showing; it stays hidden until the pointer or the focus reaches
 // another element. style.css hides every tooltip while <html> carries the class. It only
-// listens for events. It is here rather than in a file of its own because each file the
-// queue adds costs every page on a slow phone.
+// listens for events. It is here rather than in a file of its own, one request fewer on
+// every page.
 
 (function () {
     var DISMISSED = "hints-dismissed";

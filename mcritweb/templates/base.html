@@ -45,14 +45,20 @@
      the order the calls were made. Only what a script does at once has to go through
      it. A function declaration that uses `$` in its body stays where it is, at the top
      level of its script, because the onclick= attributes call it by its global name.
-     It is defined above every other script so that all of them can call it, and it is
-     for them only: called after DOMContentLoaded it would wait for an event that has
-     already fired. See ADR-0018; tests/testParseTimeScripts.py fails on a `$` that
-     runs while the page parses. #}
+     It is defined above every other script so that all of them can call it. Called after
+     DOMContentLoaded (by a script live_search.js re-runs), it hands fn to jQuery at once:
+     the first DOMContentLoaded listener replaces it. readyState would not do, it is
+     "interactive" already while the deferred scripts still run.
+     See ADR-0018; tests/testParseTimeScripts.py fails on a `$` that runs while the page
+     parses. #}
   <script>
     function whenReady(fn) {
       document.addEventListener("DOMContentLoaded", function () { jQuery(fn); });
     }
+    {# the first DOMContentLoaded listener, so it is in place for every later one #}
+    document.addEventListener("DOMContentLoaded", function () {
+      whenReady = function (fn) { jQuery(fn); };
+    });
   </script>
   <script defer src="{{ url_for('static', filename='jquery.js') }}"></script>
   {# DataTables and jQuery UI used to be here: 623 KB of render-blocking JavaScript and

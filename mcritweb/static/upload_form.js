@@ -178,7 +178,7 @@ function mcritLoadDropzone(done) {
 // pointer, so a drop a little off the zone is easy to make; on the query, submit and import
 // pages the zone is the content, with the rest of the page around it. A drag that carries a
 // file is refused there; the zone's own handlers take it, and stop it on the zone. This file
-// is queued by every page that has a zone (the import page has no form, so the block below
+// is loaded by every page that has a zone (the import page has no form, so the block below
 // leaves it alone), which is what keeps the guard in one place.
 (function () {
     function aFileBesideTheZone(e) {

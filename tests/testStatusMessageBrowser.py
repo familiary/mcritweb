@@ -206,6 +206,30 @@ def test_a_copy_that_cannot_be_made_leaves_the_text_selected(open_page):
     assert not page.evaluate(STATUS)["drawn"]
 
 
+def test_a_message_waits_while_it_is_read_and_closing_it_keeps_the_focus(open_page):
+    """The message went after five seconds whatever was going on: under the pointer, or with
+    the focus on its close button, which then dropped the focus to <body>. It waits for both
+    to leave now, and its close button hands the focus back to the button that copied."""
+    page = open_page("/settings")
+    show_the_api_token(page)
+    page.click("button.btn-clipboard")
+    wait_for_status(page, "Copied to the clipboard")
+    page.hover(".status-message [role=status]")
+    page.wait_for_timeout(5500)
+    assert page.evaluate(STATUS)["drawn"], "the message went from under the pointer"
+    page.mouse.move(0, 0)
+    page.wait_for_function("() => document.querySelector('.status-message [role=status]').textContent === ''", timeout=3000)
+
+    page.click("button.btn-clipboard")
+    wait_for_status(page, "Copied to the clipboard")
+    page.focus(".status-message .btn-close")
+    page.wait_for_timeout(5500)
+    assert page.evaluate(STATUS)["drawn"], "the message went while its close button had the focus"
+    page.keyboard.press("Enter")
+    assert not page.evaluate(STATUS)["drawn"]
+    assert page.evaluate("document.activeElement.classList.contains('btn-clipboard')"), "closing the message dropped the focus"
+
+
 
 def test_the_script_fills_the_box_the_page_already_has(open_page):
     """An element added to <body> after the page loaded makes the browser restyle all of it

@@ -237,7 +237,7 @@ def test_a_file_let_go_beside_the_zone_of_an_upload_page_does_not_replace_the_pa
             # a dropped file is sent at once on the import page; a refusal leaves the page where it is
             page.route("**/data/import", lambda route: route.fulfill(status=400, content_type="text/plain", body="no") if route.request.method == "POST" else route.fallback())
             page.goto(live_url + path)
-            page.evaluate(WAIT_FOR_THE_QUEUE)
+            page.evaluate(WAIT_FOR_THE_SCRIPTS)
             page.wait_for_function("() => window.Dropzone && Dropzone.instances.length === 1")
 
             beside = {target: [page.evaluate(DRAG, [target, kind, "file"]) for kind in ("dragover", "drop")]

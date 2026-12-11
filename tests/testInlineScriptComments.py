@@ -19,7 +19,7 @@ TEMPLATES = pathlib.Path(__file__).resolve().parents[1] / "mcritweb" / "template
 #: template -> the lines of its inline scripts that are only a `//` comment
 COMMENT_LINES = {
     "admin_server.html": 2, "compare.html": 8, "compare_versus.html": 9, "cross_compare.html": 20,
-    "job_overview.html": 7, "jobs.html": 6, "result_compare_function_vs.html": 17,
+    "job_overview.html": 7, "jobs.html": 6, "result_compare_function_vs.html": 18,
     "result_cross.html": 22, "result_unique_blocks.html": 13, "settings.html": 8,
     "single_function.html": 10, "single_sample.html": 5, "table/column_table.html": 2,
     "table/family_row.html": 8, "table/function_row.html": 1, "table/links.html": 2,

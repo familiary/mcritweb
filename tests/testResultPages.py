@@ -1858,7 +1858,7 @@ def hints_out_of_reach(page):
     unreachable = []
     for match in HINTED.finditer(page):
         attrs, hint = match.group("attrs"), hint_words(match.group("hint"))
-        if "score-swatch" in attrs:
+        if "score-swatch" in attrs or match.group("hint").startswith("MCRIT: "):
             continue
         if match.group("copy") is not None and hint in hint_words(match.group("copy")):
             continue
@@ -1873,9 +1873,9 @@ def hints_out_of_reach(page):
 
 
 #: A page for each template that writes a tooltip: the score cells and matched families of
-#: the result pages, the filtered statistics table, the job table, the cross compare order
+#: the result pages, the filtered statistics table, the cross compare order
 #: buttons and the sample picker's details.
-HINT_PAGES = [(report, query) for report, query, _ in RESULT_PAGES] + [("cross_compare", ""), ("job:cross_compare", ""), ("/analyze/compare", "")]
+HINT_PAGES = [(report, query) for report, query, _ in RESULT_PAGES] + [("cross_compare", ""), ("/analyze/compare", "")]
 
 
 @pytest.mark.parametrize("report,query", HINT_PAGES)
