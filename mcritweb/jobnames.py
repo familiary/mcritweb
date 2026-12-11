@@ -52,6 +52,7 @@ JOB_METHOD_NAMES = {
     # maintenance
     "doDbCleanup": "Database Cleanup",
     "deleteOrphanedQueueFiles": "Delete Orphaned Queue Files",
+    "deleteOrphanedSampleBinaries": "Delete Orphaned Sample Binaries",
 }
 
 

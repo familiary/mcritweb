@@ -4,11 +4,12 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 from werkzeug.security import check_password_hash
 
 from mcritweb import db
-from mcritweb.db import UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken
+from mcritweb.compression import uncompressed
+from mcritweb.db import UserColumnSettings, UserFilters, generate_apitoken, is_legacy_apitoken
 from mcritweb.views.account_actions import AccountActionError
 from mcritweb.views.account_actions import change_password as set_password
 from mcritweb.views.account_actions import rename as rename_account
-from mcritweb.views.admin_actions import change_role, clear_reset_state, delete_account, rotate_legacy_tokens, update_connection
+from mcritweb.views.admin_actions import clear_reset_state, kept_message, rotate_legacy_tokens, update_connection
 from mcritweb.views.authentication import (
     KNOWN_ROLES,
     admin_required,
@@ -238,28 +239,30 @@ def change_user_role(user_id, role, tab):
         return redirect(url_for('admin.users', tab=tab))
     # others can be changed - but the account may have been deleted since this page
     # was rendered, and fromDb answers None rather than raising. See issue #95.
-    user_info = UserInfo.fromDb(user_id=user_id)
-    if user_info is None:
-        flash('That user no longer exists.', category='error')
-        return redirect(url_for('admin.users', tab=tab))
-    change_role(user_id, role)
+    # and the one admin left keeps the role, its own account included (db.change_role)
+    flash_kept(db.change_role(user_id, role), 'keeps the administrator role')
     return redirect(url_for('admin.users', tab=tab))
+
+
+def flash_kept(reason, kept):
+    """Tell the admin why db.delete_user or db.change_role left an account as it was."""
+    if reason is not None:
+        flash(kept_message(reason, kept), category='error')
 
 
 @bp.route('/delete_user/<int:user_id>', methods=('POST',))
 @bp.route('/delete_user/<int:user_id>/<tab>', methods=('POST',))
 @admin_required
 def delete_user(user_id, tab = None):
-    # root user is not deletable
-    if user_id == 1:
-        return redirect(url_for('admin.users', tab=tab))
-    # others can be deleted, along with everything keyed to them
-    delete_account(user_id)
+    # the root account, the one admin left and the one account left are not deleted, which
+    # db.delete_user decides under the write lock; others go with everything keyed to them
+    flash_kept(db.delete_user(user_id), 'cannot be deleted')
     return redirect(url_for('admin.users', tab=tab))
 
 
 @bp.route('/server')
 @admin_required
+@uncompressed
 def server():
     server_info = db.get_server_info()
     operation_mode_str = "Multi-User" if server_info.operation_mode == "multi" else "Single-User"
@@ -271,6 +274,7 @@ def server():
 
 @bp.route('/change_server' , methods=('POST',))
 @admin_required
+@uncompressed
 def change_server():
     new_url = request.form.get('mcrit_server_url', '')
     new_token = request.form.get('mcrit_server_token', '')

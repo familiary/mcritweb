@@ -22,7 +22,7 @@ MAINTENANCE = [
     ("respawn", "POST"),
     ('complete_minhashes', 'GET'), ('rebuild_function_range_index', 'GET'),
     ('rebuild_band_df_index', 'GET'), ('band_df_cutoff_coverage', 'GET'),
-    ('delete_orphaned_queue_files', 'POST'),
+    ('delete_orphaned_queue_files', 'POST'), ('delete_orphaned_sample_binaries', 'POST'),
 ]
 LOCAL = [
     ("GET", "admin/users", {}),

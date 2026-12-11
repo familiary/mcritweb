@@ -61,7 +61,11 @@ def user_role(match):
         abort(400, str(error))
     except LookupError as error:
         abort(404, str(error))
-    return {"status": "successful", "data": user_data(UserInfo.fromDb(user_id=int(match["user_id"])))}
+    user = UserInfo.fromDb(user_id=int(match["user_id"]))
+    if user is None:
+        # deleted by another request since its role changed
+        abort(404, "That user no longer exists.")
+    return {"status": "successful", "data": user_data(user)}
 
 
 def delete_user(match):
@@ -69,6 +73,8 @@ def delete_user(match):
         delete_account(int(match["user_id"]))
     except PermissionError as error:
         abort(403, str(error))
+    except LookupError as error:
+        abort(404, str(error))
     return Response(status=204)
 
 

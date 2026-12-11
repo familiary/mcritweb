@@ -23,6 +23,17 @@ from mcritweb.views.client import default_client_factory
 JOB = "0123456789abcdef01234567"
 SHA = "ab" * 32
 ANSWER = b'{"status":"successful","data":{"id":2,"score":1.50}}'
+#: what getJobData answers for the job a rerun case reruns: a finished 1vsN matching job, the
+#: kind the rerun route accepts once the installed mcrit has requestJobRerun
+FINISHED_JOB = json.dumps({"status": "successful", "data": {
+    "_id": JOB, "payload": {"method": "getMatchesForSample", "params": "[1]"},
+    "finished_at": "2026-01-01T00:00:00", "attempts_left": 1, "terminated": False}}).encode()
+
+
+def answer_rerun(wire, path):
+    """A rerun first reads the job it reruns; ANSWER is not a job, so give it one."""
+    if path.endswith("/rerun"):
+        wire.answers["GET", f"/jobs/{JOB}"] = (200, FINISHED_JOB)
 BINARY = b'MZ\x00binary\xff'
 
 # Independent examples of the supported public contract. Every table entry must
@@ -137,6 +148,7 @@ def headers(role="contributor"):
 @pytest.mark.parametrize("method,path,body", CASES)
 def test_every_route_forwards_the_backend_answer(client, make_user, wire, method, path, body):
     make_user("contributor")
+    answer_rerun(wire, path)
     route = next(route for route in api.ROUTES if route.method == method and re.fullmatch(route.path, path))
     if not api.route_available(route):
         assert client.open(f"/api/{path}", method=method, headers=headers(), **options(body)).status_code == 501
@@ -207,6 +219,7 @@ def test_malformed_queue_integers_are_refused_rather_than_defaulted(client, make
 @pytest.mark.parametrize("method,path,body", [case for case in CASES if case not in CONTRIBUTOR_CASES])
 def test_visitor_operations_need_only_a_visitor_token(client, make_user, wire, method, path, body):
     make_user("visitor")
+    answer_rerun(wire, path)
     response = client.open(f"/api/{path}", method=method, headers=headers("visitor"), **options(body))
     route = next(route for route in api.ROUTES if route.method == method and re.fullmatch(route.path, path))
     assert response.status_code == (200 if api.route_available(route) else 501)

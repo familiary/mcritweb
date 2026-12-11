@@ -246,3 +246,23 @@ def test_password_authentication_cannot_be_posted_by_a_cross_site_form(client, m
                            **encode({'username': 'visitoruser', 'password': 'password'}))
     assert response.status_code == 415 and response.is_json
     assert b'apitoken-visitor' not in response.data
+
+
+def test_an_account_deletes_itself_with_its_password(app, client, make_user):
+    """DELETE me is the settings page's "Delete account": the password is asked again."""
+    make_user('admin', username='root')
+    user_id = make_user('visitor')
+    assert client.delete('/api/me', headers=token(), json={'password': 'wrong'}).status_code == 403
+    assert client.delete('/api/me', headers=token(), json={'password': 'password'}).status_code == 204
+    with app.app_context():
+        assert UserInfo.fromDb(user_id=user_id) is None
+    assert client.get('/api/me', headers=token()).status_code == 403
+
+
+def test_the_first_account_cannot_delete_itself(app, client, make_user):
+    root_id = make_user('admin')
+    make_user('visitor')
+    response = client.delete('/api/me', headers=token('admin'), json={'password': 'password'})
+    assert response.status_code == 403 and 'first one registered' in response.json['data']['message']
+    with app.app_context():
+        assert UserInfo.fromDb(user_id=root_id) is not None

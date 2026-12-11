@@ -9,7 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from mcritweb import db
 from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken, utc_now
 from mcritweb.views import api_admin, authentication
-from mcritweb.views.account_actions import AccountActionError, change_password, rename
+from mcritweb.views.account_actions import AccountActionError, change_password, check_current_password, rename
 
 FILTER_BOOLEANS = ('filter_unique_only', 'filter_exclude_own_family', 'filter_exclude_library', 'filter_exclude_pic')
 FILTER_INTEGERS = ('filter_direct_min_score', 'filter_direct_nonlib_min_score', 'filter_frequency_min_score',
@@ -170,6 +170,25 @@ def rotate_user_token(user):
 def rotate_token(match):
     rotate_user_token(g.api_user)
     return ok({'apitoken': g.api_user.apitoken})
+
+
+def delete_self(match):
+    """DELETE me: the settings page's "Delete account", with the password typed again and
+    the same limits: the first account, the last admin and the last account stay, and a
+    wrong password counts against the login throttle (authentication.delete_account)."""
+    user = g.api_user
+    fields = credentials(('password',), ('password',))
+    reason = db.why_account_kept(user.user_id)
+    if reason in authentication.ACCOUNT_KEPT:
+        abort(403, authentication.ACCOUNT_KEPT[reason])
+    try:
+        check_current_password(user, fields['password'], 'Incorrect password. Your account was not deleted.')
+    except AccountActionError as error:
+        abort(error.status, str(error))
+    reason = db.delete_user(user.user_id)
+    if reason in authentication.ACCOUNT_KEPT:
+        abort(403, authentication.ACCOUNT_KEPT[reason])
+    return Response(status=204)
 
 
 def logout(match):

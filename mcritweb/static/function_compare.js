@@ -20,6 +20,8 @@ var FunctionCompare = (function () {
   var isMirroring = false;      // re-entrancy guard while one graph updates the other
   var combined = null;          // {graph, zoom, svg, inner} once the combined view rendered
   var isCombinedLoading = false;
+  var isCombinedWanted = false; // Combined was pressed before both graphs were drawn
+  var whenCombinedShown = null; // the next step of the combined graph, waiting for its pane
 
   var OTHER = {a: "b", b: "a"};
 
@@ -36,6 +38,23 @@ var FunctionCompare = (function () {
     }
     d3.selectAll("input[name=viewMode]").on("change", function () {
       setViewMode(this.value);
+    });
+    // Combined is offered once both graphs are drawn (onGraphShown), and the page draws
+    // them only when they come into view or a control above them is used. Pressing it
+    // before then starts the drawing, and is remembered until the option is there. A
+    // disabled radio gets no click in Chromium, only the pointerdown, so that is what
+    // its label listens for; pressing Side by side meanwhile takes the wish back.
+    d3.selectAll("input[name=viewMode]").each(function () {
+      var radio = this;
+      if (radio.parentNode.tagName !== "LABEL") {
+        return;
+      }
+      radio.parentNode.addEventListener("pointerdown", function () {
+        var combinedToggle = document.getElementById("viewCombined");
+        if (combinedToggle && combinedToggle.disabled) {
+          isCombinedWanted = radio === combinedToggle;
+        }
+      });
     });
 
     var resetButton = document.getElementById("resetView");
@@ -88,6 +107,13 @@ var FunctionCompare = (function () {
       var combinedToggle = document.getElementById("viewCombined");
       if (combinedToggle) {
         combinedToggle.disabled = false;
+        if (isCombinedWanted) {
+          isCombinedWanted = false;
+          // once main_duo.js has finished drawing the graph that called this
+          setTimeout(function () {
+            combinedToggle.click();
+          }, 0);
+        }
       }
     }
     // Replace the zoom listener main_duo.js installed with one that also drives
@@ -204,6 +230,11 @@ var FunctionCompare = (function () {
     if (mode === "combined") {
       sideBySide.style.display = "none";
       combinedPane.style.display = "block";
+      if (whenCombinedShown !== null) {
+        var step = whenCombinedShown;
+        whenCombinedShown = null;
+        step();
+      }
       if (combined === null) {
         loadCombined();
       }
@@ -218,24 +249,70 @@ var FunctionCompare = (function () {
       return;
     }
     isCombinedLoading = true;
+    // a failed load's message goes when the next load starts: its note stands in the same place
+    d3.select("#combined_error").classed("hidden", true).text("The combined graph could not be loaded.");
     d3.select("#loading_c").classed("hidden", false);
     d3.xhr(config.combinedUrl).header("Content-Type", "text/plain").get(function (error, result) {
-      isCombinedLoading = false;
-      d3.select("#loading_c").classed("hidden", true);
       if (error || !result.responseText) {
+        isCombinedLoading = false;
+        d3.select("#loading_c").classed("hidden", true);
         d3.select("#combined_error").classed("hidden", false);
         return;
       }
       // the same line-ending fixup main_duo.js applies before parsing
       var dotFile = result.responseText.replace(/\\l/g, "\n");
-      renderCombined(graphlibDot.parse(dotFile));
+      var graph;
+      try {
+        graph = graphlibDot.parse(dotFile);
+      } catch (error) {
+        // not a dot graph, such as the login page of a lapsed session: said as for a failed
+        // fetch, and the next press of Combined fetches the graph again
+        isCombinedLoading = false;
+        d3.select("#loading_c").classed("hidden", true);
+        d3.select("#combined_error").classed("hidden", false);
+        throw error;
+      }
+      // laid out in a worker, as the two single graphs are (main_duo.js); the loading note
+      // stays up until it is drawn
+      onceCombinedShown(function () {
+        layOutGraph(graph, "#graphContainer_c", function (laidOut) {
+          onceCombinedShown(function () {
+            isCombinedLoading = false;
+            d3.select("#loading_c").classed("hidden", true);
+            renderCombined(graph, laidOut);
+          });
+        }, function () {
+          // dagre failed on it, as it overflows its stack on a large combined graph; the next
+          // press tries again
+          isCombinedLoading = false;
+          d3.select("#loading_c").classed("hidden", true);
+          d3.select("#combined_error").classed("hidden", false)
+            .text("The combined graph of " + graph.nodes().length + " blocks could not be laid out.");
+        });
+      });
     });
   }
 
-  function renderCombined(graph) {
+  // The blocks are measured, and the graph fitted to its pane, from what the pane shows: a
+  // hidden pane measures nothing, and the graph was drawn at scale(-Infinity). So the graph is
+  // measured and drawn only while the combined view is shown; what comes back while the
+  // side-by-side view is, waits until the combined view is shown again.
+  function onceCombinedShown(step) {
+    var combinedPane = document.getElementById("xcfg_combined");
+    if (combinedPane && combinedPane.getClientRects().length > 0) {
+      step();
+    } else {
+      whenCombinedShown = step;
+    }
+  }
+
+  function renderCombined(graph, laidOut) {
     var svg = d3.select("#graphContainer_c");
     var inner = d3.select("#graphContainer_c g");
     var renderer = new dagreD3.Renderer();
+    if (laidOut) {
+      renderer.layout({ run: function () { return laidOut; } });
+    }
     renderer.run(graph, inner);
 
     // colours and dashes come as attributes on the dot graph, see
@@ -290,13 +367,13 @@ var FunctionCompare = (function () {
         if (!attributes.comment) {
           return;
         }
-        var position = d3.mouse(d3.select("#xcfg_combined").node());
+        var frame = d3.select("#xcfg_combined").node();
+        var position = d3.mouse(frame);
         tooltip
-          .style("left", (position[0] + 20) + "px")
-          .style("top", (position[1] + 20) + "px")
           .classed("hidden", false)
           .select("#value_c")
           .text("B:\n" + attributes.comment);
+        placeCfgTooltip(tooltip.node(), frame, position);
       })
       .on("mouseout.tooltip", function () {
         tooltip.classed("hidden", true);
@@ -315,4 +392,54 @@ var FunctionCompare = (function () {
 // the hook main_duo.js calls after rendering a graph
 function onGraphShown(graph_id) {
   FunctionCompare.onGraphShown(graph_id);
+}
+
+// Puts a block's hover tooltip next to the pointer and keeps all of it in view: inside
+// the pane it belongs to (#xcfg_left, #xcfg_right or #xcfg_combined, each a positioned
+// box that clips what overflows it) and above the bottom of the window. The box is as
+// wide as its longest line, up to the pane's width; only text wider than the pane
+// wraps, inside the box. `mouse` is the pointer's position relative to `frame`. Called
+// with the tooltip already shown, since a hidden box has no size to measure.
+function placeCfgTooltip(tooltip, frame, mouse) {
+  var gap = 12;
+  // the whitespace rules go on the text, not the box: the template indents the <p>
+  // inside it, and preserved, that indentation is a blank line above and below
+  var text = tooltip.querySelector("p") || tooltip;
+  text.style.whiteSpace = "pre";
+  text.style.overflowWrap = "normal";
+  tooltip.style.whiteSpace = "normal";
+  // the width set below is the whole box's, padding included, whatever the stylesheet says
+  tooltip.style.boxSizing = "border-box";
+  tooltip.style.maxWidth = "none";
+  tooltip.style.left = "0px";
+  tooltip.style.top = "0px";
+  tooltip.style.width = "max-content";
+  // the pane's inner width, less a pixel either side so a box exactly as wide as the
+  // pane does not touch its clipping edge
+  var room = Math.max(0, frame.clientWidth - 2);
+  // fractional, and rounded up: offsetWidth rounds down, and a box a fraction of a
+  // pixel narrower than its longest line wraps it
+  var natural = Math.ceil(tooltip.getBoundingClientRect().width);
+  var width = Math.min(natural, room);
+  if (natural > room) {
+    text.style.whiteSpace = "pre-wrap";
+    text.style.overflowWrap = "anywhere";
+  }
+  tooltip.style.width = width + "px";
+  var height = tooltip.offsetHeight;
+  var left = Math.max(0, Math.min(mouse[0] + gap, frame.clientWidth - width));
+  // below the pointer, or above it when below would leave the pane or the window;
+  // clientHeight, not innerHeight, which counts a horizontal scrollbar as visible
+  var frameTop = frame.getBoundingClientRect().top;
+  var bottom = Math.min(frame.clientHeight, document.documentElement.clientHeight - frameTop);
+  var top = mouse[1] + gap;
+  if (top + height > bottom) {
+    top = mouse[1] - gap - height;
+  }
+  // a box that fits neither above nor below ends at the bottom edge. One taller than the
+  // whole visible part of the pane starts at its top and is cut off by the pane, which
+  // clips; a block that long is rare, and the pointer is over it, not under the tooltip.
+  top = Math.max(0, -frameTop, Math.min(top, bottom - height));
+  tooltip.style.left = left + "px";
+  tooltip.style.top = top + "px";
 }
