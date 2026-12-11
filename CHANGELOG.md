@@ -112,6 +112,11 @@ rather than reconstructing it from the commit log at release time.
   fails until then.
 - The help page's first screenshot is a 254-colour lossless WebP of 20,670 bytes instead of an
   88,783-byte PNG (#311).
+- A job with dependencies, such as a cross compare, shows how long it really took (#149, #46): the
+  job tables add "Total (since queued)" next to `Duration`, which for such a job timed only the
+  final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
+  run, updated by the status poll, instead of the parent's own counter. A running total is measured
+  from the backend's own timestamps, so it is never off by the backend's time zone.
 
 ### Fixed
 
