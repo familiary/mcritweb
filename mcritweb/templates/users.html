@@ -2,10 +2,6 @@
 {% block title%}
 Users
 {% endblock %}
-{% block style %}
-{# the actions menu of a row, out of reach of the box that scrolls the table #}
-<script>later({{ url_for('static', filename='table_scroll.js')|tojson }})</script>
-{% endblock %}
 {% block content %}
 
 <ul class="nav nav-pills mb-3 justify-content-center" id="pills-tab" role="tablist">

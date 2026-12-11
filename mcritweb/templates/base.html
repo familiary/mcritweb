@@ -162,10 +162,13 @@
      `bootstrap.Tooltip.getInstance()` for the tooltip that `.tooltip()` built. A library
      loaded on demand, after the queue has run, would run after Bootstrap whatever the
      order of the tags, and take the names. See ADR-0015. #}
-  {# nothing below is called before the queue has run: post_action.js and page_loading.js
-     only listen for events, and every `new Autocomplete` waits in whenReady. #}
+  {# nothing below is called before the queue has run: post_action.js, page_loading.js and
+     table_scroll.js only listen for events, and every `new Autocomplete` waits in
+     whenReady. table_scroll.js is on every page because nearly every page has a data table
+     in a box that scrolls. #}
   <script>later({{ url_for('static', filename='post_action.js')|tojson }})</script>
   <script>later({{ url_for('static', filename='page_loading.js')|tojson }})</script>
+  <script>later({{ url_for('static', filename='table_scroll.js')|tojson }})</script>
   <script>later({{ url_for('static', filename='autocomplete.js')|tojson }})</script>
 
   {% if not suppress_dropzone_overlay and g.user and g.user.role != 'pending' %}

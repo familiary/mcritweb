@@ -111,15 +111,14 @@ rather than reconstructing it from the commit log at release time.
 - Control flow graphs are laid out about three times faster on large functions, with the same
   result: 5.6 s instead of 21.7 s for a 971-block function. A patch to the vendored dagre builds the
   graph of each rank in one pass instead of walking the whole graph once per rank.
-- On a screen 1200px wide or more, the column headings of a list or result table stay at the top of
-  the window while its rows scroll by, so the 100 or 250 rows of a page can be read without
-  scrolling back up to tell the score columns apart.
-- A table or cross compare matrix that scrolls sideways fades out at its right edge while there is
-  more of it to the right, in Chrome and Edge; a touch scrollbar stays hidden until the table is
-  touched, so nothing used to say there was more. Other browsers show no fade, as before.
-  The matrix's fade follows its scroll position by a scroll-driven animation rather than a
-  scroll-state container, which made every tab switch of a 100 x 100 matrix spend about 190ms more
-  restyling the page.
+- On a screen 1200px wide or more (wider with a larger text size), the column headings of a list or
+  result table stay at the top of the window while its rows scroll by, so the 100 or 250 rows of a
+  page can be read without scrolling back up to tell the score columns apart.
+- A table that scrolls sideways fades out at each edge with more of it beyond, and a cross compare
+  matrix at its right edge where the browser has scroll-driven animations; a touch scrollbar stays
+  hidden until the table is touched, so nothing used to say there was more. The matrix's fade
+  follows its scroll position by a scroll-driven animation rather than a scroll-state container,
+  which made every tab switch of a 100 x 100 matrix spend about 190ms more restyling the page.
 - The help page's paragraphs and list items are at most 80 characters wide, instead of running the
   width of the window, up to about 200 characters a line on a wide screen; its screenshots, tables
   and code still use the whole width.
@@ -154,20 +153,21 @@ rather than reconstructing it from the commit log at release time.
   its longest instruction and stays inside its pane and the window; it was sized from the drawn
   block, so most instructions ran out of the box, and the combined view's "B's code" tooltip was not
   held inside the pane at all.
-- On a phone, a tablet or a small laptop a wide table scrolls sideways in a box of its own instead of
-  widening the whole page. A data table is as wide as the headings, ids, families and buttons it
+- On a phone, a tablet or a small laptop a wide table scrolls sideways in a box of its own instead
+  of widening the whole page. A data table is as wide as the headings, ids, families and buttons it
   keeps on one line, 1,064px on the samples list, and below about 1,100px the page scrolled sideways
-  with it, taking the heading, the filters and the pagination along. Below 1200px each data table
-  now scrolls on its own, and the menus in its rows, a sample's Analyze menu and a user's actions,
-  open over the edge of the box rather than being cut off by it. On the function pages the box no
-  longer covers the API usage button before it, which stopped the button opening its dialog, and
-  on the function comparison page the buttons stay right-aligned above the table instead of
-  sitting beside its header row.
+  with it, taking the heading, the filters and the pagination along. Below 1200px, or wider with a
+  larger text size, each data table now scrolls on its own. While it does, its box is a region named
+  after its heading that the keyboard can reach and scroll. The menus in its rows, a sample's
+  Analyze menu and a user's actions, open over the edge of the box rather than being cut off by it.
+  On the function pages the box no longer covers the API usage button before it, which stopped the
+  button opening its dialog, and on the function comparison page the buttons stay right-aligned
+  above the table instead of sitting beside its header row.
 - The tables that list the fields of one thing - a sample, a function, a job, the settings - break a
   long value onto the next line instead of pushing the page wider than a phone: the 64-character API
   token on the settings page, a long filename, a 37-character statistics field. The labels of those
   tables keep their words whole ("Registration:", not "Registratio" and "n:"), and the tables that
-  put samples or functions side by side scroll in a box of their own below 1200px where a 320px
+  put samples or functions side by side scroll in a box of their own, as above, where a 320px
   window leaves them too little room.
 - A cross compare matrix wider than the window can be scrolled back to its first column. Centred
   in its pane, it overflowed on both sides, and the index, hash and copy button of every row sat to

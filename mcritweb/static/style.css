@@ -410,7 +410,8 @@ form.form-inline input {
    result page. Nothing held it, so it widened the page: on a phone or a tablet the
    heading, the filters and the pagination slid sideways with it, the title and the table
    were never on screen together, and nothing said the page scrolled. Each data table now
-   sits in a .table-scroll, which scrolls it on its own below 1200px.
+   sits in a .table-scroll, which scrolls it on its own below 75em: 1200px at the default
+   text size, and wider as the reader's text size is, since a table is as wide as its text.
 
    Only below. A box that scrolls sideways also clips what overflows it at the top and
    bottom, which on a wide screen, where the tables fit, would cut off the hover tooltips
@@ -433,7 +434,7 @@ form.form-inline input {
 .table-scroll > .table {
   margin-bottom: 0;
 }
-@media (max-width: 1199.98px) {
+@media (max-width: 74.99875em) {
   .table-scroll {
     overflow-x: auto;
   }
@@ -451,10 +452,10 @@ table.table:not(.table-scroll > table) :is(td, th) {
 
 /* On a wide screen a data table's headings stay at the top of the window while its rows
    go by: a page holds up to 250 rows, and a score table's columns are told apart by their
-   headings alone. Not below 1200px, where the box scrolls and is what a heading would stick
+   headings alone. Not below 75em, where the box scrolls and is what a heading would stick
    to, and nothing would. The light head's cells carry Bootstrap's opaque background, which
    hides the rows passing under them; any other head gets the page's. */
-@media (min-width: 1200px) {
+@media (min-width: 75em) {
   .table-scroll > .table > thead > tr > th {
     position: sticky;
     top: 0;
@@ -475,38 +476,42 @@ table.table:not(.table-scroll > table) :is(td, th) {
   margin-inline: auto;
 }
 
-/* A box that scrolls a table sideways says so with a fade at its right edge, shown while
-   more of the table lies to the right. Nothing else did: on a phone or a Mac the scrollbar
-   stays hidden until the table is touched, and a table cut at the edge of the screen looks
-   like a whole one. The box becomes a grid of one cell holding the table and the fade, so
-   that the fade is as tall as the table and sticks to the box's edge however far it is
-   scrolled; it takes no room and catches no click, so nothing moves when it shows. Where
-   scroll-state queries are not supported there is no fade, as before. */
-@supports (container-type: scroll-state) {
-  @media (max-width: 1199.98px) {
-    .table-scroll {
-      container-type: scroll-state;
-      display: grid;
-    }
+/* A box that scrolls a table sideways says so with a fade at each edge with more table
+   beyond it, set by static/table_scroll.js as the scrolls-start and scrolls-end classes.
+   Nothing else did: on a phone or a Mac the scrollbar stays hidden until the table is
+   touched, and a table cut at the edge of the screen looks like a whole one. The box becomes
+   a grid of one cell holding the table and the fades, so that a fade is as tall as the
+   table and sticks to the box's edge however far it is scrolled; it takes no room and
+   catches no click, so nothing moves when it shows. */
+@media (max-width: 74.99875em) {
+  .table-scroll {
+    display: grid;
   }
   .table-scroll > table {
     grid-area: 1 / 1;
   }
+  .table-scroll::before,
   .table-scroll::after {
     content: "";
     grid-area: 1 / 1;
-    justify-self: end;
     position: sticky;
-    inset-inline-end: 0;
     inline-size: 1.5rem;
     pointer-events: none;
     opacity: 0;
+  }
+  .table-scroll::before {
+    justify-self: start;
+    inset-inline-start: 0;
+    background: linear-gradient(to right, var(--surface-page), transparent);
+  }
+  .table-scroll::after {
+    justify-self: end;
+    inset-inline-end: 0;
     background: linear-gradient(to left, var(--surface-page), transparent);
   }
-  @container scroll-state(scrollable: inline-end) {
-    .table-scroll::after {
-      opacity: 1;
-    }
+  .table-scroll.scrolls-start::before,
+  .table-scroll.scrolls-end::after {
+    opacity: 1;
   }
 }
 /* The cross compare matrix's pane has the same fade, but is not a scroll-state container: on
@@ -545,6 +550,7 @@ table.table:not(.table-scroll > table) :is(td, th) {
 }
 /* the fade is the page's colour, which forced colours replace around it */
 @media (forced-colors: active) {
+  .table-scroll::before,
   :is(.table-scroll, .cross-pane-body)::after {
     display: none;
   }
@@ -562,11 +568,11 @@ table.table:not(.table-scroll > table) :is(td, th) {
    is found or focused. The tables above are left alone: the samples or families matched
    are near the top and laid out at once anyway, and a library match's version wraps in a
    narrow column, so that no estimate of their height would hold.
-   Below 1200px only: content-visibility clips the box as a scroll container does, and on
+   Below 75em only: content-visibility clips the box as a scroll container does, and on
    a wide screen, where the box does not scroll so that the headings can stick, a table
    wider than the window would be cut off with no way to reach the rest. A browser without
    content-visibility lays the table out at once, as before. */
-@media (max-width: 1199.98px) {
+@media (max-width: 74.99875em) {
   .table-deferred {
     content-visibility: auto;
   }

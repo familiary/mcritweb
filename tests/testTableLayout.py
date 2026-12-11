@@ -85,7 +85,7 @@ def test_a_rendered_sample_table_carries_the_class(client, as_role):
 #
 # What #52 keeps on one line makes a data table as wide as those cells, 1,064px on the
 # samples page, and that widened the whole page on a phone or a tablet. A data table now
-# sits in a `.table-scroll` box that scrolls it on its own below 1200px. The browser side
+# sits in a `.table-scroll` box that scrolls it on its own below 75em. The browser side
 # is tests/testTableScrollBrowser.py, which CI does not run.
 
 #: The tables that are not in a box, because they list the fields of one thing - a
@@ -122,14 +122,14 @@ def test_every_data_table_sits_in_a_box_that_scrolls_it():
     assert tables_outside_a_box() == TABLES_THAT_WRAP
 
 
-def test_the_box_scrolls_below_1200px_and_holds_what_bootstrap_hides():
+def test_the_box_scrolls_below_75em_and_holds_what_bootstrap_hides():
     """`position: relative` is what makes the box clip Bootstrap's .visually-hidden, which
     is absolutely positioned: without it the box scrolled and the page was still 922px."""
     css = STYLESHEET.read_text()
 
     box = re.search(r"\n\.table-scroll\s*\{([^}]*)\}", css)
     assert box and re.search(r"position:\s*relative", box.group(1))
-    assert re.search(r"@media \(max-width: 1199\.98px\)\s*\{\s*\.table-scroll\s*\{\s*overflow-x:\s*auto;", css)
+    assert re.search(r"@media \(max-width: 74\.99875em\)\s*\{\s*\.table-scroll\s*\{\s*overflow-x:\s*auto;", css)
 
 
 def test_a_rendered_table_is_in_its_box(client, as_role):
@@ -139,11 +139,11 @@ def test_a_rendered_table_is_in_its_box(client, as_role):
     assert re.search(r'<div class="table-scroll">\s*<table class="table table-hover" id="sample-table">', page)
 
 
-@pytest.mark.parametrize("template", ["table/sample_row.html", "users.html"])
-def test_the_rows_with_a_menu_queue_what_keeps_it_out_of_the_box(template):
+def test_every_page_queues_what_keeps_a_row_menu_out_of_the_box():
     """A menu in a row of a box that scrolls is clipped by the box, unless Popper places it
-    with position: fixed - which static/table_scroll.js asks for."""
-    assert "later({{ url_for('static', filename='table_scroll.js')|tojson }})" in (TEMPLATES / template).read_text()
+    with position: fixed - which static/table_scroll.js asks for. It is on every page, as
+    it also marks the boxes that scroll."""
+    assert "later({{ url_for('static', filename='table_scroll.js')|tojson }})" in (TEMPLATES / "base.html").read_text()
 
 
 def test_a_table_outside_a_box_breaks_a_long_value():
@@ -156,12 +156,12 @@ def test_a_table_outside_a_box_breaks_a_long_value():
 
 
 def test_on_a_wide_screen_a_data_table_keeps_its_headings_in_view():
-    """Up to 250 rows a page, told apart by their headings. Only from 1200px, where the box
+    """Up to 250 rows a page, told apart by their headings. Only from 75em, where the box
     does not scroll: a box that scrolls is what a sticky heading sticks to."""
     css = STYLESHEET.read_text()
 
     assert re.search(
-        r"@media \(min-width: 1200px\)\s*\{\s*\.table-scroll > \.table > thead > tr > th\s*\{\s*position:\s*sticky;\s*top:\s*0;",
+        r"@media \(min-width: 75em\)\s*\{\s*\.table-scroll > \.table > thead > tr > th\s*\{\s*position:\s*sticky;\s*top:\s*0;",
         css,
     )
 
@@ -179,13 +179,13 @@ def test_the_cross_compare_matrix_is_centred_by_its_margins():
 
 
 def test_a_box_that_scrolls_fades_at_the_edge_with_more_to_come():
-    """The scroll cue: only where scroll-state queries are supported, and only shown, never
-    laid out, so that showing it moves nothing."""
+    """The scroll cue, at either edge: shown by the class static/table_scroll.js sets, and
+    only shown, never laid out, so that showing it moves nothing."""
     css = STYLESHEET.read_text()
 
-    cue = css.split("@supports (container-type: scroll-state) {", 1)[1].split("@supports (animation-timeline", 1)[0]
-    assert re.search(r"@container scroll-state\(scrollable: inline-end\)\s*\{\s*\.table-scroll::after\s*\{\s*opacity:\s*1;", cue)
-    fade = re.search(r"\.table-scroll::after\s*\{([^}]*)\}", cue).group(1)
+    cue = css.split("/* A box that scrolls a table sideways says so", 1)[1].split("@supports (animation-timeline", 1)[0]
+    assert re.search(r"\.table-scroll\.scrolls-start::before,\s*\.table-scroll\.scrolls-end::after\s*\{\s*opacity:\s*1;", cue)
+    fade = re.search(r"\.table-scroll::before,\s*\.table-scroll::after\s*\{([^}]*)\}", cue).group(1)
     assert "pointer-events: none" in fade and "position: sticky" in fade and "opacity: 0" in fade
 
 
@@ -231,7 +231,7 @@ def test_the_deferral_is_held_to_where_the_box_scrolls():
     css = STYLESHEET.read_text()
 
     assert re.search(
-        r"@media \(max-width: 1199\.98px\)\s*\{\s*\.table-deferred\s*\{\s*content-visibility:\s*auto;\s*\}",
+        r"@media \(max-width: 74\.99875em\)\s*\{\s*\.table-deferred\s*\{\s*content-visibility:\s*auto;\s*\}",
         css,
     )
 

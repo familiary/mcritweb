@@ -4,8 +4,8 @@
 A data table is as wide as the cells issue #52 keeps on one line, up to 1,064px on the
 samples page, and nothing held it: on a phone or a tablet the whole page scrolled sideways,
 the heading, the filters and the pagination with it. Each data table now scrolls in a
-`.table-scroll` box of its own below 1200px (static/style.css). What only a browser can
-show is checked here: that no page is wider than the window, that the box does not cut off
+`.table-scroll` box of its own below 75em, 1200px at the default text size
+(static/style.css). What only a browser can show is checked here: that no page is wider than the window, that the box does not cut off
 the menus in a table's rows, and that none of it moves anything once the page is painted.
 
 `playwright` is not a dependency of this project and CI does not install it, so this module
@@ -109,9 +109,9 @@ def browser():
 
 @pytest.fixture
 def open_page(app, browser, make_user):
-    """open_page(url, width, role="contributor", height=800, **context_options) -> a
-    signed-in page at that size, loaded, its queued scripts run, counting layout shifts from
-    the start.
+    """open_page(url, width, role="contributor", height=800, font_size=None, **context_options)
+    -> a signed-in page at that size, loaded, its queued scripts run, counting layout shifts
+    from the start. font_size is the browser's text size, 16px by default.
 
     The icon fonts are refused. Whether one arrives before the first paint or after it
     depends on the test's server, which shares its process with the test, keeping up under
@@ -123,7 +123,7 @@ def open_page(app, browser, make_user):
     cookies = {}
     contexts = []
 
-    def _open(url, width, role="contributor", height=800, **context_options):
+    def _open(url, width, role="contributor", height=800, font_size=None, **context_options):
         if role not in cookies:
             cookies[role] = session_cookie_for(app, make_user(role=role, username=f"{role}-browser"))
         context = browser.new_context(viewport={"width": width, "height": height}, **context_options)
@@ -134,6 +134,9 @@ def open_page(app, browser, make_user):
         cdp = context.new_cdp_session(page)
         cdp.send("Network.enable")
         cdp.send("Network.setBlockedURLs", {"urls": ["*/static/webfonts/*"]})
+        if font_size:
+            cdp.send("Page.enable")
+            cdp.send("Page.setFontSizes", {"fontSizes": {"standard": font_size}})
         page.errors = []
         page.on("pageerror", lambda error: page.errors.append(str(error)))
         page.goto(url)
@@ -323,7 +326,7 @@ def test_on_a_wide_screen_the_headings_of_a_long_table_stay_in_view(open_page, l
     assert heading[1], "a row is drawn over the headings"
 
 
-def test_below_1200px_the_headings_scroll_with_their_box(open_page, live_server):
+def test_below_75em_the_headings_scroll_with_their_box(open_page, live_server):
     """The box scrolls there, so it is what a sticky heading would stick to; it has no
     height limit, so nothing would stick, and the headings stay as they were."""
     page = open_page(live_server + f"/data/result/{job_id_of('matches_for_sample')}", 1024)
@@ -360,8 +363,10 @@ def test_a_matrix_that_fits_its_pane_is_centred_in_it(open_page, live_server):
     assert matrix_left - pane_left > 100
 
 
-#: whether the box shows its fade: there is one, and it is not transparent
+#: whether the box shows its fade at the end, or with "::before" at the start: there is
+#: one, and it is not transparent
 FADE_SHOWN = "(box) => { const fade = getComputedStyle(box, '::after'); return fade.content !== 'none' && fade.opacity === '1'; }"
+START_FADE_SHOWN = FADE_SHOWN.replace("::after", "::before")
 
 TWO_FRAMES = "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))"
 
@@ -370,13 +375,12 @@ def test_a_box_with_more_table_to_its_right_fades_at_that_edge(open_page, live_s
     """A touch scrollbar is hidden until the table is touched, and a table cut off at the
     edge of a phone looks like a whole one. The fade shows while there is more to the right,
     goes once the box is scrolled to the end, and lets a press through to the cell under it.
-    Chromium only: elsewhere there are no scroll-state queries and no fade, as before."""
+    The start edge fades once the box is scrolled away from it."""
     page = open_page(live_server + "/explore/samples", 390)
     box = page.evaluate_handle("() => document.querySelector('.table-scroll')")
-    if page.evaluate("() => !CSS.supports('container-type', 'scroll-state')"):
-        pytest.skip("this Chromium has no scroll-state container queries")
 
     assert page.evaluate(FADE_SHOWN, box)
+    assert not page.evaluate(START_FADE_SHOWN, box)
     under = page.evaluate(
         "(box) => { const edge = box.getBoundingClientRect(); const cell = box.querySelector('tbody td');"
         " const row = cell.getBoundingClientRect(); return document.elementFromPoint(edge.right - 4, row.top + row.height / 2).closest('td, th') !== null; }",
@@ -384,14 +388,58 @@ def test_a_box_with_more_table_to_its_right_fades_at_that_edge(open_page, live_s
     )
     assert under, "the fade catches presses meant for the table"
 
+    page.evaluate("(box) => { box.scrollLeft = 100; }", box)
+    page.evaluate(TWO_FRAMES)
+    assert page.evaluate(FADE_SHOWN, box) and page.evaluate(START_FADE_SHOWN, box)
+
     page.evaluate("(box) => { box.scrollLeft = box.scrollWidth; }", box)
     page.evaluate(TWO_FRAMES)
     assert not page.evaluate(FADE_SHOWN, box)
+    assert page.evaluate(START_FADE_SHOWN, box)
 
 
 def test_a_box_that_does_not_scroll_shows_no_fade(open_page, live_server):
     page = open_page(live_server + "/explore/samples", 1280)
-    assert not page.evaluate(FADE_SHOWN, page.evaluate_handle("() => document.querySelector('.table-scroll')"))
+    box = page.evaluate_handle("() => document.querySelector('.table-scroll')")
+    assert not page.evaluate(FADE_SHOWN, box) and not page.evaluate(START_FADE_SHOWN, box)
+
+
+#: the box's tab stop, role and name
+BOX_AS_REGION = "(box) => [box.tabIndex, box.getAttribute('role'), box.getAttribute('aria-label')]"
+
+
+def test_a_box_that_scrolls_is_a_named_region_the_keyboard_can_scroll(open_page, live_server):
+    """A keyboard reaches a box that scrolls and scrolls it with the arrow keys, and a screen
+    reader says what it holds: the heading above it, as the samples table has no caption."""
+    page = open_page(live_server + "/explore/samples", 390)
+    box = page.evaluate_handle("() => document.querySelector('.table-scroll')")
+    heading = page.evaluate("() => document.querySelector('h1, h2, h3, h4, h5, h6').textContent.trim()")
+
+    assert page.evaluate(BOX_AS_REGION, box) == [0, "region", heading]
+    page.evaluate("(box) => box.focus()", box)
+    page.keyboard.press("ArrowRight")
+    page.wait_for_function("(box) => box.scrollLeft > 0", arg=box)
+
+
+def test_a_box_that_does_not_scroll_is_no_tab_stop(open_page, live_server):
+    page = open_page(live_server + "/explore/samples", 1280)
+    box = page.evaluate_handle("() => document.querySelector('.table-scroll')")
+    assert page.evaluate(BOX_AS_REGION, box) == [-1, None, None]
+
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.wait_for_function("(box) => box.getAttribute('role') === 'region'", arg=box)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.wait_for_function("(box) => !box.hasAttribute('tabindex')", arg=box)
+
+
+def test_with_larger_text_a_wide_table_still_scrolls_in_its_box(open_page, live_server):
+    """At 1280px with the browser's text at 20px the samples table is wider than the window;
+    a breakpoint in px kept the box from scrolling, and the table widened the page."""
+    page = open_page(live_server + "/explore/samples", 1280, font_size=20)
+    scroll_width, client_width = page.evaluate(PAGE_WIDTH)
+    assert scroll_width <= client_width, f"the page is {scroll_width}px wide in a {client_width}px window"
+    box = page.evaluate_handle("() => document.querySelector('.table-scroll')")
+    assert page.evaluate("(box) => box.scrollWidth > box.clientWidth", box), "the table fits, so this proves nothing"
 
 
 def test_the_cross_compare_matrix_fades_where_it_goes_on(open_page, live_server):
