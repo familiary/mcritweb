@@ -14,6 +14,7 @@ module skips there rather than failing.
 import os
 
 import pytest
+from conftest import session_cookie_for
 from fixtureData import job_id_of
 from testFunctionVsBrowser import live_server  # noqa: F401 - a fixture
 
@@ -30,7 +31,7 @@ def fake_mcrit(corpus_mcrit):
 @pytest.fixture
 def open_page(app, live_server, make_user):  # noqa: F811
     """open_page(path, width) -> a Chromium page of that width, signed in as a visitor."""
-    cookie = app.session_interface.get_signing_serializer(app).dumps({"user_id": make_user(role="visitor")})
+    cookie = session_cookie_for(app, make_user(role="visitor"))
     with sync_api.sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(executable_path=os.environ.get("MCRITWEB_CHROMIUM") or None)
