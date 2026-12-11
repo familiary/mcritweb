@@ -49,6 +49,7 @@ Jobs
 <h1>Job Overview</h1>
 
 {% if menu_configuration['statistics']['totals'] %}
+  <div class="table-scroll">
   <table class="table table-bordered">
     <tr>
       <td class="table-secondary text-end">
@@ -88,6 +89,7 @@ Jobs
       </td>
     </tr>
     </table>
+    </div>
   </p>
 {% endif %}
 
@@ -174,8 +176,8 @@ Jobs
     mcrit 1.9.0 added all three and the suite failed until they were named here. The server
     page starts them since #212, so they say so, as rebuildIndex does. Jobs MCRITweb offers
     no button for carry doDbCleanup's wording and no link, rather than pointing at a page
-    that cannot start them - the four that came after: rebuildBandDfIndex, rebuildFunctionRangeIndex and deleteOrphanedQueueFiles
-    (mcrit 1.13.0), and getBandDfCutoffCoverage (mcrit 1.15.0).
+    that cannot start them - the five that came after: rebuildBandDfIndex, rebuildFunctionRangeIndex and deleteOrphanedQueueFiles
+    (mcrit 1.13.0), getBandDfCutoffCoverage (mcrit 1.15.0) and deleteOrphanedSampleBinaries (mcrit 1.17.0).
   #}
   {% set job_category_empty_states = {
     "getMatchesForSample":       ("No 1 vs N matching jobs yet. Click here to start one", url_for("analyze.compare")),
@@ -204,6 +206,7 @@ Jobs
     "modifyFamily":              ("No families have been modified.", None),
     "doDbCleanup":               ("No database cleanups yet. They are started on the backend, not from here.", None),
     "deleteOrphanedQueueFiles":  ("No orphaned queue file cleanups yet. They are started on the backend, not from here.", None),
+    "deleteOrphanedSampleBinaries": ("No orphaned sample binary cleanups yet. They are started on the backend, not from here.", None),
   } %}
   {% if query and match_count is none %}
     {# the search could not be run; the flash says why, and an empty state would
