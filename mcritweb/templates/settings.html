@@ -5,7 +5,9 @@ Settings
 {% endblock %}
 
 {% block style %}
-<script src="{{ url_for('static', filename='sortablejs/Sortable.min.js') }}"></script>
+{# deferred: in <head> it held back the first paint, and the lists below are only made
+   sortable from whenReady, once it has run (issue #63) #}
+<script defer src="{{ url_for('static', filename='sortablejs/Sortable.min.js') }}"></script>
 <style>
     .list-group.col {
         min-height: 50px;
@@ -35,6 +37,9 @@ Settings
   </li>
   <li class="nav-item" role="presentation">
     <button class="nav-link" id="pills-column-settings-tab" data-bs-toggle="pill" data-bs-target="#pills-column-settings" type="button" role="tab" aria-controls="pills-column-settings" aria-selected="false">Change table column settings</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="pills-delete-account-tab" data-bs-toggle="pill" data-bs-target="#pills-delete-account" type="button" role="tab" aria-controls="pills-delete-account" aria-selected="false">Delete account</button>
   </li>
 </ul>
 <div class="tab-content" id="pills-tabContent">
@@ -291,11 +296,35 @@ Settings
     </div>
     </div>
   </div>
+  {# offered to every role, pending included: what the account holds is its owner's, and
+     deleting it should not need an admin. The root account is the one the instance keeps
+     as its admin, so it is told why instead, as are the one admin left and the one
+     account left (db._why_kept) #}
+  <div class="tab-pane fade" id="pills-delete-account" role="tabpanel" aria-labelledby="pills-delete-account-tab">
+    {% if account_kept == "root" %}
+    <p>This account cannot be deleted. It is the first account registered here, which stays an administrator so that the instance always has one: the users page cannot demote or delete it either.</p>
+    {% elif account_kept == "last admin" %}
+    <p>This account cannot be deleted. It is the only administrator, and the instance needs one. Make another account an administrator on the users page first.</p>
+    {% elif account_kept == "last account" %}
+    <p>This account cannot be deleted. It is the only account left, and the next registration would make whoever sends it an administrator.</p>
+    {% else %}
+    <form action="{{ url_for('authentication.delete_account') }}" method="post" class="text-start d-inline-block">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p id="delete_account_effect">Deleting your account removes your username, password, API token and preferences from this instance, and signs you out everywhere. It cannot be undone. Samples and families you added and jobs you started stay on the MCRIT backend, where a job can still show the username it was requested under.</p>
+      <div class="mb-3">
+        <label for="delete_account_password" class="form-label">Your current password</label>
+        <input type="password" name="password" id="delete_account_password" class="form-control" autocomplete="current-password" aria-describedby="delete_account_effect" required>
+      </div>
+      <button type="submit" class="btn btn-danger">Delete my account</button>
+    </form>
+    {% endif %}
+  </div>
 </div>
 </div>
 
 
     <script type="text/javascript">
+      whenReady(function () {
         // Family Table
         var familyTableActive = document.getElementById('family_table_active');
         var familyTableAvailable = document.getElementById('family_table_available');
@@ -337,6 +366,7 @@ Settings
         var resultFunctionFunctionFilteredTableAvailable = document.getElementById('result_function_function_filtered_table_available');
         new Sortable(resultFunctionFunctionFilteredTableActive, {group: 'result_function_function_filtered_table_group', animation: 100});
         new Sortable(resultFunctionFunctionFilteredTableAvailable, {group: 'result_function_function_filtered_table_group', animation: 100});
+      });
 
         function getElementsFromContainer(containerId) {
             const container = document.getElementById(containerId);

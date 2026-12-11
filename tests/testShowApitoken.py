@@ -15,6 +15,7 @@ import logging
 import re
 
 import pytest
+from conftest import log_in_as
 
 from mcritweb.csrf import ENABLED_KEY
 
@@ -74,8 +75,7 @@ def test_it_answers_each_caller_with_their_own(app, make_user):
     admin_id = make_user(role="admin")
     for user_id, expected in ((visitor_id, "apitoken-visitor"), (admin_id, "apitoken-admin")):
         client = app.test_client()
-        with client.session_transaction() as test_session:
-            test_session["user_id"] = user_id
+        log_in_as(client, user_id)
         response = show(client, page_csrf_token(client), data={"user_id": visitor_id + admin_id - user_id})
         assert response.get_json() == {"apitoken": expected}
 

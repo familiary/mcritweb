@@ -11,6 +11,7 @@ import os
 import threading
 
 import pytest
+from conftest import session_cookie_for
 from werkzeug.serving import make_server
 
 from mcritweb.db import remember_query_filename
@@ -57,7 +58,7 @@ def target(app, make_user, fake_mcrit):
 def open_as(app, live_server, make_user, target):
     def _open(role, path, use, width=1280):
         user_id = make_user(role=role)
-        cookie = app.session_interface.get_signing_serializer(app).dumps({"user_id": user_id})
+        cookie = session_cookie_for(app, user_id)
         with sync_api.sync_playwright() as playwright:
             try:
                 browser = playwright.chromium.launch()
