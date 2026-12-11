@@ -127,6 +127,32 @@ rather than reconstructing it from the commit log at release time.
 - WebP images and WOFF2 fonts are served with their types on Python images without
   `/etc/mime.types`, such as `python:3.12-slim`, where they went out as `application/octet-stream`
   and, under `nosniff`, were refused by the browser (#311).
+- The tooltips of scores and matrix squares wrap and stay inside the window (#334). They were one
+  line long, so on a phone or tablet they ran off the screen, and the matrix pane cut off the top of
+  those on its first rows at any width. Where the browser can anchor a box to another, a tooltip
+  opens above or below its element, whichever side has room; a phone without that shows it across
+  the foot of the window. A hidden tooltip is no longer laid out at all: it made the cross compare
+  pages 1120px wide in any narrower window, and the two hidden boxes behind every matrix square were
+  most of the time a large matrix took to draw.
+- What the tooltips say no longer needs a mouse (#334). The byte counts behind each score, a
+  sample's details in the sample pickers and the families an aggregated function matched follow
+  their cell as text a screen reader reads; "(whole job)" takes the keyboard focus, shows its
+  tooltip there and is described by it. A tooltip's element is underlined with dots, Escape puts a
+  tooltip away, and the pointer can move onto one without it closing.
+- A copy says whether it worked in a message at the foot of the window, which screen readers
+  announce (#334). The YARA rule and the registration URL answered with an alert dialog, which took
+  the focus until it was dismissed, and the other copy buttons only with a "Copied!" tooltip, which
+  a screen reader was not told about. The message stays while it is under the pointer or its close
+  button has the focus, and closing it puts the focus back on the button that copied. On a page
+  served over plain HTTP, where browsers withhold the clipboard API, the copy buttons and the
+  registration URL now copy all the same; they threw there, silently. Where a copy cannot be made at
+  all, the text is left selected for Ctrl+C. The registration URL is copied by a button the keyboard
+  reaches, not by a bare icon.
+- A file let go beside the drop zone no longer replaces the page (#334). The overlay opens under the
+  pointer on the first drag, and a file dropped a little off the zone, on the overlay or the page,
+  was opened by the browser in place of the page (a `.smda` report as JSON) or downloaded. Only the
+  zone takes a dragged file now; elsewhere the pointer shows that it cannot be dropped. The query,
+  submit and import pages, where the zone is the page's own content, are covered the same way.
 
 ### Security
 
