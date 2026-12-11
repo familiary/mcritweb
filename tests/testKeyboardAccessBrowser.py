@@ -636,6 +636,24 @@ def test_the_matrix_is_read_and_followed_from_the_keyboard(open_as, live_server)
     assert page.url.endswith(f"?samid={order[1]}")
 
 
+def test_an_arrow_key_at_the_edge_of_the_matrix_is_left_to_the_page(open_as):
+    """Every arrow key on a score was cancelled, so at the matrix's edge one moved nothing
+    and the page did not scroll either. The table is a grid, so that a screen reader passes
+    the keys on at all."""
+    page = open_as("visitor", f"/data/result/{job_id_of('cross_compare')}")
+    tab_to(page, "#pills-unweighted .score-swatch")
+    page.evaluate("""() => { window.mcritPrevented = [];
+        window.addEventListener('keydown', (event) => window.mcritPrevented.push([event.key, event.defaultPrevented])); }""")
+    first = page.evaluate(FOCUSED_SCORE)
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("ArrowLeft")
+    assert page.evaluate(FOCUSED_SCORE) == first
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate(FOCUSED_SCORE) != first
+    assert page.evaluate("window.mcritPrevented") == [["ArrowUp", False], ["ArrowLeft", False], ["ArrowRight", True]]
+    assert page.evaluate("document.querySelector('#pills-unweighted .score-swatch').closest('table').getAttribute('role')") == "grid"
+
+
 def test_a_matrix_filled_on_its_tab_is_named_and_one_tab_stop_too(open_as):
     page = open_as("visitor", f"/data/result/{job_id_of('cross_compare')}")
     page.focus("#pills-unweighted-tab")

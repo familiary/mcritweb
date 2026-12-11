@@ -1,6 +1,8 @@
 {% macro cross_table(method, samples, matching_percent, matching_matches, fifth_indices, job_info) %}
 
-  <table>
+  {# a grid, so that a screen reader hands the arrow keys to static/cross_matrix.js instead
+     of reading the table cell by cell with them #}
+  <table role="grid">
     {# what the table is, for a screen reader moving between the tables of the page; a pane
        filled in the browser clones it with the rest (see the script at the end) #}
     <caption class="visually-hidden">MCRIT score of each pair of samples, the row's sample against the column's. The arrow keys move between the scores, and Enter opens the report of a pair with matches.</caption>

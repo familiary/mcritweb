@@ -25,7 +25,8 @@ whenReady(function () {
     });
 
     // The matrix is one tab stop, and the score focused keeps it: the arrow keys move
-    // between the scores, Home and End to the first and last of a row, and Enter follows a
+    // between the scores (result_cross.html makes the table a grid, so a screen reader in
+    // browse mode passes them on), Home and End to the first and last of a row, and Enter follows a
     // score's link. A score was a coloured square a pointer alone could read or follow.
     $(document).on("keydown", "#pills-tabContent .score-swatch", function (event) {
         var cell = this.parentNode;
@@ -46,12 +47,15 @@ whenReady(function () {
         } else {
             return;
         }
-        event.preventDefault();
+        // at an edge the key is left to the page, which scrolls with it as it would anywhere
+        // else; only a move to another score is the matrix's
         var next = target ? target.querySelector(".score-swatch") : null;
-        if (next !== null) {
-            this.tabIndex = -1;
-            next.tabIndex = 0;
-            next.focus();
+        if (next === null) {
+            return;
         }
+        event.preventDefault();
+        this.tabIndex = -1;
+        next.tabIndex = 0;
+        next.focus();
     });
 });
