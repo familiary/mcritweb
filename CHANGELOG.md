@@ -159,8 +159,8 @@ rather than reconstructing it from the commit log at release time.
   most of the time a large matrix took to draw.
 - What the tooltips say no longer needs a mouse (#334). The byte counts behind each score, a
   sample's details in the sample pickers and the families an aggregated function matched follow
-  their cell as text a screen reader reads; "(whole job)" takes the keyboard focus, shows its
-  tooltip there and is described by it. A tooltip's element is underlined with dots, Escape puts a
+  their cell as text a screen reader reads; "(whole job)" and a job's "Total (since queued)" take
+  the keyboard focus, show their tooltip there and are described by it. A tooltip's element is underlined with dots, Escape puts a
   tooltip away, and the pointer can move onto one without it closing.
 - A copy says whether it worked in a message at the foot of the window, which screen readers
   announce (#334). The YARA rule and the registration URL answered with an alert dialog, which took
