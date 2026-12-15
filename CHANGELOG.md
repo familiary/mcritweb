@@ -228,9 +228,10 @@ rather than reconstructing it from the commit log at release time.
   `Cross-Origin-Opener-Policy: same-origin-allow-popups`, so a site that opens MCRITweb in a window
   gets no handle on it. Neither is sent over plain HTTP. **Upgrading:** behind a proxy that
   terminates TLS, MCRITweb knows a request was secure only with `TRUSTED_PROXY_COUNT` set.
-  docker-mcrit's TLS site already adds the same HSTS value; a browser acts on the first such header,
-  MCRITweb's, so change it with `STRICT_TRANSPORT_SECURITY` in `instance/config.py` rather than in
-  the proxy, or set that to `None` to leave the header to the proxy. See "HTTPS" in `README.md`.
+  MCRITweb's default leaves out `preload`. A reverse proxy that already sends HSTS, as
+  docker-mcrit's NGINX does (with `preload`), would make every response carry the header twice,
+  and a browser acts on the first, MCRITweb's: there, set `STRICT_TRANSPORT_SECURITY = None` in
+  `instance/config.py`, so the header is sent once. See "HTTPS" in `README.md`.
 - **The session cookie is now `__Host-session`, and everyone has to log in once more after
   upgrading** (#330), as the session generation change above asks of them anyway. A browser takes
   a cookie of that name only from the instance's own host, over HTTPS, so a sibling subdomain, or

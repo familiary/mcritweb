@@ -79,7 +79,7 @@ One rough edge, noted rather than fixed: Werkzeug parses `X-Forwarded-For` as a 
 
 ### HTTPS
 
-Served over HTTPS - directly, or through a proxy that terminates TLS and that `TRUSTED_PROXY_COUNT` counts, so that MCRITweb believes its `X-Forwarded-Proto` - every response carries `Strict-Transport-Security: max-age=31536000; includeSubDomains` and `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Neither is sent over plain HTTP, where a browser ignores HSTS and Chromium reports the COOP header as an error on every page. The HSTS value is the one docker-mcrit's TLS site already adds in NGINX. A browser acts on the first such header in a response, which is MCRITweb's, so set another value here rather than in the proxy, or `None` to send none:
+Served over HTTPS - directly, or through a proxy that terminates TLS and that `TRUSTED_PROXY_COUNT` counts, so that MCRITweb believes its `X-Forwarded-Proto` - every response carries `Strict-Transport-Security: max-age=31536000; includeSubDomains` and `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Neither is sent over plain HTTP, where a browser ignores HSTS and Chromium reports the COOP header as an error on every page. MCRITweb's default HSTS value leaves out `preload`. A reverse proxy that already sends HSTS itself, as docker-mcrit's NGINX does (`max-age=31536000; includeSubDomains; preload`), would make a response carry the header twice, and a browser acts on the first one only, which is MCRITweb's: behind such a proxy set `STRICT_TRANSPORT_SECURITY = None`, so that the header is sent once, with the proxy's value. Otherwise set another value here, or `None` to send none:
 
 ```python
 # while trying HTTPS out: a day, to be raised once it works

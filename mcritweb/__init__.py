@@ -217,9 +217,10 @@ def create_app(test_config=None, instance_path=None):
         # The Strict-Transport-Security header, which tells a browser that reached
         # MCRITweb over HTTPS to use nothing else for it from then on; None sends none. It
         # goes only on a request that came over HTTPS - through a proxy that terminates
-        # TLS, that takes TRUSTED_PROXY_COUNT. The default is what docker-mcrit's TLS site
-        # already adds in NGINX: a browser acts on the first such header of a response
-        # only, which is this one, so anything else would change what that site says.
+        # TLS, that takes TRUSTED_PROXY_COUNT. The default leaves out `preload`. A browser
+        # acts on the first such header of a response only, which is this one, so behind a
+        # reverse proxy that sends HSTS itself (docker-mcrit's NGINX does, with `preload`)
+        # set this to None, so the header is sent once.
         STRICT_TRANSPORT_SECURITY='max-age=31536000; includeSubDomains',
     )
 
