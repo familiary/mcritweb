@@ -431,6 +431,17 @@ A backend that does not record it yet, or a job from before it did, shows a dash
 
 ![Who requested a job](images/jobs_owner.png "Who requested a job")
 
+Selecting a job opens its own page, with its parameters, its progress and, once it has finished or failed, a link to its result.
+Contributors and admins also get a **Rerun job** button there, which submits the same job again with the same parameters and takes you to the new job.
+With a current MCRIT backend (1.17 or newer), which reruns jobs from what it stored, it is offered on every analysis that has stopped, terminated ones included: matching jobs, queries and unique blocks.
+A role with a query upload cap reruns only the queries it submitted itself.
+A rerun always recomputes: unlike following a comparison link a second time, it does not return the finished job you started from.
+With an older backend, only 1vsN, 1vs1 and Cross-Compare jobs are offered a rerun: a Query cannot be repeated there, because the uploaded binary is no longer available to resend, and Unique Blocks would only hand back the same result.
+
+Next to it, **Modify configuration** reopens the comparison page the job was started from, with the job's own samples already selected and the Minhash Matching slider on the setting it ran with - so a comparison can be widened, narrowed or re-matched without picking the samples again.
+Nothing is submitted until you press *Compare* there, and the *Force rematch* box is not preselected, because a job does not record whether it was originally forced.
+It is offered on 1vsN, 1vs1 and Cross-Compare jobs, to every role - and, unlike the rerun, also while one is still running, since opening a form starts nothing - but only where the comparison page can actually show the settings the job used.
+
 
 ### User / Settings
 
@@ -461,6 +472,8 @@ Changing the password logs the account out in every other browser; logging out l
 Logging out leaves the API token as it is, so a token that may have been copied has to be replaced with the button next to it.
 
 Under "Delete account", every user can delete their own account by typing their password again. This removes the username, password, API token and preferences from MCRIT Web, signs the account out in every browser, and cannot be undone. Samples and families you added and jobs you started stay on the MCRIT backend, where a job can still show the username it was requested under. A wrong password counts towards the same limit as a failed login. The first account registered on an instance cannot be deleted, by its owner or by an admin: it stays an administrator, so that the instance always has one. For the same reason the only administrator left can neither be deleted nor given another role, and the only account left cannot be deleted either, since the next registration would make whoever sends it an administrator.
+
+Under "Change theme", every user picks the colour theme of the pages they see while signed in: Light, Dark, or Match my system, which follows the light or dark preference of the operating system and switches with it. New accounts, and the pages you see before signing in, start on Match my system; an account from before the setting existed stays on Light until its user picks another.
 
 All users with level visitor or above can also set a number of filter preferences, that are automatically applied to all matching results.
 
