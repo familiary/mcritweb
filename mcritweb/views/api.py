@@ -592,6 +592,7 @@ ROUTES = (
     ApiRoute(r"me/password", "PUT", "", role="user", local_handler=api_accounts.password),
     ApiRoute(r"me/apitoken", "POST", "", role="user", local_handler=api_accounts.rotate_token),
     ApiRoute(r"auth/token", "DELETE", "", role="user", local_handler=api_accounts.logout),
+    ApiRoute(r"me/theme", "PUT", "", role="user", local_handler=api_accounts.set_theme),
     ApiRoute(r"me/filters", "GET", "", role="user", local_handler=api_accounts.get_filters),
     ApiRoute(r"me/filters", "PUT", "", role="user", local_handler=api_accounts.set_filters),
     ApiRoute(r"me/columns", "GET", "", role="user", local_handler=api_accounts.get_columns),

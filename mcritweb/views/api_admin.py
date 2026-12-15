@@ -38,7 +38,7 @@ def body_fields(allowed, max_bytes=65536):
 def user_data(user):
     return {"user_id": user.user_id, "username": user.username, "role": user.role,
             "registered": str(user.registered), "last_login": str(user.last_login),
-            "legacy_apitoken": is_legacy_apitoken(user.apitoken)}
+            "legacy_apitoken": is_legacy_apitoken(user.apitoken), "theme": user.theme}
 
 
 def list_users(match):

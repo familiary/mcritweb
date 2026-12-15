@@ -266,3 +266,14 @@ def test_the_first_account_cannot_delete_itself(app, client, make_user):
     assert response.status_code == 403 and 'first one registered' in response.json['data']['message']
     with app.app_context():
         assert UserInfo.fromDb(user_id=root_id) is not None
+
+
+@pytest.mark.parametrize('role', ['pending', 'visitor'])
+def test_the_theme_is_set_as_on_the_settings_page(app, client, make_user, role):
+    user_id = make_user(role)
+    assert client.put('/api/me/theme', headers=token(role), json={'theme': 'dark'}).json['data'] == {'theme': 'dark'}
+    assert client.get('/api/me', headers=token(role)).json['data']['theme'] == 'dark'
+    for bad in ({'theme': 'neon'}, {'theme': 1}, {}):
+        assert client.put('/api/me/theme', headers=token(role), json=bad).status_code == 400
+    with app.app_context():
+        assert UserInfo.fromDb(user_id=user_id).theme == 'dark'

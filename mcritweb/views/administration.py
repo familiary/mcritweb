@@ -5,7 +5,7 @@ from werkzeug.security import check_password_hash
 
 from mcritweb import db
 from mcritweb.compression import uncompressed
-from mcritweb.db import UserColumnSettings, UserFilters, generate_apitoken, is_legacy_apitoken
+from mcritweb.db import THEMES, UserColumnSettings, UserFilters, generate_apitoken, is_legacy_apitoken
 from mcritweb.views.account_actions import AccountActionError
 from mcritweb.views.account_actions import change_password as set_password
 from mcritweb.views.account_actions import rename as rename_account
@@ -113,6 +113,21 @@ def change_default_filter():
     user_filters = UserFilters.fromDict(user_id, filter_values)
     user_filters.saveToDb()
     flash('Default filters successfully changed', category='success')
+    return redirect(url_for('authentication.settings'))
+
+
+@bp.route('/change_theme', methods=('POST',))
+@login_required
+def change_theme():
+    theme = request.form.get('theme')
+    if theme not in THEMES:
+        flash('Unknown theme requested', category='error')
+        return redirect(url_for('authentication.settings'))
+    # login_required has settled that g.user holds this session's row
+    user_info = g.user
+    user_info.theme = theme
+    user_info.saveToDb()
+    flash('Theme changed', category='success')
     return redirect(url_for('authentication.settings'))
 
 @bp.route('/change_column_settings' , methods=('GET', 'POST'))

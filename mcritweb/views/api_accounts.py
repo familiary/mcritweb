@@ -7,7 +7,7 @@ from flask import Response, abort, current_app, g, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
-from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken, utc_now
+from mcritweb.db import THEMES, ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken, utc_now
 from mcritweb.views import api_admin, authentication
 from mcritweb.views.account_actions import AccountActionError, change_password, check_current_password, rename
 
@@ -195,6 +195,15 @@ def logout(match):
     # A token has no browser session to clear. Revoke this credential instead.
     rotate_token(match)
     return Response(status=204)
+
+
+def set_theme(match):
+    theme = text_fields(('theme',), ('theme',))['theme']
+    if theme not in THEMES:
+        abort(400, f'The theme is one of {", ".join(THEMES)}.')
+    g.api_user.theme = theme
+    g.api_user.saveToDb()
+    return ok({'theme': theme})
 
 
 def get_filters(match):

@@ -148,6 +148,7 @@ initial administrators. No subsequent registration may change those settings.
 | `PUT me/password` | `current_password`, `password`, `password_confirm`; returns the replacement API token |
 | `POST me/apitoken` | Replace own token and return the new one |
 | `DELETE auth/token` | Revoke the presented token (API logout), returning 204 |
+| `PUT me/theme` | `theme`: `light`, `dark` or `system`, as on `/settings` |
 | `GET me/filters`, `PUT me/filters` | Read/update the UI's saved result filters; omitted values are preserved |
 | `GET me/columns`, `PUT me/columns`, `DELETE me/columns` | Read/update/reset table columns; PUT takes `{"column_settings":{"functions_table":{"active":["function_name","function_id"]}}}` |
 | `GET capabilities` | Operations available to the caller's role, including availability in the installed client; an admin's list marks those that take the management token with the role `management` |
