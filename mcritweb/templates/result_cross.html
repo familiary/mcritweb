@@ -84,9 +84,9 @@ Results for Job: {{ job_info.job_id }}
   whenReady( function() {
     $( "#sortable" ).sortable();
   } );
-  // a matrix cell with matches leads to its row sample's matches with the column's; its
-  // data-href is relative to this page, as the onclick it replaces was. Bound now rather
-  // than in whenReady, so that a cell works as soon as it is drawn, as that one did
+  {# a matrix cell with matches leads to its row sample's matches with the column's; its
+     data-href is relative to this page, as the onclick it replaces was. Bound now rather
+     than in whenReady, so that a cell works as soon as it is drawn, as that one did #}
   document.addEventListener("click", function (event) {
     var cell = event.target.closest && event.target.closest("tr.sample-row span[data-href]");
     if (cell) {
