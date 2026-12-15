@@ -356,6 +356,18 @@ def test_the_submissions_are_paged_on_their_own(client, as_requester, fake_mcrit
     assert len([call for call in fake_mcrit.calls if call[0] == "getResultForJob"]) == SUBMISSIONS
 
 
+def test_the_submissions_page_size_is_capped(client, as_requester, fake_mcrit):
+    """Every finished submission on the page costs a getResultForJob, so ?slimit=250 would
+    be 250 backend calls for one view: the pane offers at most 50 a page and refuses more."""
+    as_requester()
+    fake_mcrit.calls.clear()
+    html = client.get("/profile?tab=submissions&slimit=250").get_data(as_text=True)
+    reads = [call for call in fake_mcrit.calls if call[0] == "getQueueData" and call[2].get("method") == "addBinarySample"]
+    # the last: the fake's getQueueCount counts through getQueueData too
+    assert reads[-1][2]["limit"] == 25
+    assert re.findall(r'<option value="(\d+)"', pane(html, "submissions")) == ["10", "25", "50"]
+
+
 # --- the query uploads --------------------------------------------------------------------------------
 
 def test_the_uploads_pane_lists_the_accounts_own_uploads_with_what_is_on_disk(client, as_role, app):
@@ -481,6 +493,22 @@ def test_the_url_picks_the_pane(client, as_role, query, shown):
     html = client.get("/profile" + query).get_data(as_text=True)
     assert re.findall(r'<div class="tab-pane fade show active" id="pane-(\w+)"', html) == [shown]
     assert re.findall(r'<button class="nav-link active" id="tab-(\w+)"', html) == [shown]
+
+
+def test_a_pending_account_sees_nothing_of_the_queue_under_its_name(client, as_role, fake_mcrit):
+    """A pending account cannot read the queue on data.jobs, so it cannot here either. The
+    name it registered may be a former user's, freed by a rename or a deletion (ADR-0007),
+    or one a plugin submitted under before anyone registered it."""
+    fake_mcrit.record_requester(REQUESTER)
+    as_role("pending", username=REQUESTER)
+    fake_mcrit.calls.clear()
+    for tab in ("overview", "jobs", "submissions"):
+        html = client.get(f"/profile?tab={tab}").get_data(as_text=True)
+        assert 'id="tab-jobs"' not in html and 'id="tab-submissions"' not in html
+        assert 'id="pane-jobs"' not in html and 'id="pane-submissions"' not in html
+        assert re.findall(r'<div class="tab-pane fade show active" id="pane-(\w+)"', html) == ["overview"]
+        assert ">Jobs</div>" not in html and ">Submissions</div>" not in html
+    assert not [call for call in fake_mcrit.calls if call[0] in ("getQueueCount", "getQueueData", "getResultForJob")]
 
 
 def test_a_pending_account_has_no_developer_tab_and_is_not_sent_to_it(client, as_role):

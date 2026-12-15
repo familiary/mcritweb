@@ -567,6 +567,7 @@ def settings():
 
 @bp.route('/profile')
 @login_required
+@uncompressed
 def profile():
     """The signed-in user's own page: the account, what the role may do, the jobs and
     submissions the backend recorded under the username, the query uploads this
@@ -585,9 +586,13 @@ def profile():
     user_info = g.user
     client = get_client()
     username = user_info.username
+    # the queue is a visitor's to read, as on data.jobs: a pending account sees no jobs,
+    # not even those under its name - which may be a former user's, or a plugin's that
+    # submitted under a name nobody had registered yet
+    sees_queue = user_info.role in ('visitor', 'contributor', 'admin')
 
     # the jobs tab: every job under the username, newest first, a page at a time
-    job_count = client.getQueueCount(username=username)
+    job_count = client.getQueueCount(username=username) if sees_queue else 0
     jobs_unavailable = job_count is None
     if jobs_unavailable:
         flash("Ups, reading MCRIT's job queue failed - the jobs could not be listed.", category="error")
@@ -599,8 +604,8 @@ def profile():
 
     # the submissions tab: the addBinarySample jobs among them, with the sample each
     # finished one produced, read from its result - one lookup per shown row at most
-    submission_count = 0 if jobs_unavailable else (client.getQueueCount(method="addBinarySample", username=username) or 0)
-    submissions_pagination = Pagination(request, submission_count, limit=25, query_param="sp", limit_param="slimit")
+    submission_count = 0 if jobs_unavailable or not sees_queue else (client.getQueueCount(method="addBinarySample", username=username) or 0)
+    submissions_pagination = Pagination(request, submission_count, limit=25, query_param="sp", limit_param="slimit", limit_options=(10, 25, 50))
     submissions = []
     if submission_count:
         for job in client.getQueueData(start=submissions_pagination.start_index, limit=submissions_pagination.limit, method="addBinarySample", username=username, ascending=False) or []:
@@ -622,7 +627,8 @@ def profile():
     uploads_page = query_uploads[uploads_pagination.start_index:uploads_pagination.end_index]
 
     can_use_api = user_info.role in API_ROLES
-    tabs = [tab for tab in PROFILE_TABS if tab != "developer" or can_use_api]
+    tabs = [tab for tab in PROFILE_TABS
+            if (tab != "developer" or can_use_api) and (tab not in ("jobs", "submissions") or sees_queue)]
     active_tab = request.args.get('tab', 'overview')
     if active_tab not in tabs:
         active_tab = 'overview'
@@ -631,6 +637,7 @@ def profile():
         'profile.html',
         tabs=tabs,
         active_tab=active_tab,
+        sees_queue=sees_queue,
         user_info=user_info,
         registered_relative=format_relative_time(user_info.registered),
         last_login_relative=format_relative_time(user_info.last_login) if has_login else None,

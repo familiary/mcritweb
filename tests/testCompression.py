@@ -47,6 +47,9 @@ def test_the_settings_page_is_not_gzipped(client, as_role):
 SECRET_VIEWS = {"mcritweb.views.authentication.settings": "settings.html",
                 "mcritweb.views.administration.server": "admin_server.html",
                 "mcritweb.views.administration.change_server": "admin_server.html"}
+#: views that print no token but are token pages all the same, kept uncompressed as #306
+#: keeps those: the profile fetches the token on a click (#347)
+TOKEN_PAGES = {"mcritweb.views.authentication.profile"}
 #: names with "token" in them that a template uses and that are not stored secrets: the
 #: visitor's own ?token= input, a registration token proposed afresh on every render, and
 #: whether one is asked for
@@ -84,7 +87,7 @@ def test_the_token_scan_finds_a_token_however_it_is_printed():
 def test_the_pages_that_print_a_token_are_marked_as_showing_a_secret(app):
     """A page that shows a secret other than the CSRF token has to be marked. `app`
     imports the views, which is when they mark themselves."""
-    assert compression._UNCOMPRESSED_VIEWS == set(SECRET_VIEWS)
+    assert compression._UNCOMPRESSED_VIEWS == set(SECRET_VIEWS) | TOKEN_PAGES
     templates = pathlib.Path(__file__).resolve().parent.parent / "mcritweb" / "templates"
     printing = {}
     for path in templates.rglob("*.html"):

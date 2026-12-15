@@ -53,7 +53,12 @@ def request_args_for_link_building(request: Request) -> dict:
 
 class Pagination:
 
-    def __init__(self, request: Request, max_value: int, limit=50, query_param="p", limit_param="plimit") -> None:
+    #: the page sizes a request may ask for and the widget offers
+    LIMIT_OPTIONS = (10, 25, 50, 100, 250)
+
+    def __init__(self, request: Request, max_value: int, limit=50, query_param="p", limit_param="plimit", limit_options=LIMIT_OPTIONS) -> None:
+        # a page whose rows each cost a backend call offers fewer
+        self.limit_options = limit_options
         self.page = self._getPageFromQueryParam(request, query_param)
         self.limit = self._getLimitFromQueryParam(request, limit_param, limit)
         self.max_value = max_value
@@ -79,7 +84,7 @@ class Pagination:
         try:
             requested_limit = int(request.args.get(limit_param))
             # Only allow specific limit values for security
-            if requested_limit in [10, 25, 50, 100, 250]:
+            if requested_limit in self.limit_options:
                 limit = requested_limit
         except Exception:
             pass
