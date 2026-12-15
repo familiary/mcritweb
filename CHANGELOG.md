@@ -40,6 +40,16 @@ rather than reconstructing it from the commit log at release time.
 - The jobs page names mcrit 1.17.0's orphaned sample binary sweep (`deleteOrphanedSampleBinaries`)
   and gives its tab an empty-state message, as for the other backend-only maintenance jobs; it was
   listed under its method name.
+- A finished or failed job's page has a **Rerun job** button, which queues the same request again
+  with a forced recalculation, and a link back to the form it was submitted from with its samples
+  and matching parameters filled in (#133, #55). With an MCRIT whose client has `requestJobRerun`
+  (familiary/mcrit#311) the backend reruns the job itself from what it stored, so the button covers
+  every analysis, queries, unique blocks and 1-vs-group comparisons included, and terminated jobs
+  too. With an older one it is offered on the 1vsN, 1vs1 and cross compare jobs it can rebuild
+  from their parameters. Only contributors and admins may rerun, as through the API: a rerun forces
+  a recalculation, and a cross compare queues one job per sample on top of its own. A role with a
+  query upload cap reruns only the queries it submitted itself, since a stored query may be larger
+  than that role could have uploaded. The link to the form stays open to visitors.
 - Every user can delete their own account under Settings (#328), "Delete account", by typing their password
   again; until now only an admin could, from the users page. It removes what the admin's delete
   removes - the account with its password, API token and preferences - signs it out in every
@@ -58,6 +68,12 @@ rather than reconstructing it from the commit log at release time.
   forwards `username` and gains `jobs/count`. **Upgrading:** the `query_upload` table gains a
   `user_id` column on the first start; uploads kept before it have no owner, so they show on no
   one's profile but an admin's.
+- A dark theme (#160, #70). Every user picks Light, Dark or Match my system under Settings, "Change
+  theme". New accounts, and the pages seen before signing in, follow the system; an account from
+  before the setting keeps Light until its user picks another. The server picks the stylesheet and
+  images, so nothing switches after the page has loaded. **Upgrading:** the `user` table gains a
+  `theme` column, added on first start by an idempotent migration that leaves existing rows NULL,
+  which reads as Light.
 
 ### Changed
 
@@ -128,6 +144,11 @@ rather than reconstructing it from the commit log at release time.
   fails until then.
 - The help page's first screenshot is a 254-colour lossless WebP of 20,670 bytes instead of an
   88,783-byte PNG (#311).
+- A job with dependencies, such as a cross compare, shows how long it really took (#149, #46): the
+  job tables add "Total (since queued)" next to `Duration`, which for such a job timed only the
+  final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
+  run, updated by the status poll, instead of the parent's own counter. A running total is measured
+  from the backend's own timestamps, so it is never off by the backend's time zone.
 
 ### Fixed
 
