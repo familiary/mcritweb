@@ -125,6 +125,10 @@ def show_the_api_token(page):
     if page.locator("[data-show-apitoken]").count():
         page.click("[data-show-apitoken]")
         page.wait_for_selector("#apitoken-copy:not([hidden])")
+        # the copy button's icon is the first use of Font Awesome's regular face, which is
+        # fetched only now and moves the line a little when it arrives; a test that counts
+        # the layout shifts from here on waits for it, and for the shift to be reported
+        page.evaluate("() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))")
 
 
 def wait_for_status(page, text):
