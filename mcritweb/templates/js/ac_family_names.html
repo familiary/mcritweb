@@ -1,7 +1,7 @@
 {# The family type-ahead: static/family_names.js, deferred. A listing page includes this
    twice, for its edit modals and for the drop overlay's form; the file's second run there
    stops at its guard. #}
-<script>
+<script nonce="{{ csp_nonce() }}">
     var mcritFamilyNamesUrl = {{ url_for('explore.family_names')|tojson }};
 </script>
-<script defer src="{{ url_for('static', filename='family_names.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='family_names.js') }}"></script>
