@@ -420,6 +420,34 @@ def login_required(view):
 @login_required
 @uncompressed
 def settings():
+    return _render_settings()
+
+
+@bp.route('/settings/management_token', methods=['POST'])
+@login_required
+@uncompressed
+def issue_management_token():
+    """Give the admin a new management token, shown on this one page and never again.
+
+    It is stored hashed, so a later visit to /settings cannot print it; a flash would
+    put it in the session cookie. Issue #345.
+    """
+    if g.user.role != 'admin':
+        abort(403)
+    token, g.user.management_token_expires = db.issue_management_token(g.user.user_id, current_app.config['MCRITWEB_MANAGEMENT_TOKEN_DAYS'])
+    g.user.has_management_token = True
+    return _render_settings(new_management_token=token)
+
+
+@bp.route('/settings/management_token/revoke', methods=['POST'])
+@login_required
+def revoke_management_token():
+    db.revoke_management_token(g.user.user_id)
+    flash('Your management token was revoked.', category='success')
+    return redirect(url_for('authentication.settings'))
+
+
+def _render_settings(new_management_token=None):
     # login_required has settled that g.user holds this session's row
     user_info = g.user
     user_id = user_info.user_id
@@ -432,7 +460,7 @@ def settings():
     if user_column_settings is None:
         user_column_settings = UserColumnSettings.fromDict(user_id, {})
         user_column_settings.saveToDb()
-    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id))
+    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id), new_management_token=new_management_token)
 
 def admin_required(view):
     @functools.wraps(view)
@@ -484,12 +512,19 @@ def token_required(view=None, *, allow_pending=False):
     def wrapped_view(**kwargs):
         # requests -> {'apitoken': '{}'.format(apitoken)})
         provided_token = request.headers.get("apitoken", "")
-        # check for valid token via DB
-        user_id = db.get_user_by_apitoken(provided_token)
+        # an admin's management token unlocks admin/* and respawn and nothing else; the
+        # router keeps it to those, and it is only ever an admin's (issue #345)
+        g.api_management = provided_token.startswith(db.MANAGEMENT_TOKEN_PREFIX)
+        if g.api_management:
+            user_id = db.get_user_by_management_token(provided_token)
+        else:
+            user_id = db.get_user_by_apitoken(provided_token)
         if user_id is None:
             return Response(status=403)
         g.api_user = UserInfo.fromDb(user_id=user_id)
         if g.api_user is None or g.api_user.role not in (KNOWN_ROLES if allow_pending else API_ROLES):
+            return Response(status=403)
+        if g.api_management and g.api_user.role != "admin":
             return Response(status=403)
         # a token that authenticates can still be one the deployment has retired. The
         # pre-1.5.0 (32-character) tokens were left valid by 1.5.0 and would have stayed

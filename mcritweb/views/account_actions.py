@@ -50,3 +50,6 @@ def change_password(user, old_password, password, confirmation):
     user.password = generate_password_hash(password)
     user.apitoken = generate_apitoken()
     user.saveToDb()
+    # a password change is what someone does after a leak, so the management token, the
+    # stronger of the two, goes with the API token (#345)
+    db.revoke_management_token(user.user_id)

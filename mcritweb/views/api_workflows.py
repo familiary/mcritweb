@@ -2,7 +2,6 @@
 
 import copy
 import inspect
-import json
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -272,8 +271,15 @@ def delete_selection(match):
 
 
 def download(match):
-    job, _, result = job_result(match['job_id'])
-    return Response(json.dumps(result), mimetype='application/json', headers={'Content-Disposition': f'attachment; filename="result-{job.job_id}.json"'})
+    # the UI's download serves the cached report straight from disk. Its failures are
+    # pages, so the job is checked here first, and on a miss its report cached
+    job_id = match['job_id'].lower()
+    if data.find_cached_result_filename(current_app, job_id) is None:
+        job, _, result = job_result(job_id)
+        data.cache_result(current_app, job, result)
+    else:
+        require_result(with_server_errors(get_client()).getJobData(job_id), 'the job')
+    return inspect.unwrap(data.download_result)(job_id)
 
 
 def status(match):
@@ -292,7 +298,9 @@ def upload_metadata(match):
 
 def capabilities(match):
     from mcritweb.views.api import ROUTES, route_available
-    levels = {'user': 0, 'visitor': 1, 'contributor': 2, 'admin': 3}
+    # management routes are listed for an admin with their role, which says they take
+    # the management token (#345)
+    levels = {'user': 0, 'visitor': 1, 'contributor': 2, 'admin': 3, 'management': 3}
     level = {'pending': 0, 'visitor': 1, 'contributor': 2, 'admin': 3}[g.api_user.role]
     return ok({'role': g.api_user.role, 'mcritweb_version': current_app.config['MCRITWEB_VERSION'],
                'routes': [{'path': route.path, 'method': route.method, 'role': route.role, 'available': route_available(route)}

@@ -7,10 +7,10 @@ from mcrit.client.McritClient import McritClient
 from routePolicy import ADMIN, CONTRIBUTOR, LOGGED_IN, PUBLIC, ROLE_ORDER, ROUTE_POLICY, VISITOR
 
 from mcritweb.views import api, api_coverage
-from mcritweb.views.api_coverage import PUBLIC_API_OPERATIONS, UI_OPERATIONS
+from mcritweb.views.api_coverage import PUBLIC_API_OPERATIONS, UI_ONLY_OPERATIONS, UI_OPERATIONS
 
 #: An ApiRoute role in routePolicy's terms, so the two can be ranked by ROLE_ORDER.
-API_ROLE_POLICY = {'user': LOGGED_IN, 'visitor': VISITOR, 'contributor': CONTRIBUTOR, 'admin': ADMIN}
+API_ROLE_POLICY = {'user': LOGGED_IN, 'visitor': VISITOR, 'contributor': CONTRIBUTOR, 'admin': ADMIN, 'management': ADMIN}
 
 #: UI routes that may map to a looser API operation, each with the reason. Keep it
 #: narrow: an entry names one route and one operation, never a whole route.
@@ -26,7 +26,9 @@ LOOSER_API_OPERATIONS = {
 def test_every_manual_ui_route_has_a_declared_api_equivalent(app):
     modules = {'authentication', 'admin', 'explore', 'analyze', 'data'}
     routes = {rule.endpoint for rule in app.url_map.iter_rules() if rule.endpoint.split('.')[0] in modules}
-    assert routes == set(UI_OPERATIONS), f'Add concrete API counterparts for: {routes - set(UI_OPERATIONS)}; stale declarations: {set(UI_OPERATIONS) - routes}'
+    declared = set(UI_OPERATIONS) | set(UI_ONLY_OPERATIONS)
+    assert routes == declared, f'Add concrete API counterparts for: {routes - declared}; stale declarations: {declared - routes}'
+    assert not set(UI_OPERATIONS) & set(UI_ONLY_OPERATIONS)
     for endpoint, operations in UI_OPERATIONS.items():
         assert operations, endpoint
         for method, path in operations:
@@ -47,11 +49,11 @@ def test_every_backend_client_operation_has_a_route_or_a_client_only_explanation
 
 def test_all_route_roles_are_explicit_and_valid():
     assert inspect.signature(api.ApiRoute).parameters['role'].default is inspect.Parameter.empty
-    assert all(route.role in ('user', 'visitor', 'contributor', 'admin') for route in api.ROUTES)
+    assert all(route.role in ('user', 'visitor', 'contributor', 'admin', 'management') for route in api.ROUTES)
     # All entries with an unsafe corpus operation must be at least contributor.
     for route in api.ROUTES:
         if route.client_method in {'addReport', 'addBinarySample', 'modifySample', 'modifyFamily', 'modifyFunction', 'deleteSample', 'deleteFamily', 'deleteJob', 'deleteQueueData', 'addImportData', 'addTags', 'removeTags'}:
-            assert route.role in ('contributor', 'admin'), route
+            assert route.role in ('contributor', 'admin', 'management'), route
 
 
 def api_role(method, path):

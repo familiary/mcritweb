@@ -5,6 +5,13 @@ operations. None is an exception permitting a new state-changing UI-only action.
 """
 
 JOB = '0123456789abcdef01234567'
+
+#: The one deliberate exception, with its reason: a token that could be issued over the API
+#: would be issued with whatever token leaked, which is what it exists to stop (#345).
+UI_ONLY_OPERATIONS = {
+    'authentication.issue_management_token': 'only a signed-in admin may issue the management token',
+    'authentication.revoke_management_token': 'pairs with the issue; the token is gone with the admin role',
+}
 UI_OPERATIONS = {
     'authentication.register': [('POST', 'auth/register')],
     'authentication.login': [('POST', 'auth/token')],

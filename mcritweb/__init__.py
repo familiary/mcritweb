@@ -149,6 +149,9 @@ def create_app(test_config=None, instance_path=None):
         # The default stays True for one release so operators can warn their users
         # first - the settings page and the admin users page now point those out.
         ACCEPT_LEGACY_APITOKENS=True,
+        # Days an admin's management token, which admin/* and respawn on the API take,
+        # stays valid after it is issued; 0 means it never expires. Issue #345.
+        MCRITWEB_MANAGEMENT_TOKEN_DAYS=90,
         # Bytes of a control flow graph that /explore/findLoops/ reads to look for loops.
         # A larger body is answered unread, without loops, and the graph is drawn without
         # them. A real 8000-block graph, the most loop analysis takes, is a few MB.
@@ -185,6 +188,11 @@ def create_app(test_config=None, instance_path=None):
     else:
         # load the test config if passed in
         app.config.from_mapping(test_config)
+
+    days = app.config.get('MCRITWEB_MANAGEMENT_TOKEN_DAYS')
+    if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+        app.logger.warning("MCRITWEB_MANAGEMENT_TOKEN_DAYS=%r is not a number of days; using 90", days)
+        app.config['MCRITWEB_MANAGEMENT_TOKEN_DAYS'] = 90
 
     # checked here rather than on use, where a value that is not a number would fail
     # every cache write - see _result_cache_bound

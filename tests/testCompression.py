@@ -45,6 +45,7 @@ def test_the_settings_page_is_not_gzipped(client, as_role):
 
 #: every view that renders a template printing a stored token, and those templates
 SECRET_VIEWS = {"mcritweb.views.authentication.settings": "settings.html",
+                "mcritweb.views.authentication.issue_management_token": "settings.html",
                 "mcritweb.views.administration.server": "admin_server.html",
                 "mcritweb.views.administration.change_server": "admin_server.html"}
 #: names with "token" in them that a template uses and that are not stored secrets: the

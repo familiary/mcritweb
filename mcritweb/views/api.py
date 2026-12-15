@@ -27,6 +27,8 @@ ROLE_PERMISSIONS = {
     'visitor': ('visitor', 'contributor', 'admin'),
     'contributor': ('contributor', 'admin'),
     'admin': ('admin',),
+    # admin/* and respawn: an admin's management token, never the regular one (#345)
+    'management': ('admin',),
 }
 
 
@@ -565,7 +567,7 @@ ROUTES = (
     ApiRoute(r"export/(?P<sample_ids>[^/]+)", "GET", "getExportData", export_arguments, role="contributor"),
     # Whole-corpus mutations use POST at the proxy, even when the backend's old
     # protocol uses GET. A read request must not reset or re-index a deployment.
-    ApiRoute(r"respawn", "POST", "respawn", reset_arguments, role="admin"),
+    ApiRoute(r"respawn", "POST", "respawn", reset_arguments, role="management"),
     ApiRoute(r"rebuild_index", "POST", "rebuildIndex", role="admin"),
     ApiRoute(r"rebuild_picblockhash_index", "POST", "rebuildPicBlockHashIndex", role="admin"),
     ApiRoute(r"recalculate_pichashes", "POST", "recalculatePicHashes", role="admin"),
@@ -578,12 +580,12 @@ ROUTES = (
     ApiRoute(r"band_df_cutoff_coverage", "POST", "requestBandDfCutoffCoverage", band_df_cutoff_arguments, role="admin"),
     ApiRoute(r"delete_orphaned_queue_files", "POST", "deleteOrphanedQueueFiles", partial(query_options, dry_run=False), role="admin"),
     ApiRoute(r"delete_orphaned_sample_binaries", "POST", "deleteOrphanedSampleBinaries", partial(query_options, dry_run=False), role="admin"),
-    ApiRoute(r"admin/users", "GET", "", role="admin", local_handler=api_admin.list_users),
-    ApiRoute(r"admin/users/(?P<user_id>[0-9]{1,18})/role", "PUT", "", role="admin", local_handler=api_admin.user_role),
-    ApiRoute(r"admin/users/(?P<user_id>[0-9]{1,18})", "DELETE", "", role="admin", local_handler=api_admin.delete_user),
-    ApiRoute(r"admin/users/regenerate_legacy_apitokens", "POST", "", role="admin", local_handler=api_admin.regenerate_legacy_apitokens),
-    ApiRoute(r"admin/server", "GET", "", role="admin", local_handler=api_admin.get_server),
-    ApiRoute(r"admin/server", "PUT", "", role="admin", local_handler=api_admin.change_server),
+    ApiRoute(r"admin/users", "GET", "", role="management", local_handler=api_admin.list_users),
+    ApiRoute(r"admin/users/(?P<user_id>[0-9]{1,18})/role", "PUT", "", role="management", local_handler=api_admin.user_role),
+    ApiRoute(r"admin/users/(?P<user_id>[0-9]{1,18})", "DELETE", "", role="management", local_handler=api_admin.delete_user),
+    ApiRoute(r"admin/users/regenerate_legacy_apitokens", "POST", "", role="management", local_handler=api_admin.regenerate_legacy_apitokens),
+    ApiRoute(r"admin/server", "GET", "", role="management", local_handler=api_admin.get_server),
+    ApiRoute(r"admin/server", "PUT", "", role="management", local_handler=api_admin.change_server),
     ApiRoute(r"me", "GET", "", role="user", local_handler=api_accounts.profile),
     ApiRoute(r"me", "DELETE", "", role="user", local_handler=api_accounts.delete_self),
     ApiRoute(r"me/username", "PUT", "", role="user", local_handler=api_accounts.rename_user),
@@ -611,7 +613,7 @@ ROUTES = (
     ApiRoute(r"(?P<collection>families|samples|functions)/(?P<entry_id>[0-9]{1,18})/tags", "POST", "addTags", tags_arguments, role='contributor'),
     ApiRoute(r"(?P<collection>families|samples|functions)/(?P<entry_id>[0-9]{1,18})/tags", "DELETE", "removeTags", tags_arguments, role='contributor'),
     ApiRoute(r"tags", "GET", "getTags", tags_listing_arguments, role="visitor"),
-    ApiRoute(r"jobs/(?P<job_id>[a-fA-F0-9]{24})/rerun", "POST", "requestJobRerun", rerun_arguments, role="visitor"),
+    ApiRoute(r"jobs/(?P<job_id>[a-fA-F0-9]{24})/rerun", "POST", "requestJobRerun", rerun_arguments, role="contributor"),
     ApiRoute(r"jobs/(?P<job_id>[a-fA-F0-9]{24})/download", "GET", "", local_handler=api_workflows.download, role="visitor"),
     ApiRoute(r"jobs/(?P<job_id>[a-fA-F0-9]{24})/status", "GET", "", local_handler=api_workflows.status, role="visitor"),
     ApiRoute(r"uploads/metadata", "POST", "", role="contributor", local_handler=api_workflows.upload_metadata),
@@ -669,6 +671,31 @@ def invoke(call, *args, **kwargs):
     return call(*args, **kwargs)
 
 
+def stream_sample_binary(client, sample_id):
+    """The sample's binary, passed on as the backend streams it.
+
+    The client's getSampleBinary reads the whole body first, so a 256 MiB sample would
+    cost the web worker 256 MiB per request; this asks the same URL with the client's
+    headers and hands the chunks on as they arrive. No redirect is followed: the client's
+    own session strips its token from one to another origin, a plain request would not.
+    """
+    upstream = requests.get(f"{client.mcrit_server}/samples/{sample_id}/binary", headers=client.headers,
+                            timeout=current_app.config.get("MCRIT_CLIENT_TIMEOUT"), stream=True, allow_redirects=False)
+    if upstream.status_code != 200:
+        with upstream:
+            return handle_raw_response(upstream)
+    if upstream.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/octet-stream":
+        upstream.close()
+        return Response(status=502)
+    headers = {"Content-Disposition": f'attachment; filename="sample-{sample_id}.bin"'}
+    # iter_content decodes a compressed body, which the length would not match
+    if upstream.headers.get("Content-Length", "").isdigit() and "Content-Encoding" not in upstream.headers:
+        headers["Content-Length"] = upstream.headers["Content-Length"]
+    response = Response(upstream.iter_content(chunk_size=64 * 1024), mimetype="application/octet-stream", headers=headers)
+    response.call_on_close(upstream.close)
+    return response
+
+
 def dispatch(route, match):
     # The API uses the actual call's HTTP/transport result. The browser's reachability
     # decorator flashes into a session and redirects to HTML, which is not an API error.
@@ -679,12 +706,10 @@ def dispatch(route, match):
     if isinstance(client, McritClient) and not all(name in inspect.signature(call).parameters for name in route.required_parameters):
         abort(501, 'The installed MCRIT client does not support this operation.')
     args, kwargs = route.arguments(match, client)
+    if route.binary_response:
+        return stream_sample_binary(client, match["sample_id"])
     response = invoke(call, *args, **kwargs)
     api_workflows.retain_query_input(response, route.client_method)
-    if route.binary_response and response.status_code == 200:
-        if response.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/octet-stream":
-            return Response(status=502)
-        return Response(response.content, mimetype="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="sample-{match["sample_id"]}.bin"'})
     if route.client_method == "respawn" and response.status_code == 200:
         try:
             successful = response.json().get("status") == "successful"
@@ -706,8 +731,11 @@ def api_router(api_path):
     for route, match in candidates:
         if route.method != method:
             continue
-        if g.api_user.role not in ROLE_PERMISSIONS[route.role]:
+        if g.api_user.role not in ROLE_PERMISSIONS[route.role] or g.api_management != (route.role == 'management'):
             abort(403)
+        if route.role in ('admin', 'management') or method == 'DELETE':
+            # who did it, for the operator who finds the corpus or the accounts changed
+            current_app.logger.warning("api: %s %r by %r", method, api_path, g.api_user.username)
         if route.local_handler is not None:
             return route.local_handler(match)
         return dispatch(route=route, match=match)

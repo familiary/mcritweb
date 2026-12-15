@@ -36,18 +36,27 @@ backend endpoint uses GET; use an HTTP client for these admin requests.
 | Contributor | `GET samples/<id>/smda` | The sample's SMDA report, reconstructed by the backend |
 | Admin | `POST rebuild_index`, `POST rebuild_picblockhash_index` | Rebuild indexes |
 | Admin | `POST recalculate_pichashes`, `POST recalculate_minhashes`, `POST repair_minhashes`, `POST recompute_family_stats` | Corpus maintenance |
-| Admin | `POST respawn` | Reset the backend and clear local cached state; requires `{"reset_server":"RESET"}` |
-| Admin | `GET admin/users` | List users, in multi-user mode |
-| Admin | `PUT admin/users/<id>/role` | Change role with `{"role":"visitor"}` (or pending/contributor/admin) |
-| Admin | `DELETE admin/users/<id>` | Delete an account and its preferences; idempotent 204 |
-| Admin | `POST admin/users/regenerate_legacy_apitokens` | Rotate pre-1.5.0 tokens; returns a count |
-| Admin | `GET admin/server`, `PUT admin/server` | Read/update the local backend connection settings |
+| Management token | `POST respawn` | Reset the backend and clear local cached state; requires `{"reset_server":"RESET"}` |
+| Management token | `GET admin/users` | List users, in multi-user mode |
+| Management token | `PUT admin/users/<id>/role` | Change role with `{"role":"visitor"}` (or pending/contributor/admin) |
+| Management token | `DELETE admin/users/<id>` | Delete an account and its preferences; idempotent 204 |
+| Management token | `POST admin/users/regenerate_legacy_apitokens` | Rotate pre-1.5.0 tokens; returns a count |
+| Management token | `GET admin/server`, `PUT admin/server` | Read/update the local backend connection settings |
 
 Admin includes contributor and visitor permissions. Contributor includes visitor
 permissions. Import/export have the same contributor requirement as the web UI, and
-so do `samples/<id>/smda` and `samples/<id>/binary`: in the UI, only the corpus
-export hands out what a sample was submitted as.
-The root account (user 1) cannot be deleted or have its role changed.
+so do `samples/<id>/smda` and `samples/<id>/binary`: contributors can already export
+the SMDA report of every sample, and until samples can be private to a user, the
+binary is the same material. The binary is streamed from the backend as it arrives.
+
+`admin/*` and `respawn` take an admin's **management token** in the `apitoken` header
+instead of the regular one, and the management token opens nothing else. An admin
+issues it on `/settings`, where it is shown once: only its SHA-256 is stored. It can
+be regenerated or revoked there, it is deleted when the account stops being admin or
+changes its password, and it expires `MCRITWEB_MANAGEMENT_TOKEN_DAYS` (default 90; 0 =
+never) after it is issued. Admin and destructive requests (`DELETE`) are logged with
+the account and the path. The root account (user 1) cannot be deleted or have its role
+changed.
 
 Token-authenticated PUT requests accept a JSON object or form fields. Sample edits
 accept `family_name`, `version`, `component`, `is_library`; family edits accept `family_name`, `is_library`, `actors` (up to 64 short names);
@@ -141,7 +150,7 @@ initial administrators. No subsequent registration may change those settings.
 | `DELETE auth/token` | Revoke the presented token (API logout), returning 204 |
 | `GET me/filters`, `PUT me/filters` | Read/update the UI's saved result filters; omitted values are preserved |
 | `GET me/columns`, `PUT me/columns`, `DELETE me/columns` | Read/update/reset table columns; PUT takes `{"column_settings":{"functions_table":{"active":["function_name","function_id"]}}}` |
-| `GET capabilities` | Operations available to the caller's role, including availability in the installed client |
+| `GET capabilities` | Operations available to the caller's role, including availability in the installed client; an admin's list marks those that take the management token with the role `management` |
 
 The account ID always comes from the token. Request fields cannot select another
 user, change a role or read somebody else's token. Credential changes require the
@@ -222,9 +231,9 @@ installed client does not support them, rather than discarding options:
   `demote_generic_blocks`, and POST on either unique-block route with
   `{"exclude_picblockhashes":[12,"0xff"]}`. Negative sets are bounded to 100000
   unsigned 64-bit hashes, an 8 MiB body limit and the role's upload cap.
-- Rerun-capable clients: `POST jobs/<id>/rerun`. Only finished, failed or terminated
-  analyses may be rerun. A role with a query upload cap (`QUERY_UPLOAD_LIMITS`,
-  visitor by default) cannot rerun a query job at all, and receives 403: a rerun
+- Rerun-capable clients: contributor-only `POST jobs/<id>/rerun`. Only finished, failed
+  or terminated analyses may be rerun. A role with a query upload cap
+  (`QUERY_UPLOAD_LIMITS`) cannot rerun a query job at all, and receives 403: a rerun
   resubmits an upload without the caller sending it, and a job records only the
   username it was submitted under, which a rename or a reused name hands to someone
   else (ADR-0007). Uncapped roles may rerun any query.

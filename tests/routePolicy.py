@@ -126,8 +126,11 @@ ROUTE_POLICY = {
     "admin.change_column_settings": (LOGGED_IN, WRITES_ON_POST),
     "admin.reset_column_settings": (LOGGED_IN, WRITES_ON_POST),
     "admin.regenerate_apitoken": (LOGGED_IN, WRITES_ON_POST),   # only ever the caller's own row
+    # the caller's own management token, which only an admin holds (#345)
+    "authentication.revoke_management_token": (LOGGED_IN, WRITES_ON_POST),
     # the caller's own account, with its password typed again; the root account is refused
     "authentication.delete_account": (LOGGED_IN, WRITES_ON_POST),
+    "authentication.issue_management_token": (ADMIN, WRITES_ON_POST),  # shown once, stored hashed - #345
     "admin.regenerate_legacy_apitokens": (ADMIN, WRITES_ON_POST),  # rotates every pre-1.5.0 (32-char) token - issue #250
 
     # --- visitor and above -------------------------------------------------------

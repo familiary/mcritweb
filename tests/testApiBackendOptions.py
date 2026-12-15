@@ -155,21 +155,26 @@ def test_api_query_submission_can_be_promoted_without_uploading_it_again(app, cl
     assert parse_qs(urlsplit(submitted[0].url).query)['family'] == ['api_family']
 
 
+# reruns are contributor-only (#346), so the capped role here is a contributor an operator
+# capped in QUERY_UPLOAD_LIMITS
 RERUNS = [
-    pytest.param('visitor', 'matches_for_query', 'visitoruser', 403, id='capped-own-name'),
-    pytest.param('visitor', 'matches_for_query', 'another_user', 403, id='capped-other-name'),
-    pytest.param('visitor', 'matches_for_query', None, 403, id='capped-no-name'),
-    pytest.param('contributor', 'matches_for_query', 'another_user', 200, id='uncapped-query'),
-    pytest.param('visitor', 'matches_for_sample', 'another_user', 200, id='capped-corpus-analysis'),
+    pytest.param(True, 'matches_for_query', 'contributoruser', 403, id='capped-own-name'),
+    pytest.param(True, 'matches_for_query', 'another_user', 403, id='capped-other-name'),
+    pytest.param(True, 'matches_for_query', None, 403, id='capped-no-name'),
+    pytest.param(False, 'matches_for_query', 'another_user', 200, id='uncapped-query'),
+    pytest.param(True, 'matches_for_sample', 'another_user', 200, id='capped-corpus-analysis'),
 ]
 
 
-@pytest.mark.parametrize('role,fixture,owner,expected', RERUNS)
-def test_query_reruns_cannot_bypass_a_roles_upload_cap(app, client, make_user, role, fixture, owner, expected):
+@pytest.mark.parametrize('capped,fixture,owner,expected', RERUNS)
+def test_query_reruns_cannot_bypass_a_roles_upload_cap(app, client, make_user, capped, fixture, owner, expected):
     """A rerun resubmits a query's upload without the caller sending it. A job names
     its submitter only by username, and usernames are renamed and reused (ADR-0007),
     so a capped role may not rerun a query even under its own current name. Reruns
     of corpus analyses upload nothing and stay open to it."""
+    role = 'contributor'
+    if capped:
+        app.config['QUERY_UPLOAD_LIMITS'] = {'contributor': 2**20}
     make_user(role)
     document = copy.deepcopy(load(f'{fixture}.job'))
     document['_id'] = JOB
@@ -193,6 +198,12 @@ def test_query_reruns_cannot_bypass_a_roles_upload_cap(app, client, make_user, r
     assert submitted == ([JOB] if expected == 200 else [])
     if expected == 403:
         assert response.json['data']['message'] == 'A role with a query upload cap cannot rerun query jobs.'
+
+
+def test_a_visitor_cannot_rerun_a_job(client, make_user, wire):
+    make_user('visitor')
+    assert client.post(f'/api/jobs/{JOB}/rerun', headers=headers('visitor')).status_code == 403
+    assert wire.calls == []
 
 
 def test_tag_capability_and_contributor_boundary(client, make_user, wire):

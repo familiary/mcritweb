@@ -97,7 +97,8 @@ CASES = [
     ("POST", f"jobs/{JOB}/rerun", {}),
 ]
 CONTRIBUTOR_CASES = [case for case in CASES if case[0] in ("PUT", "DELETE") or case[1].endswith('/tags')
-                     or case[1] in ("samples", "samples/binary", "import", "export", "export/1,2", "samples/1/smda", "samples/1/binary")]
+                     or case[1] in ("samples", "samples/binary", "import", "export", "export/1,2", "samples/1/smda", "samples/1/binary")
+                     or case[1].endswith("/rerun")]
 # Where the wire path is not the API path. McritClient.getMatchFunctionVs always
 # writes a second id, and the single-id path has always been forwarded through it.
 WIRE_PATHS = {"matches/function/1": "/matches/function/1/None"}
@@ -118,6 +119,8 @@ def wire(app, monkeypatch):
         response = requests.Response()
         response.status_code = code
         response._content = body
+        # read already, as a streamed answer is by the time iter_content hands it on
+        response._content_consumed = True
         response.headers["Content-Type"] = "application/json"
         if key == ('GET', '/samples/1/binary') and key not in sent.answers:
             response.headers['Content-Type'] = 'application/octet-stream'
@@ -145,6 +148,12 @@ def headers(role="contributor"):
     return {"apitoken": f"apitoken-{role}"}
 
 
+def management_headers(username="adminuser"):
+    """What admin/* and respawn take: the admin's management token, which make_user
+    gives every admin (#345)."""
+    return {"apitoken": f"mgmt_{username}"}
+
+
 @pytest.mark.parametrize("method,path,body", CASES)
 def test_every_route_forwards_the_backend_answer(client, make_user, wire, method, path, body):
     make_user("contributor")
@@ -165,7 +174,7 @@ def test_every_route_forwards_the_backend_answer(client, make_user, wire, method
 
 def test_every_registered_route_has_a_wire_example():
     for route in api.ROUTES:
-        if route.role == "admin" or route.local_handler is not None:
+        if route.role in ("admin", "management") or route.local_handler is not None:
             # Local workflows and account actions have functional fixture tests.
             continue
         assert any(method == route.method and re.fullmatch(route.path, path) for method, path, _ in CASES), route
@@ -175,6 +184,7 @@ def test_every_registered_route_has_a_wire_example():
 @pytest.mark.parametrize("role", ["pending", "visitor", "contributor", "admin"])
 def test_mutations_use_the_ui_role(client, make_user, wire, app, method, path, body, role):
     make_user(role)
+    answer_rerun(wire, path)
     probes = []
     app.config["MCRIT_SERVER_PROBE"] = lambda: probes.append(True) or True
     response = client.open(f"/api/{path}", method=method, headers=headers(role), **options(body))
@@ -195,6 +205,20 @@ def test_sample_downloads_need_a_contributor_as_the_corpus_export_does(client, m
     response = client.get(f"/api/{path}", headers=headers(role))
     assert response.status_code == 403
     assert wire.calls == []
+
+
+def test_a_sample_binary_is_streamed_rather_than_held(client, make_user, wire, monkeypatch):
+    """The backend streams a binary; reading it whole first cost the worker its size."""
+    make_user("contributor")
+    streamed = []
+    send = requests.Session.send
+    monkeypatch.setattr(requests.Session, "send",
+                        lambda session, prepared, **kwargs: streamed.append((kwargs.get("stream"), kwargs.get("allow_redirects")))
+                        or send(session, prepared, **kwargs))
+    response = client.get("/api/samples/1/binary", headers=headers())
+    assert response.status_code == 200 and response.data == BINARY
+    # and no redirect is followed, which would take the token along to wherever it points
+    assert streamed == [(True, False)]
 
 
 def test_the_single_function_match_path_is_forwarded_and_queues_nothing(client, make_user, wire):
@@ -415,6 +439,7 @@ def test_mutation_status_and_error_bytes_are_preserved(client, make_user, wire, 
     route = next(route for route in api.ROUTES if route.method == method and re.fullmatch(route.path, path))
     if not api.route_available(route):
         pytest.skip('This installed MCRIT client has no such operation.')
+    answer_rerun(wire, path)
     wire.answers[method, f"/{path}"] = status, ANSWER
     response = client.open(f"/api/{path}", method=method, headers=headers(), **options(body))
     assert response.status_code == status
@@ -471,6 +496,7 @@ def test_transport_failures_are_http_errors_without_a_flash_session(client, make
 @pytest.mark.parametrize("path", ["samples/1", "families/1", "functions/1", "admin/server", "admin/users/2/role"])
 def test_deep_json_edits_are_bad_requests(client, make_user, wire, path):
     make_user("admin")
-    response = client.put(f"/api/{path}", headers=headers("admin"), data=b"[" * 10000, content_type="application/json")
+    response = client.put(f"/api/{path}", headers=management_headers() if path.startswith("admin/") else headers("admin"),
+                          data=b"[" * 10000, content_type="application/json")
     assert response.status_code == 400
     assert wire.calls == []

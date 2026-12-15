@@ -122,6 +122,15 @@ def test_result_and_diagram_downloads_work_without_a_browser_session(client, mak
     assert image.mimetype == 'image/png' and image.data.startswith(b'\x89PNG')
 
 
+def test_a_cached_download_of_a_job_the_backend_lost_is_a_404(client, make_user, fake_mcrit, monkeypatch):
+    make_user('visitor')
+    job = job_id_of('matches_for_sample')
+    assert client.get(f'/api/jobs/{job}/download', headers=token()).status_code == 200
+    monkeypatch.setattr(fake_mcrit, 'getJobData', lambda job_id: None)
+    response = client.get(f'/api/jobs/{job}/download', headers=token())
+    assert response.status_code == 404 and response.is_json
+
+
 def matched_report():
     return MatchingResult.fromDict(load('matches_for_sample.result'))
 
