@@ -361,7 +361,7 @@ PAGES = {
     "function vs function": (f"/data/matches/function/{FUNCTION_A}/{FUNCTION_B}", "#graphContainer_a g.node"),
 }
 #: the tabs of the settings page, each shown in turn
-SETTINGS_TABS = ["info", "username", "password", "default-filter", "theme", "column-settings"]
+SETTINGS_TABS = ["info", "username", "password", "default-filter", "theme", "column-settings", "delete-account"]
 
 
 def calm(page):

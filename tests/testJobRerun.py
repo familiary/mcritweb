@@ -102,7 +102,7 @@ def rerun_button_for(page, job_id):
 
 @pytest.mark.parametrize("report", ["matches_for_sample", "matches_for_sample_vs", "cross_compare"])
 def test_the_job_page_offers_a_rerun_for_a_reconstructible_job(client, as_role, report):
-    as_role("visitor")
+    as_role("contributor")
     job_id = job_id_of(report)
     page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
 
@@ -115,7 +115,7 @@ def test_the_job_page_offers_no_rerun_where_the_request_cannot_be_resent(client,
     reference to it, not the bytes - and unique blocks has no force_recalculation,
     so repeating it would return the same finished job under the same id.
     """
-    as_role("visitor")
+    as_role("contributor")
     job_id = job_id_of(report)
     page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
 
@@ -126,7 +126,7 @@ def test_a_collection_job_is_not_offered_a_rerun(client, as_role, fake_mcrit):
     """addBinarySample and its siblings change the collection rather than analyse
     it. Resubmitting one is not a repeat of an analysis, and for the deletions it
     would be destructive."""
-    as_role("visitor")
+    as_role("contributor")
     job_id = next(entry["_id"]["$oid"] for entry in fake_mcrit._queue if entry["payload"]["method"] == "addBinarySample")
     page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
 
@@ -136,7 +136,7 @@ def test_a_collection_job_is_not_offered_a_rerun(client, as_role, fake_mcrit):
 def test_the_rerun_control_is_a_button_and_not_a_link(client, as_role):
     """An <a href> to a writing route is fired by middle-click and by prefetch,
     neither of which runs the click handler. See post_action.js and issue #84."""
-    as_role("visitor")
+    as_role("contributor")
     job_id = job_id_of("matches_for_sample")
     page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
 
@@ -147,7 +147,7 @@ def test_the_rerun_control_is_a_button_and_not_a_link(client, as_role):
 def test_a_job_that_has_not_finished_is_not_offered_a_rerun(client, as_role, fake_mcrit):
     """Nothing to repeat yet: forcing a recalculation of a job that is still queued
     or running only queues the same work twice."""
-    as_role("visitor")
+    as_role("contributor")
     running = altered_job("matches_for_sample", "aaaaaaaaaaaaaaaaaaaaaaa1")
     running["finished_at"] = None
     running["progress"] = 0.5
@@ -175,7 +175,7 @@ def test_posting_a_rerun_for_an_unfinished_job_queues_nothing(client, as_role, f
     to draw the button. Found by Codex review of the first version, which had it in
     is_rerunnable() alone.
     """
-    as_role("visitor")
+    as_role("contributor")
     unfinished = altered_job("matches_for_sample", "aaaaaaaaaaaaaaaaaaaaaaa2")
     unfinished.update(fields)
     job_id = inject_job(fake_mcrit, unfinished)
@@ -190,7 +190,7 @@ def test_posting_a_rerun_for_an_unfinished_job_queues_nothing(client, as_role, f
 def test_a_failed_job_is_offered_a_rerun(client, as_role, fake_mcrit):
     """The case the button is most wanted for - a job that fell over and has to be
     tried again."""
-    as_role("visitor")
+    as_role("contributor")
     failed = altered_job("matches_for_sample", "aaaaaaaaaaaaaaaaaaaaaaa2")
     failed["finished_at"] = None
     failed["attempts_left"] = 0
@@ -206,7 +206,7 @@ def test_a_failed_job_is_offered_a_rerun(client, as_role, fake_mcrit):
 
 def test_rerunning_a_1vsn_job_repeats_its_request(client, as_role, fake_mcrit):
     """The captured job is getMatchesForSample(0) with band_matches_required=2."""
-    as_role("visitor")
+    as_role("contributor")
     response = client.post(f"/data/jobs/{job_id_of('matches_for_sample')}/rerun")
 
     assert queued_calls(fake_mcrit) == [
@@ -219,7 +219,7 @@ def test_rerunning_a_1vs1_job_repeats_both_sample_ids(client, as_role, fake_mcri
     """Both positions matter and they are not interchangeable: getMatchesForSampleVs
     renders sample_id as the report's own sample and other_sample_id as the one it
     is compared against, so a swap would silently produce the mirrored report."""
-    as_role("visitor")
+    as_role("contributor")
     client.post(f"/data/jobs/{job_id_of('matches_for_sample_vs')}/rerun")
 
     assert queued_calls(fake_mcrit) == [
@@ -233,7 +233,7 @@ def test_rerunning_a_cross_compare_rebuilds_it_from_its_children(client, as_role
     child methods - the captured job's children are getMatchesForSampleVsGroup, so
     it was a group-only comparison - and the matching parameters likewise only exist
     on the children."""
-    as_role("visitor")
+    as_role("contributor")
     client.post(f"/data/jobs/{job_id_of('cross_compare')}/rerun")
 
     assert queued_calls(fake_mcrit) == [
@@ -247,7 +247,7 @@ def test_a_rerun_forces_a_recalculation(client, as_role, fake_mcrit):
     descriptor and returns the cached job for a repeat, so a rerun that did not ask
     for a recalculation would hand back the job it was started from and look like a
     reload that did nothing."""
-    as_role("visitor")
+    as_role("contributor")
     client.post(f"/data/jobs/{job_id_of('matches_for_sample')}/rerun")
 
     _name, _args, kwargs = queued_calls(fake_mcrit)[0]
@@ -255,7 +255,7 @@ def test_a_rerun_forces_a_recalculation(client, as_role, fake_mcrit):
 
 
 def test_a_rerun_lands_on_the_new_job_and_polls_it(client, as_role):
-    as_role("visitor")
+    as_role("contributor")
     response = client.post(f"/data/jobs/{job_id_of('matches_for_sample')}/rerun")
 
     assert response.status_code == 302
@@ -268,7 +268,7 @@ def test_a_rerun_lands_on_the_new_job_and_polls_it(client, as_role):
 def test_posting_a_rerun_for_an_excluded_method_queues_nothing(client, as_role, fake_mcrit, report):
     """The button is not rendered for these, but the route is the thing that has to
     hold: a POST can be made without one."""
-    as_role("visitor")
+    as_role("contributor")
     job_id = job_id_of(report)
     response = client.post(f"/data/jobs/{job_id}/rerun")
 
@@ -280,7 +280,7 @@ def test_a_cross_compare_missing_a_child_is_not_rerun(client, as_role, fake_mcri
     """Its matching parameters live on the children, so one that has been deleted
     from the queue takes them with it. Guessing the rest would submit a comparison
     the user did not ask for."""
-    as_role("visitor")
+    as_role("contributor")
     job_id = job_id_of("cross_compare")
     child_job_id = load("cross_compare.job")["all_dependencies"][0]
     remove_job(fake_mcrit, child_job_id)
@@ -301,7 +301,7 @@ def test_a_cross_compare_whose_children_disagree_is_not_rerun(client, as_role, f
     """One request produced all of them, so they cannot legitimately differ. If they
     do, the job on screen is not describable as a single requestMatchesCross call
     and no rerun can reproduce it."""
-    as_role("visitor")
+    as_role("contributor")
     job_id = job_id_of("cross_compare")
     child_job_id = load("cross_compare.job")["all_dependencies"][0]
     fake_mcrit._queued_by_id[child_job_id]["payload"]["params"] = '{"band_matches_required": 1, "0": 0, "1": [2, 4, 6, 1]}'
@@ -348,7 +348,7 @@ def test_a_payload_that_does_not_describe_the_request_is_not_rerun(client, as_ro
     payloads take the whole page down today. That is issue #55's neighbour, not its
     business - what matters here is that no request reaches the backend.
     """
-    as_role("visitor")
+    as_role("contributor")
     job_id = inject_job(fake_mcrit, altered_job("matches_for_sample", "aaaaaaaaaaaaaaaaaaaaaaa3", params=params))
 
     response = client.post(f"/data/jobs/{job_id}/rerun")
@@ -361,7 +361,7 @@ def test_a_cross_compare_built_from_an_unknown_child_method_is_not_rerun(client,
     """`sample_group_only` is read off the child method and nothing else, so a child
     this code does not recognise leaves that choice unknown - and it is not a caching
     hint but which comparison runs (#97)."""
-    as_role("visitor")
+    as_role("contributor")
     job_id = job_id_of("cross_compare")
     child_job_id = load("cross_compare.job")["all_dependencies"][0]
     fake_mcrit._queued_by_id[child_job_id]["payload"]["method"] = "getMatchesForSampleVsSomethingNew"
@@ -373,7 +373,7 @@ def test_a_cross_compare_built_from_an_unknown_child_method_is_not_rerun(client,
 
 
 def test_a_job_id_nobody_knows_is_reported_not_crashed(client, as_role, fake_mcrit):
-    as_role("visitor")
+    as_role("contributor")
     response = client.post("/data/jobs/ffffffffffffffffffffffff/rerun")
 
     assert response.status_code == 302
@@ -385,7 +385,7 @@ def test_an_id_that_is_not_a_job_id_is_refused_before_the_backend_is_asked(clien
     """McritClient puts the id into its request path unquoted, so ".." asked the backend
     for another path and its answer was read as the job. #279 checks the id in every
     job route that hands one to the client, and this one is checked the same way."""
-    as_role("visitor")
+    as_role("contributor")
     fake_mcrit.calls.clear()
 
     response = client.post(f"/data/jobs/{job_id}/rerun")
@@ -399,7 +399,7 @@ def test_a_backend_that_refuses_the_rerun_does_not_redirect_to_a_missing_job(cli
     """`requestMatchesForSample` answers None when the backend refuses - a sample
     deleted since the original run is the obvious way to get there. Redirecting on
     that builds /data/jobs/None."""
-    as_role("visitor")
+    as_role("contributor")
     fake_mcrit.requestMatchesForSample = lambda *args, **kwargs: None
     job_id = job_id_of("matches_for_sample")
 
@@ -413,7 +413,7 @@ def test_a_backend_that_refuses_the_rerun_does_not_redirect_to_a_missing_job(cli
 def test_a_rerun_cannot_be_fired_by_get(client, as_role):
     """It queues backend work, so anything that makes a browser fetch a URL must not
     be able to start it - issue #84."""
-    as_role("visitor")
+    as_role("contributor")
     assert client.get(f"/data/jobs/{job_id_of('matches_for_sample')}/rerun").status_code == 405
 
 
@@ -429,7 +429,7 @@ def current_job(fake, report, job_id, params):
 
 
 def test_a_1vsn_job_of_a_current_backend_is_rerun_with_every_knob(client, as_role, fake_mcrit):
-    as_role("visitor")
+    as_role("contributor")
     job_id = current_job(fake_mcrit, "matches_for_sample", "ccccccccccccccccccccccc1", dict(CURRENT_KNOBS, **{"0": 0}))
 
     page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
@@ -442,7 +442,7 @@ def test_a_1vsn_job_of_a_current_backend_is_rerun_with_every_knob(client, as_rol
 
 
 def test_a_1vs1_job_of_a_current_backend_is_rerun_with_every_knob(client, as_role, fake_mcrit):
-    as_role("visitor")
+    as_role("contributor")
     job_id = current_job(fake_mcrit, "matches_for_sample_vs", "ccccccccccccccccccccccc2", dict(CURRENT_RESTRICTED_KNOBS, **{"0": 1, "1": 3}))
 
     client.post(f"/data/jobs/{job_id}/rerun")
@@ -456,7 +456,7 @@ def test_the_shortlist_unavailable_mark_is_left_to_the_backend(client, as_role, 
     """The backend marks a job whose shortlist it could not apply, and no client call
     takes the mark. The rerun asks for the same shortlist; the backend marks the new
     job again if it still cannot apply it."""
-    as_role("visitor")
+    as_role("contributor")
     params = dict(CURRENT_KNOBS, shortlist_size=100, shortlist_unavailable="no band df index", **{"0": 0})
     job_id = current_job(fake_mcrit, "matches_for_sample", "ccccccccccccccccccccccc3", params)
 
@@ -470,7 +470,7 @@ def test_the_shortlist_unavailable_mark_is_left_to_the_backend(client, as_role, 
 def test_a_1vs1_job_carrying_a_shortlist_is_not_rerun(client, as_role, fake_mcrit):
     """requestMatchesForSampleVs takes no shortlist_size, and mcrit records none on such
     a job. One that carries it is not a job this rerun can repeat."""
-    as_role("visitor")
+    as_role("contributor")
     job_id = current_job(fake_mcrit, "matches_for_sample_vs", "ccccccccccccccccccccccc4", dict(CURRENT_KNOBS, **{"0": 1, "1": 3}))
 
     client.post(f"/data/jobs/{job_id}/rerun")
@@ -482,7 +482,7 @@ def test_a_1vs1_job_carrying_a_shortlist_is_not_rerun(client, as_role, fake_mcri
 def test_a_cross_compare_of_a_current_backend_is_rerun_without_a_shortlist(client, as_role, fake_mcrit, group_only):
     """requestMatchesCross takes no shortlist_size and refuses one, so the
     shortlist_size=0 that getMatchesCross gives its 1-vs-corpus children stays out."""
-    as_role("visitor")
+    as_role("contributor")
     make_cross_children_current(fake_mcrit, group_only)
     job_id = job_id_of("cross_compare")
 
@@ -499,7 +499,7 @@ def test_a_cross_compare_of_a_current_backend_is_rerun_without_a_shortlist(clien
 def test_a_cross_compare_whose_children_ran_with_a_shortlist_is_not_rerun(client, as_role, fake_mcrit):
     """getMatchesCross never gives its children one, and requestMatchesCross cannot ask
     for one, so a rerun would run without it."""
-    as_role("visitor")
+    as_role("contributor")
     make_cross_children_current(fake_mcrit, group_only=False)
     for child_id in fake_mcrit.getJobData(job_id_of("cross_compare")).all_dependencies:
         child = fake_mcrit._queued_by_id[child_id]
@@ -513,7 +513,7 @@ def test_a_cross_compare_whose_children_ran_with_a_shortlist_is_not_rerun(client
 def test_a_cross_compare_rerun_reads_its_children_in_one_batch(client, as_role, fake_mcrit):
     """As the job page does (`dependency_jobs`), rather than one getJobData per child,
     of which a cross compare can have 250."""
-    as_role("visitor")
+    as_role("contributor")
     job_id = job_id_of("cross_compare")
 
     client.post(f"/data/jobs/{job_id}/rerun")
@@ -536,7 +536,7 @@ def test_an_older_client_is_not_asked_for_knobs_it_does_not_take(client, as_role
     knobs, and leaving them out would run another comparison."""
     import mcritweb.views.data
     monkeypatch.setattr(mcritweb.views.data, "McritClient", McritClient112)
-    as_role("visitor")
+    as_role("contributor")
     job_id = current_job(fake_mcrit, "matches_for_sample", "ccccccccccccccccccccccc5", dict(CURRENT_KNOBS, **{"0": 0}))
 
     page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
@@ -592,7 +592,7 @@ def test_a_backend_that_reruns_jobs_is_asked_to_rerun_the_job(client, as_role, s
 def test_a_rerun_the_backend_refuses_stays_on_the_job_and_says_so(client, as_role, server_rerun):
     """None, for a job that is queued or running, is no analysis, or whose input file
     is gone. Redirecting on it builds /data/jobs/None."""
-    as_role("visitor")
+    as_role("contributor")
     server_rerun.requestJobRerun = lambda job_id: None
     job_id = job_id_of("matches_for_sample")
 
@@ -605,7 +605,7 @@ def test_a_rerun_the_backend_refuses_stays_on_the_job_and_says_so(client, as_rol
 
 
 def test_a_backend_that_reruns_jobs_is_not_asked_about_an_id_that_is_not_one(client, as_role, server_rerun):
-    as_role("visitor")
+    as_role("contributor")
     server_rerun.calls.clear()
 
     response = client.post("/data/jobs/%2E%2E/rerun")
@@ -625,7 +625,7 @@ def test_a_backend_that_reruns_jobs_has_the_button_on_every_analysis(client, as_
 
 def test_a_backend_that_reruns_jobs_has_the_button_on_a_terminated_job(client, as_role, server_rerun):
     """mcrit reruns a finished, failed or terminated job; the rebuild only the first two."""
-    as_role("visitor")
+    as_role("contributor")
     terminated = altered_job("matches_for_sample", "ddddddddddddddddddddddd1")
     terminated["finished_at"] = None
     terminated["terminated"] = True
@@ -637,7 +637,7 @@ def test_a_backend_that_reruns_jobs_has_the_button_on_a_terminated_job(client, a
 
 
 def test_a_backend_that_reruns_jobs_still_has_no_button_on_a_running_job_or_a_collection_change(client, as_role, server_rerun):
-    as_role("visitor")
+    as_role("contributor")
     running = altered_job("matches_for_query", "ddddddddddddddddddddddd2")
     running["finished_at"] = None
     running["progress"] = 0.5
@@ -651,7 +651,7 @@ def test_a_backend_that_reruns_jobs_still_has_no_button_on_a_running_job_or_a_co
 def test_without_requestJobRerun_the_request_is_rebuilt_as_before(client, as_role, fake_mcrit):
     """Asked of the installed client, which is what the button asks as well: a backend
     client that only happens to answer the name is not one that has it."""
-    as_role("visitor")
+    as_role("contributor")
     fake_mcrit.requestJobRerun = lambda job_id: pytest.fail("asked a client without requestJobRerun")
     job_id = job_id_of("unique_blocks")
 
@@ -665,8 +665,11 @@ def test_without_requestJobRerun_the_request_is_rebuilt_as_before(client, as_rol
 # --- a query is only rerun within the role's upload cap --------------------------------
 #
 # A rerun resends no upload, so QUERY_UPLOAD_LIMITS cannot measure it, but the backend
-# matches the stored query again, and disassembles a binary one again. A capped role -
-# by default a visitor, at 1 MiB - reruns only the queries it submitted itself.
+# matches the stored query again, and disassembles a binary one again. A capped role
+# reruns only the queries it submitted itself. By default only visitors are capped, and
+# they may not rerun at all, so these tests cap contributors.
+
+CONTRIBUTOR_CAP = {"contributor": 1 << 20}
 
 def query_job_of(fake, username, job_id="ddddddddddddddddddddddd3"):
     job_dict = altered_job("matches_for_query", job_id)
@@ -674,9 +677,10 @@ def query_job_of(fake, username, job_id="ddddddddddddddddddddddd3"):
     return inject_job(fake, job_dict)
 
 
-def test_a_visitor_reruns_a_query_of_their_own(client, as_role, server_rerun):
-    as_role("visitor")
-    job_id = query_job_of(server_rerun, "visitoruser")
+def test_a_capped_role_reruns_a_query_of_their_own(app, client, as_role, server_rerun):
+    app.config["QUERY_UPLOAD_LIMITS"] = CONTRIBUTOR_CAP
+    as_role("contributor")
+    job_id = query_job_of(server_rerun, "contributoruser")
 
     page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
     response = client.post(f"/data/jobs/{job_id}/rerun")
@@ -687,10 +691,11 @@ def test_a_visitor_reruns_a_query_of_their_own(client, as_role, server_rerun):
 
 
 @pytest.mark.parametrize("username", ["someone else", None])
-def test_a_visitor_does_not_rerun_somebody_elses_query(client, as_role, server_rerun, username):
-    """It may be larger than a visitor could have uploaded. A job that names nobody is
+def test_a_capped_role_does_not_rerun_somebody_elses_query(app, client, as_role, server_rerun, username):
+    """It may be larger than the role could have uploaded. A job that names nobody is
     nobody's."""
-    as_role("visitor")
+    app.config["QUERY_UPLOAD_LIMITS"] = CONTRIBUTOR_CAP
+    as_role("contributor")
     job_id = query_job_of(server_rerun, username)
 
     page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
@@ -702,10 +707,11 @@ def test_a_visitor_does_not_rerun_somebody_elses_query(client, as_role, server_r
     assert "Only the user who submitted this query can rerun it" in client.get(response.headers["Location"]).get_data(as_text=True)
 
 
-def test_a_visitor_still_reruns_somebody_elses_analysis_of_the_corpus(client, as_role, server_rerun):
+def test_a_capped_role_still_reruns_somebody_elses_analysis_of_the_corpus(app, client, as_role, server_rerun):
     """Only the queries are held to the cap: the rest reruns what the analyze pages
-    already let a visitor run."""
-    as_role("visitor")
+    already let the role run."""
+    app.config["QUERY_UPLOAD_LIMITS"] = CONTRIBUTOR_CAP
+    as_role("contributor")
     job_id = job_id_of("matches_for_sample")
 
     client.post(f"/data/jobs/{job_id}/rerun")
@@ -713,9 +719,9 @@ def test_a_visitor_still_reruns_somebody_elses_analysis_of_the_corpus(client, as
     assert server_reruns_asked(server_rerun) == [("requestJobRerun", (job_id,), {})]
 
 
-def test_a_visitor_without_an_upload_cap_reruns_any_query(app, client, as_role, server_rerun):
+def test_a_role_without_an_upload_cap_reruns_any_query(app, client, as_role, server_rerun):
     app.config["QUERY_UPLOAD_LIMITS"] = {}
-    as_role("visitor")
+    as_role("contributor")
     job_id = query_job_of(server_rerun, "someone else")
 
     client.post(f"/data/jobs/{job_id}/rerun")
@@ -724,12 +730,39 @@ def test_a_visitor_without_an_upload_cap_reruns_any_query(app, client, as_role, 
 
 
 def test_a_query_job_nobody_knows_is_reported_before_the_backend_is_asked_to_rerun_it(client, as_role, server_rerun):
-    as_role("visitor")
+    as_role("contributor")
     job_id = "eeeeeeeeeeeeeeeeeeeeeee1"
 
     response = client.post(f"/data/jobs/{job_id}/rerun")
 
     assert response.headers["Location"] == "/data/jobs"
+    assert server_reruns_asked(server_rerun) == []
+
+
+# --- who may rerun -----------------------------------------------------------------------
+#
+# Contributors and admins, as the API's rerun (#346): a rerun forces recalculation, and a
+# cross compare queues one job per sample on top of its own. A visitor can still open a
+# job's form through "Modify configuration", which queues nothing.
+
+@pytest.mark.parametrize("backend", ["server_rerun", "fake_mcrit"])
+def test_a_visitor_is_not_offered_a_rerun(request, client, as_role, backend):
+    request.getfixturevalue(backend)
+    as_role("visitor")
+    job_id = job_id_of("matches_for_sample")
+
+    page = client.get(f"/data/jobs/{job_id}").get_data(as_text=True)
+
+    assert not rerun_button_for(page, job_id)
+
+
+def test_a_visitor_posting_a_rerun_is_refused_and_queues_nothing(client, as_role, server_rerun):
+    as_role("visitor")
+    job_id = job_id_of("matches_for_sample")
+
+    response = client.post(f"/data/jobs/{job_id}/rerun")
+
+    assert response.status_code == 403
     assert server_reruns_asked(server_rerun) == []
 
 

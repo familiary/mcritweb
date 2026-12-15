@@ -191,7 +191,7 @@ ROUTE_POLICY = {
     # reachable at visitor level from analyze.compare_all / compare_vs /
     # start_cross_compare, `rematch` included - so this grants no new capability, it
     # only saves retyping the parameters. POST because it writes: issue #84.
-    "data.rerun_job_by_id": (VISITOR, WRITES_ON_POST),
+    "data.rerun_job_by_id": (CONTRIBUTOR, WRITES_ON_POST),
     "data.result": (VISITOR, READ_ONLY),
     # writes the report to instance/cache/results on a cache miss, exactly as
     # data.result does, which is local caching rather than a state change

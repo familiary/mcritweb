@@ -38,9 +38,11 @@ rather than reconstructing it from the commit log at release time.
   and matching parameters filled in (#133, #55). With an MCRIT whose client has `requestJobRerun`
   (familiary/mcrit#311) the backend reruns the job itself from what it stored, so the button covers
   every analysis, queries, unique blocks and 1-vs-group comparisons included, and terminated jobs
-  too. A role with a query upload cap - by default a visitor - reruns only its own queries, since a
-  stored query may be larger than that role could have uploaded. With an older one it is offered on
-  the 1vsN, 1vs1 and cross compare jobs it can rebuild from their parameters.
+  too. With an older one it is offered on the 1vsN, 1vs1 and cross compare jobs it can rebuild
+  from their parameters. Only contributors and admins may rerun, as through the API: a rerun forces
+  a recalculation, and a cross compare queues one job per sample on top of its own. A role with a
+  query upload cap reruns only the queries it submitted itself, since a stored query may be larger
+  than that role could have uploaded. The link to the form stays open to visitors.
 - Every user can delete their own account under Settings (#328), "Delete account", by typing their password
   again; until now only an admin could, from the users page. It removes what the admin's delete
   removes - the account with its password, API token and preferences - signs it out in every

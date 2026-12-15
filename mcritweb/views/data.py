@@ -2505,6 +2505,8 @@ def has_stopped(job_info):
 def is_rerunnable(job_info, child_jobs=None):
     """Whether to offer a rerun of this job on its page: any analysis that has stopped
     where the backend reruns jobs itself, else one whose request rerun_request rebuilds."""
+    if g.user is None or g.user.role not in ("admin", "contributor"):
+        return False
     if server_reruns():
         try:
             method = job_info.method
@@ -2580,7 +2582,9 @@ def configuration_url(job_info, child_jobs=None):
 
 
 @bp.route('/jobs/<job_id>/rerun', methods=('POST',))
-@visitor_required
+# contributors only, as the API's rerun (#346): a rerun forces recalculation, and a cross
+# compare queues one job per sample on top of its own
+@contributor_required
 @mcrit_server_required
 def rerun_job_by_id(job_id):
     """Submit the request a job was created from once more.
