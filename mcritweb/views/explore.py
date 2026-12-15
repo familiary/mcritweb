@@ -1106,16 +1106,16 @@ def users():
     """Who has an account here: the directory a visitor, a contributor and an admin may
     browse in multi-user mode, each account linking to its profile.
 
-    For everyone: the username, the role and how many submissions the backend recorded
-    under that username (ADR-0007: the name at the time of the request, so the count
-    moves with a renamed name). An admin also sees the pending accounts, marked, and
-    the registration date and last login, which master shows on the admin page only.
-    Paged 25 a page, and the counts are one getQueueCount per listed account, so a
-    view costs at most 25 queue requests rather than the whole queue.
+    For everyone: the username and how many submissions the backend recorded under that
+    username (ADR-0007: the name at the time of the request, so the count moves with a
+    renamed name). An admin also sees the roles, the pending accounts, marked, and the
+    registration date and last login, which master shows on the admin page only.
+    Paged 25 a page and at most 50, since the counts are one getQueueCount per listed
+    account.
     """
     listed = [user_info for user_info in get_all_user_info() if g.user.role == 'admin' or user_info.role != 'pending']
     listed.sort(key=lambda user_info: user_info.username.casefold())
-    pagination = Pagination(request, len(listed), limit=25, query_param="p", limit_param="plimit")
+    pagination = Pagination(request, len(listed), limit=25, query_param="p", limit_param="plimit", limit_options=(10, 25, 50))
     page = listed[pagination.start_index:pagination.end_index]
     client = get_client()
     # None for a failed read: the row then shows a dash rather than a 0 it cannot vouch for

@@ -138,7 +138,7 @@
         <a class="dropdown-item" href="{{ url_for('analyze.cross_compare') }}">Cross-Compare</a>
         <a class="dropdown-item" href="{{ url_for('analyze.unique_blocks') }}">Unique Blocks</a>
         <div class="dropdown-divider"></div>
-        <a class="dropdown-item" href="{{ url_for('analyze.query') }}">Query</a>
+        <a class="dropdown-item" href="{{ url_for('data.ingest', tab='query') }}">Query</a>
       </div>
     </li>
     <li class="nav-item dropdown">
@@ -151,9 +151,7 @@
         <div class="dropdown-divider"></div>
         {% endif %}
         {% if g.user.role == 'admin' or g.user.role == 'contributor' %}
-        <a class="dropdown-item" href="{{ url_for('data.import_view') }}">Import</a>
         <a class="dropdown-item" href="{{ url_for('data.export_view') }}">Export</a>
-        <a class="dropdown-item" href="{{ url_for('data.submit') }}">Submit Binary</a>
         <div class="dropdown-divider"></div>
         {% endif %}
         <a class="dropdown-item" href="{{ url_for('data.jobs') }}">Jobs/Results</a>

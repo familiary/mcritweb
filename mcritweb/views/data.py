@@ -47,6 +47,7 @@ from mcritweb.views.utility import (
     job_parameters_or_none,
     mcrit_server_required,
     query_upload_path,
+    redirect_to_ingest,
 )
 
 bp = Blueprint('data', __name__, url_prefix='/data')
@@ -529,7 +530,8 @@ def import_view():
             reason = _import_refusal_reason(import_data)
             return _refuse_import(reason if reason is not None else NOT_MCRIT_DATA)
         session["last_import"] = import_report
-    return render_template("import.html")
+        return render_template("import.html")
+    return redirect_to_ingest('import')
 
 @bp.route('/import_complete')
 @contributor_required
@@ -2163,7 +2165,7 @@ def submit():
         else:
             flash('Sample was already in database', category='warning')
             return url_for('explore.sample_by_id', sample_id=sample_entry.sample_id), 202 # Accepted
-    return render_template('submit.html', show_submit_fields=True)
+    return redirect_to_ingest('submit')
 
 
 ################################################################

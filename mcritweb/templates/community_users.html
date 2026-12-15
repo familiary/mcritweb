@@ -4,8 +4,8 @@
 {% block content %}
 <h1>Users</h1>
 {# the accounts of this instance, each linking to its profile. The view hands over only
-   what the viewer may see: the registration date, the last login and the pending accounts
-   are an admin's. The submission counts are the backend's, by the username it recorded
+   what the viewer may see: the role, the registration date, the last login and the
+   pending accounts are an admin's - a role column would name the admins to everyone. The submission counts are the backend's, by the username it recorded
    on each job (ADR-0007), so a renamed name takes its count with it. #}
 <p class="text-muted">Who has an account here. Each name opens that account's submissions, as the MCRIT backend recorded them under the username; a renamed account's earlier submissions stay under the old name.</p>
 {# positioned, so the visually hidden text of the header stays inside the scrolling
@@ -15,8 +15,8 @@
     <thead>
       <tr>
         <th scope="col">Username</th>
-        <th scope="col">Role</th>
         {% if g.user.role == 'admin' %}
+        <th scope="col">Role</th>
         <th scope="col">Registered</th>
         <th scope="col">Last login</th>
         {% endif %}
@@ -27,15 +27,15 @@
       {% for user in users %}
       <tr>
         <td><a href="{{ url_for('authentication.profile_of', username=user.username) }}">{{ user.username }}</a></td>
-        <td>{{ user.role }}</td>
         {% if g.user.role == 'admin' %}
+        <td>{{ user.role }}</td>
         <td>{{ user.registered|date }}</td>
         <td>{{ user.last_login|date }}</td>
         {% endif %}
         <td>{% if submission_counts[user.username] is none %}<span class="text-muted">-</span>{% else %}{{ submission_counts[user.username] }}{% endif %}</td>
       </tr>
       {% else %}
-      <tr><td colspan="{{ 5 if g.user.role == 'admin' else 3 }}" class="text-muted">No account to list.</td></tr>
+      <tr><td colspan="{{ 5 if g.user.role == 'admin' else 2 }}" class="text-muted">No account to list.</td></tr>
       {% endfor %}
     </tbody>
   </table>

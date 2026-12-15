@@ -400,8 +400,8 @@ The data is integrated as seamlessly as possible, sorting samples under same fam
 #### Ingest
 
 *Ingest* in the Data menu puts the three upload forms behind one tab row: *Query* matches a binary, a memory dump or an SMDA report against the corpus without adding it, *Submit Binary* adds a sample under a family and a version, and *Import* loads an export from another instance.
-Each form posts where its own page posts, so a visitor can query and is told on the other two tabs that they need a contributor account.
-The query, submit and import pages stay as they are.
+It is the one place for them: `/analyze/query`, `/data/submit` and `/data/import` open the matching tab, so older links and bookmarks keep working.
+A visitor can query and is told on the other two tabs that they need a contributor account.
 
 #### Export
 
@@ -446,10 +446,10 @@ The backend records the name at the time of the request, so a renamed account's 
 
 #### Users
 
-*Users* in the Explore menu, in multi-user mode, lists who has an account here: the username, the role and how many submissions the MCRIT backend recorded under that username, 25 to a page, each name opening that account's profile.
+*Users* in the Explore menu, in multi-user mode, lists who has an account here: the username and how many submissions the MCRIT backend recorded under that username, 25 to a page (at most 50), each name opening that account's profile.
 The backend records the name at the time of the request, so a renamed account's earlier submissions stay under the old name.
-An administrator also sees the pending accounts, the registration date and the last login, which the admin page shows as well.
-Another account's profile shows a visitor or a contributor its name, its role and its submissions; an administrator sees the page the holder sees, apart from the API token.
+An administrator also sees the roles, the pending accounts, the registration date and the last login, which the admin page shows as well.
+Another account's profile shows a visitor or a contributor its name and its submissions; an administrator sees the page the holder sees, apart from the API token.
 
 #### User Settings
 

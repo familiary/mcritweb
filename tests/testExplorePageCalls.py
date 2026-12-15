@@ -437,7 +437,7 @@ def test_the_type_ahead_survives_a_backend_that_cannot_answer(client, as_role, f
     assert response.json == {"suggestions": []}
 
 
-@pytest.mark.parametrize("path", ["/data/submit", "/analyze/query"])
+@pytest.mark.parametrize("path", ["/data/ingest/submit", "/data/ingest/query"])
 def test_the_submit_form_asks_for_family_names_as_they_are_typed(client, as_role, fake_mcrit, path):
     """The same cost as above, on the submit form (#192): its GET used to call
     `getFamilies()` to embed every name for the family field's type-ahead. The field

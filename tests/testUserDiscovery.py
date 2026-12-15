@@ -108,14 +108,15 @@ def test_single_user_mode_has_no_directory(client, as_role, app):
 # --- the directory: what it shows --------------------------------------------------------------
 
 @pytest.mark.parametrize("role", PEERS)
-def test_a_peer_sees_names_roles_and_counts_and_no_pending_account(client, as_role, make_user, target, role):
+def test_a_peer_sees_names_and_counts_and_no_role_or_pending_account(client, as_role, make_user, target, role):
+    """A role column would name the admins to every visitor: the roles are an admin's."""
     make_user(role="pending", username="applicant")
     as_role(role)
     html = client.get("/explore/users").get_data(as_text=True)
-    assert header_cells(html) == ["Username", "Role", "Submissions recorded under this username by the backend"]
+    assert header_cells(html) == ["Username", "Submissions recorded under this username by the backend"]
     listed = dict(rows(html))
     assert "applicant" not in listed
-    assert listed[REQUESTER] == ["contributor", str(SUBMISSIONS)]
+    assert listed[REQUESTER] == [str(SUBMISSIONS)]
     assert "Registered" not in html and "Last login" not in html
 
 
@@ -163,11 +164,23 @@ def test_the_directory_is_paged_and_the_counts_are_for_the_page_only(client, as_
     assert 'href="/explore/users?p=2"' in first
 
 
+def test_the_directory_shows_at_most_50_accounts_a_page(client, as_role, make_user, fake_mcrit):
+    """Each listed account costs a getQueueCount, so ?plimit=250 is not honoured."""
+    for index in range(59):
+        make_user(role="visitor", username=f"reader{index:02d}")
+    as_role("visitor", username="zz_viewer")
+    fake_mcrit.calls.clear()
+    html = client.get("/explore/users?plimit=250").get_data(as_text=True)
+    assert len(rows(html)) == 25 and len([call for call in fake_mcrit.calls if call[0] == "getQueueCount"]) == 25
+    assert re.findall(r'<option value="(\d+)"', html) == ["10", "25", "50"]
+    assert len(rows(client.get("/explore/users?plimit=50").get_data(as_text=True))) == 50
+
+
 def test_a_count_the_backend_will_not_give_is_a_dash_not_a_zero(client, as_role, target, fake_mcrit, monkeypatch):
     as_role("visitor")
     monkeypatch.setattr(fake_mcrit, "getQueueCount", lambda *args, **kwargs: None, raising=False)
     html = client.get("/explore/users").get_data(as_text=True)
-    assert dict(rows(html))[REQUESTER][1] == '<span class="text-muted">-</span>'
+    assert dict(rows(html))[REQUESTER][-1] == '<span class="text-muted">-</span>'
 
 
 def test_the_directory_says_what_the_counts_are_and_they_move_with_the_name(client, as_role, app, make_user, target):
@@ -183,10 +196,10 @@ def test_the_directory_says_what_the_counts_are_and_they_move_with_the_name(clie
         user_info.username = "renamed"
         user_info.saveToDb()
     listed = dict(rows(client.get("/explore/users").get_data(as_text=True)))
-    assert listed["renamed"] == ["contributor", "0"]
+    assert listed["renamed"] == ["0"]
     make_user(role="visitor", username=REQUESTER)
     listed = dict(rows(client.get("/explore/users").get_data(as_text=True)))
-    assert listed[REQUESTER] == ["visitor", str(SUBMISSIONS)] and listed["renamed"] == ["contributor", "0"]
+    assert listed[REQUESTER] == [str(SUBMISSIONS)] and listed["renamed"] == ["0"]
 
 
 def test_the_directory_prints_no_secret(client, as_role, target):
@@ -214,6 +227,16 @@ def test_a_pending_account_is_unknown_to_everyone_but_an_admin(client, as_role, 
     make_user(role="pending", username="applicant")
     as_role(viewer)
     assert client.get("/profile/applicant").status_code == status
+
+
+def test_an_admin_sees_the_jobs_under_a_pending_accounts_name(client, as_role, make_user, fake_mcrit):
+    """What a profile shows of the queue goes by the viewer's role: a pending account
+    reads none of it on its own page, an admin reads all of it on that account's."""
+    make_user(role="pending", username=REQUESTER)
+    fake_mcrit.record_requester(REQUESTER)
+    as_role("admin")
+    html = client.get(f"/profile/{REQUESTER}").get_data(as_text=True)
+    assert f"Jobs ({QUEUE_SIZE})" in html and f"Submissions ({SUBMISSIONS})" in html
 
 
 @pytest.mark.parametrize("kind", ["visitor", "contributor", "admin", "pending"])
@@ -265,18 +288,18 @@ PRIVATE = {
 def test_a_peer_is_shown_none_of_the_holders_private_fields(client, as_role, target, viewer, field):
     """Each of these was in the page for any signed-in viewer: the uploads pane with
     the file names, the last login, the id, the jobs, the viewer's own settings
-    button and the capability table. The view hands the template only the name, the
-    role and the submissions."""
+    button and the capability table. The view hands the template only the name and the
+    submissions."""
     as_role(viewer)
     html = client.get(f"/profile/{REQUESTER}").get_data(as_text=True)
     assert PRIVATE[field] not in html
 
 
 @pytest.mark.parametrize("viewer", PEERS)
-def test_a_peer_is_shown_the_name_the_role_and_the_submissions(client, as_role, target, viewer):
+def test_a_peer_is_shown_the_name_and_the_submissions_and_no_role(client, as_role, target, viewer):
     as_role(viewer)
     html = client.get(f"/profile/{REQUESTER}").get_data(as_text=True)
-    assert f"Profile: {REQUESTER} <span class=\"badge bg-secondary align-middle fs-6\">contributor</span>" in html
+    assert f"Profile: {REQUESTER}</h1>" in html
     assert f"Submissions ({SUBMISSIONS})" in html and 'id="pane-submissions"' in html
     assert html.count('<span class="badge bg-success">Indexed</span>') == SUBMISSIONS
     assert "as the MCRIT backend recorded them under the username" in html
@@ -309,7 +332,7 @@ def test_an_admin_sees_the_holders_page_without_the_token_tab_and_the_settings_b
     for field in ("developer tab", "settings button", "settings link", "token"):
         assert PRIVATE[field] not in html, field
     assert f"Jobs ({QUEUE_SIZE})" in html and "Query uploads (1)" in html
-    assert 'href="/explore/users"' in html and 'href="/analyze/query"' in html
+    assert 'href="/explore/users"' in html and 'href="/data/ingest/query"' in html
 
 
 def test_an_admin_viewing_another_account_sees_that_accounts_uploads_not_everyones(client, as_role, app, make_user, target):
@@ -365,13 +388,13 @@ def rendered(app):
 @pytest.mark.parametrize("viewer", PEERS)
 def test_the_view_hands_a_peer_no_private_field_whatever_the_template_does(client, as_role, target, rendered, viewer):
     """A template `if` is one layer; this is the other. For a peer the context holds
-    the name and the role of the account and nothing else of it, no jobs, no uploads,
+    the name of the account and nothing else of it, no jobs, no uploads,
     no capabilities, so a later edit to profile.html cannot show what the view did not
     pass."""
     as_role(viewer)
     assert client.get(f"/profile/{REQUESTER}").status_code == 200
     context = next(context for name, context in rendered if name == "profile.html")
-    assert context["account"] == {"username": REQUESTER, "role": "contributor"}
+    assert context["account"] == {"username": REQUESTER}
     assert context["jobs"] == [] and context["job_count"] == 0 and context["jobs_pagination"] is None
     assert context["query_uploads"] == [] and context["upload_count"] == 0
     assert context["capabilities"] is None and context["can_use_api"] is False and context["full_view"] is False

@@ -93,7 +93,7 @@ def fake_mcrit(corpus_mcrit):
     return corpus_mcrit
 
 
-@pytest.mark.parametrize("path", ["/explore/families", "/explore/samples", "/data/submit"])
+@pytest.mark.parametrize("path", ["/explore/families", "/explore/samples", "/data/ingest/submit"])
 def test_a_family_name_cannot_break_out_of_a_script_string(client, as_role, fake_mcrit, path):
     """A family name is chosen by whoever submits or renames a family, so it is user
     input arriving by way of the backend - exactly what AGENTS.md says must never reach
@@ -101,9 +101,10 @@ def test_a_family_name_cannot_break_out_of_a_script_string(client, as_role, fake
 
     None of these pages embeds the names in its source any more. The two explore
     listings used to, through `js/ac_family_names.html`, until #77 moved them onto
-    `explore.family_names`, which the test below covers; `/data/submit` did through
-    `table/submit_or_query_dropzone.html` until #192 moved it onto the same fetch. They
-    stay in this list so that re-embedding a name there would have to pass this again.
+    `explore.family_names`, which the test below covers; the submit form, now a tab of
+    `/data/ingest`, did through `table/submit_or_query_dropzone.html` until #192 moved it
+    onto the same fetch. They stay in this list so that re-embedding a name there would
+    have to pass this again.
     """
     family_id, family_entry = next(iter(fake_mcrit._families.items()))
     fake_mcrit._families[family_id] = FamilyEntry.fromDict(

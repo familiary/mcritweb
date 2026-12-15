@@ -644,12 +644,13 @@ def render_profile(user_info, own):
             query_uploads.append(upload)
     uploads_pagination = Pagination(request, len(query_uploads), limit=25, query_param="up", limit_param="ulimit")
 
-    # the account as the viewer may see it: the name and the role for everyone, the
-    # rest for the holder and an admin
-    account = {"username": user_info.username, "role": user_info.role}
+    # the account as the viewer may see it: the name for everyone, the rest for the
+    # holder and an admin - a role would tell every visitor who the admins are
+    account = {"username": user_info.username}
     if full_view:
         has_login = user_info.last_login != "no login"
         account.update({
+            "role": user_info.role,
             "user_id": user_info.user_id,
             "registered": user_info.registered,
             "registered_relative": format_relative_time(user_info.registered),
@@ -787,8 +788,8 @@ def profile_of(username):
     decorator: a pending account has its own profile and nobody else's.
 
     What a viewer sees of another account is decided in render_profile, not by the
-    template: a visitor or a contributor gets the username, the role and the
-    submissions ledger, which the jobs page shows them already; an admin gets the
+    template: a visitor or a contributor gets the username and the submissions
+    ledger, which the jobs page shows them already; an admin gets the
     page the holder sees, minus the token tab and the settings button. An unknown name
     and, to anyone but an admin, a pending account are both a 404, so the directory's
     hiding of pending accounts cannot be undone by guessing names.

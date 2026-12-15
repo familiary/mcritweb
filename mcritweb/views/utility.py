@@ -16,13 +16,25 @@ import shutil
 import threading
 import time
 import tomllib
+from urllib.parse import urlencode
 
 import requests
-from flask import current_app, flash, g, has_app_context, make_response, redirect, session, url_for
+from flask import current_app, flash, g, has_app_context, make_response, redirect, request, session, url_for
 from smda.common.SmdaReport import SmdaReport
 
 from mcritweb import db
 from mcritweb.db import UserColumnSettings
+
+
+def redirect_to_ingest(tab):
+    """The query, submit and import forms live on the ingest page's tabs (#349). Their
+    old URLs still take the forms' POSTs and send a GET there, query string and all, so
+    bookmarks and links keep working. The query string is encoded here rather than
+    handed to url_for, whose own parameters (`endpoint`, `_external`, ...) a key of it
+    would otherwise collide with."""
+    args = [(name, value) for name, values in request.args.lists() if name != "tab" for value in values]
+    target = url_for("data.ingest", tab=tab)
+    return redirect(f"{target}?{urlencode(args)}" if args else target)
 
 
 def read_smda_report(content):

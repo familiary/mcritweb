@@ -58,14 +58,16 @@ rather than reconstructing it from the commit log at release time.
   forwards `username` and gains `jobs/count`. **Upgrading:** the `query_upload` table gains a
   `user_id` column on the first start; uploads kept before it have no owner, so they show on no
   one's profile but an admin's.
-- `/data/ingest` puts the query, submit and import forms behind one tab row, each posting where its
-  own page posts, so the role checks stay on those routes (#349). In multi-user mode,
-  `/explore/users` lists the accounts with their role and submission count, and
-  `/profile/<username>` shows another account's username, role and submissions; an admin also sees
-  pending accounts and the dates. The id, the dates, the jobs, the query uploads and the token never
-  reach a peer's page. A visitor can now see the non-pending account names and roles, which master
-  did not show. The submit form no longer throws on a visitor's query page when the filename lookup
-  answers 403.
+- `/data/ingest` is the one place for the query, submit and import forms, behind one tab row (#349).
+  Each form still posts to its old route, so the role checks stay there, and a GET to
+  `/analyze/query`, `/data/submit` or `/data/import` lands on the matching tab with its query
+  string, so bookmarks keep working. In multi-user mode, `/explore/users` lists the accounts with
+  their submission counts, and `/profile/<username>` shows another account's name and submissions;
+  only an admin sees the roles, the pending accounts and the dates. A visitor can now see the other
+  account names, which master did not show. The id, the dates, the jobs, the query uploads and the
+  token never reach a peer's page, and both pages show at most 50 rows, since each costs a backend
+  call. The submit form no longer throws on a visitor's query page when the filename lookup answers
+  403.
 
 ### Changed
 

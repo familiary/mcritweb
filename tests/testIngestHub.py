@@ -7,8 +7,9 @@ routes. The first version rendered the query tab with the form-type radios, whic
 data.submit_or_query, a contributor route, so the visitors the tab is for were refused;
 rendered the import zone without the config that carries the CSRF token, so every import
 was refused with a 400; and loaded the upload macro's head script on tabs that showed a
-visitor a notice instead of the zone, so those tabs threw on every load. The query, submit
-and import pages stay as they are; the hub links to them.
+visitor a notice instead of the zone, so those tabs threw on every load. It is the one
+place for the forms: the query, submit and import URLs send a GET to their tab, and keep
+the POSTs the tabs' forms send.
 """
 
 import io
@@ -38,7 +39,7 @@ def own_block(html):
 
 def test_the_query_tab_is_the_default_and_posts_to_the_query_route(client, as_role):
     """`select_form_type=True` rendered the radios that post to data.submit_or_query, a
-    contributor route: a visitor's query ended in a 403. As query.html, the form posts
+    contributor route: a visitor's query ended in a 403. As the old query page did, the form posts
     to analyze.query and carries no form-type radio."""
     as_role("visitor")
     response = client.get("/data/ingest")
@@ -61,10 +62,11 @@ def test_the_submit_tab_posts_to_the_submit_route_with_its_fields(client, as_rol
 def test_the_import_tab_is_the_import_pages_zone(client, as_role, role):
     """The zone was rendered without dropzone.config, so the upload went out without
     the CSRF header and the status script, and nothing happened after a drop. The zone,
-    its config and its script come from one macro, shared with the import page."""
+    its config and its script come from one macro, shared with the page a refused import
+    comes back to."""
     as_role(role)
     tab = client.get("/data/ingest/import").get_data(as_text=True)
-    page = client.get("/data/import").get_data(as_text=True)
+    page = client.get("/data/import_complete").get_data(as_text=True)
     assert form_action(tab) == form_action(page) == "/data/import"
     for piece in ('id="import-status-text"', "function showImportStatus", "Upload accepted - loading the import report", "Dropzone.options.myDropzone"):
         assert piece in tab and piece in page, piece
@@ -82,20 +84,38 @@ def test_a_visitor_is_told_what_the_role_lacks_and_loads_no_zone_script(client, 
     assert "Dropzone.forElement" not in html and "dropzone.js" not in html
 
 
-def test_the_page_links_the_three_pages_it_gathers(client, as_role):
+@pytest.mark.parametrize("old, tab", [("/analyze/query", "query"), ("/data/submit", "submit"), ("/data/import", "import")])
+def test_an_old_page_sends_a_get_to_its_tab_with_the_query_string(client, as_role, old, tab):
+    """Two entry points to the same forms would drift apart, so the old URLs only keep
+    bookmarks and links working. A `tab` of the query string would fight the path's."""
     as_role("contributor")
-    block = own_block(client.get("/data/ingest").get_data(as_text=True))
-    for href in ("/analyze/query", "/data/submit", "/data/import"):
-        assert f'href="{href}"' in block, href
-    visitor_block = own_block(client.get("/data/ingest").get_data(as_text=True))
-    assert visitor_block
+    response = client.get(f"{old}?family=apt&tab=import&x=1&x=2")
+    assert response.status_code == 302
+    assert response.headers["Location"] == f"/data/ingest/{tab}?family=apt&x=1&x=2"
 
 
-def test_a_visitor_is_linked_to_the_query_page_only(client, as_role):
+@pytest.mark.parametrize("key", ["endpoint", "_external", "_anchor", "_scheme", "_method"])
+def test_a_query_key_named_like_a_url_for_parameter_is_carried_not_obeyed(client, as_role, key):
+    """Splatted into url_for, `?endpoint=` was a TypeError and a 500, and the others
+    steered how the redirect was built."""
+    as_role("contributor")
+    response = client.get(f"/analyze/query?{key}=x")
+    assert response.status_code == 302
+    assert response.headers["Location"] == f"/data/ingest/query?{key}=x"
+
+
+def test_a_visitor_is_sent_to_the_query_tab(client, as_role):
     as_role("visitor")
-    block = own_block(client.get("/data/ingest").get_data(as_text=True))
-    assert 'href="/analyze/query"' in block
-    assert 'href="/data/submit"' not in block and 'href="/data/import"' not in block
+    response = client.get("/analyze/query")
+    assert response.status_code == 302 and response.headers["Location"] == "/data/ingest/query"
+
+
+def test_the_menus_link_the_tabs_not_the_old_pages(client, as_role):
+    as_role("contributor")
+    html = client.get("/data/ingest").get_data(as_text=True)
+    for old in ("/analyze/query", "/data/submit", "/data/import"):
+        assert f'href="{old}' not in html, old
+    assert 'href="/data/ingest/query"' in html
 
 
 def test_an_unknown_tab_is_a_404(client, as_role):
