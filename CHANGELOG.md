@@ -58,6 +58,13 @@ rather than reconstructing it from the commit log at release time.
   images, so nothing switches after the page has loaded. **Upgrading:** the `user` table gains a
   `theme` column, added on first start by an idempotent migration that leaves existing rows NULL,
   which reads as Light.
+- The sample page shows where a sample's sha256 comes from, in its SHA256 row (#321,
+  familiary/mcrit#270). A sample MCRIT disassembled from an uploaded binary is marked "verified
+  against the uploaded binary"; one indexed from a submitted report or an import carries a note that
+  its sha256 was taken from there and not checked against a binary. A sample stored before mcrit
+  recorded this shows nothing. Neither does any sample while the `mcrit` package installed with
+  MCRITweb predates the field, since MCRITweb reads samples through its `SampleEntry`: nothing
+  breaks, the marker appears once the package is upgraded.
 
 ### Changed
 
