@@ -33,6 +33,14 @@ rather than reconstructing it from the commit log at release time.
 - The jobs page names mcrit 1.17.0's orphaned sample binary sweep (`deleteOrphanedSampleBinaries`)
   and gives its tab an empty-state message, as for the other backend-only maintenance jobs; it was
   listed under its method name.
+- A finished or failed job's page has a **Rerun job** button, which queues the same request again
+  with a forced recalculation, and a link back to the form it was submitted from with its samples
+  and matching parameters filled in (#133, #55). With an MCRIT whose client has `requestJobRerun`
+  (familiary/mcrit#311) the backend reruns the job itself from what it stored, so the button covers
+  every analysis, queries, unique blocks and 1-vs-group comparisons included, and terminated jobs
+  too. A role with a query upload cap - by default a visitor - reruns only its own queries, since a
+  stored query may be larger than that role could have uploaded. With an older one it is offered on
+  the 1vsN, 1vs1 and cross compare jobs it can rebuild from their parameters.
 - Every user can delete their own account under Settings (#328), "Delete account", by typing their password
   again; until now only an admin could, from the users page. It removes what the admin's delete
   removes - the account with its password, API token and preferences - signs it out in every
