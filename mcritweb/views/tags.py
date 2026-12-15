@@ -68,8 +68,8 @@ def can_edit_tags(client):
 
 
 def tag_search_query(tag):
-    """The search query that finds what carries `tag`. Quoted, because a tag may hold spaces
-    and colons. mcrit's tags hold neither quotes nor backslashes, but a backend's answer is
+    """The search query that finds what carries `tag`. Quoted, because a tag may hold
+    colons. mcrit's tags hold neither quotes nor backslashes, but a backend's answer is
     not this module's to trust, so both are escaped the way mcrit's query parser reads them."""
     return 'tags:"' + str(tag).replace("\\", "\\\\").replace('"', '\\"') + '"'
 

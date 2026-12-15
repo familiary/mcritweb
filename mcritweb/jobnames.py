@@ -42,6 +42,7 @@ JOB_METHOD_NAMES = {
     "recomputeFamilyStats": "Recompute Family Statistics",
     "rebuildBandDfIndex": "Rebuild Band DF Index",
     "rebuildFunctionRangeIndex": "Rebuild Function Range Index",
+    "rebuildFunctionTagIndex": "Rebuild Function Tag Index",
     "getBandDfCutoffCoverage": "Band DF Cutoff Coverage",
     # collection changes
     "addBinarySample": "Add Binary",

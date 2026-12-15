@@ -123,11 +123,18 @@ def api_router(api_path):
             abort(405)
         if not client_has_tags(client):
             abort(501)
-        body = request.get_json(silent=True)
-        tags = body.get("tags") if isinstance(body, dict) else None
-        # what each tag may be is the backend's to judge; only the shape is checked here
-        if not isinstance(tags, (list, str)):
-            abort(400)
+        # mcrit takes the tags to add as a JSON body and the tags to remove as ?tags=a,b;
+        # what each tag may be is the backend's to judge, only the shape is checked here
+        if request.method == "POST":
+            body = request.get_json(silent=True)
+            tags = body.get("tags") if isinstance(body, dict) else None
+            if not isinstance(tags, (list, str)):
+                abort(400)
+        else:
+            given = request.args.getlist("tags")
+            if len(given) != 1:
+                abort(400)
+            tags = given[0].split(",") if given[0] else []
         change = client.addTags if request.method == "POST" else client.removeTags
         entity = TAG_ENTITY_OF_COLLECTION[re_match.group("collection")]
         return handle_raw_response(change(entity, int(re_match.group("entity_id")), tags))

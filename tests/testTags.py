@@ -27,7 +27,7 @@ SAMPLE_ID = 0
 FUNCTION_ID = 6
 
 #: mcrit.libs.tags' rule, for an installed mcrit that predates it - see mcrit_tag_rule
-STAND_IN_TAG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9 ._:\-]{0,63}$")
+STAND_IN_TAG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._:\-]{0,63}$")
 
 
 def _stand_in_normalize_tags(tags):
@@ -164,15 +164,15 @@ def _tag_links(page):
 def test_an_entry_page_shows_its_tags_as_links_to_the_search(client, as_role, tagging_mcrit, entity, entity_id, path):
     """Nothing showed a tag anywhere, so mcrit kept them where no reader of the page
     could see them. Each links to the search for everything carrying it: quoted, since a
-    tag may hold spaces and colons, and across all three kinds, functions included -
+    tag may hold colons, and across all three kinds, functions included -
     `tags:` is an index lookup in mcrit, not the scan a plain function search is."""
-    tagging_mcrit.stored_tags[entity][entity_id] = ["packed", "source:vt", "two words"]
+    tagging_mcrit.stored_tags[entity][entity_id] = ["packed", "source:vt", "upx3.96"]
     as_role("visitor")
     page = client.get(path).data.decode()
     links = _tag_links(page)
-    assert list(links) == ["packed", "source:vt", "two words"]
+    assert list(links) == ["packed", "source:vt", "upx3.96"]
     assert links["source:vt"] == {"query": ['tags:"source:vt"'], "type": ["family,sample,function"]}
-    assert links["two words"]["query"] == ['tags:"two words"']
+    assert links["upx3.96"]["query"] == ['tags:"upx3.96"']
 
 
 def test_a_tag_from_the_corpus_is_text_not_markup(client, as_role, tagging_mcrit):
@@ -462,14 +462,14 @@ def test_a_contributor_token_tags_through_the_api(client, make_user, tagging_mcr
     """The passthrough follows McritClient's tag methods on mcrit's own paths, as it does
     every client method, so a token is not left without what the UI offers."""
     make_user("contributor")
-    response = client.post(f"/api/samples/{SAMPLE_ID}/tags", headers=_token("contributor"), json={"tags": ["packed", "reviewed"]})
+    response = client.post(f"/api/samples/{SAMPLE_ID}/tags", headers=_token("contributor"), json={"tags": ["packed", "reviewed", "upx3.96"]})
     assert response.status_code == 200
-    assert response.get_json()["tags"] == ["packed", "reviewed"]
-    response = client.delete(f"/api/samples/{SAMPLE_ID}/tags", headers=_token("contributor"), json={"tags": ["packed"]})
+    assert response.get_json()["tags"] == ["packed", "reviewed", "upx3.96"]
+    response = client.delete(f"/api/samples/{SAMPLE_ID}/tags?tags=packed,upx3.96", headers=_token("contributor"))
     assert response.get_json()["tags"] == ["reviewed"]
     assert _calls(tagging_mcrit, "addTags", "removeTags") == [
-        ("addTags", ("sample", SAMPLE_ID, ["packed", "reviewed"]), {}),
-        ("removeTags", ("sample", SAMPLE_ID, ["packed"]), {}),
+        ("addTags", ("sample", SAMPLE_ID, ["packed", "reviewed", "upx3.96"]), {}),
+        ("removeTags", ("sample", SAMPLE_ID, ["packed", "upx3.96"]), {}),
     ]
     response = client.get("/api/tags?entity=sample", headers=_token("contributor"))
     assert response.get_json()["tags"] == {"reviewed": 1}
@@ -477,16 +477,19 @@ def test_a_contributor_token_tags_through_the_api(client, make_user, tagging_mcr
 
 def test_a_visitor_token_cannot_tag_through_the_api(client, make_user, tagging_mcrit):
     make_user("visitor")
-    for method in (client.post, client.delete):
-        assert method(f"/api/functions/{FUNCTION_ID}/tags", headers=_token("visitor"), json={"tags": ["x"]}).status_code == 403
+    assert client.post(f"/api/functions/{FUNCTION_ID}/tags", headers=_token("visitor"), json={"tags": ["x"]}).status_code == 403
+    assert client.delete(f"/api/functions/{FUNCTION_ID}/tags?tags=x", headers=_token("visitor")).status_code == 403
     assert not _calls(tagging_mcrit, "addTags", "removeTags")
     # reading the tags in use is a visitor's, as the statistics page is
     assert client.get("/api/tags?entity=function", headers=_token("visitor")).status_code == 200
 
 
 @pytest.mark.parametrize("method, path, body, status", [
-    ("delete", "samples/0", {"tags": ["x"]}, 405),
-    ("delete", "functions/6/tags/extra", {"tags": ["x"]}, 405),
+    ("delete", "samples/0?tags=x", None, 405),
+    ("delete", "functions/6/tags/extra?tags=x", None, 405),
+    # mcrit reads the tags to remove from the query string, not from a body
+    ("delete", "families/1/tags", {"tags": ["x"]}, 400),
+    ("delete", "families/1/tags?tags=x&tags=y", None, 400),
     ("post", "families/1/tags", {"tag": ["x"]}, 400),
     ("post", "families/1/tags", {"tags": {"x": 1}}, 400),
     ("get", "families/1/tags", None, 405),

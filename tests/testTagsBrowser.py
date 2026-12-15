@@ -32,7 +32,7 @@ SCRIPT_TIMEOUT_MS = 20000
 def tagging_mcrit():
     corpus = TaggingCorpus()
     corpus.stored_tags["family"][FAMILY_ID] = ["apt", "source:vt"]
-    corpus.stored_tags["sample"][SAMPLE_ID] = ["packed", "two words"]
+    corpus.stored_tags["sample"][SAMPLE_ID] = ["packed", "upx3.96"]
     return corpus
 
 
@@ -79,8 +79,8 @@ def browser_page(app, live_server, make_user):
 
 @pytest.mark.parametrize("path, button, field, expected", [
     ("/explore/families", f'[data-bs-target="#editFamilyModal"][data-bs-familyid="{FAMILY_ID}"]', "#family_tags", "apt, source:vt"),
-    ("/explore/samples", f"#sample_{SAMPLE_ID}_edit", "#sample_tags", "packed, two words"),
-    (f"/explore/samples/{SAMPLE_ID}", f"#sample_{SAMPLE_ID}_edit", "#sample_tags", "packed, two words"),
+    ("/explore/samples", f"#sample_{SAMPLE_ID}_edit", "#sample_tags", "packed, upx3.96"),
+    (f"/explore/samples/{SAMPLE_ID}", f"#sample_{SAMPLE_ID}_edit", "#sample_tags", "packed, upx3.96"),
 ])
 def test_the_modal_opens_with_the_entrys_tags(browser_page, live_server, path, button, field, expected):
     browser_page.goto(live_server + path)
