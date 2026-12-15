@@ -567,6 +567,7 @@ def settings():
 
 @bp.route('/profile')
 @login_required
+@uncompressed
 def profile():
     """The signed-in user's own page: the account, what the role may do, the jobs and
     submissions the backend recorded under the username, the query uploads this
@@ -592,6 +593,11 @@ def render_profile(user_info, own):
     full_view = own or g.user.role == 'admin'
     client = get_client()
     username = user_info.username
+    # the queue is a visitor's to read, as on data.jobs: a pending viewer sees no jobs,
+    # not even those under its own name - which may be a former user's, or a plugin's
+    # that submitted under a name nobody had registered yet. The viewer's role, not the
+    # profile's: an admin reading a pending account's page sees its jobs
+    sees_queue = g.user.role in ('visitor', 'contributor', 'admin')
 
     # the jobs tab, for the holder and an admin: every job under the username, newest
     # first, a page at a time
@@ -599,7 +605,7 @@ def render_profile(user_info, own):
     job_count = 0
     jobs = []
     jobs_pagination = None
-    if full_view:
+    if full_view and sees_queue:
         job_count = client.getQueueCount(username=username)
         jobs_unavailable = job_count is None
         if jobs_unavailable:
@@ -611,12 +617,12 @@ def render_profile(user_info, own):
 
     # the submissions tab, the public ledger: the addBinarySample jobs under the
     # username, with the sample each finished one produced, read from its result -
-    # one lookup per shown row at most
-    submission_count = client.getQueueCount(method="addBinarySample", username=username)
+    # one lookup per shown row at most, hence at most 50 rows a page
+    submission_count = client.getQueueCount(method="addBinarySample", username=username) if sees_queue else 0
     if submission_count is None:
         jobs_unavailable = True
         submission_count = 0
-    submissions_pagination = Pagination(request, submission_count, limit=25, query_param="sp", limit_param="slimit")
+    submissions_pagination = Pagination(request, submission_count, limit=25, query_param="sp", limit_param="slimit", limit_options=(10, 25, 50))
     submissions = []
     if submission_count:
         for job in client.getQueueData(start=submissions_pagination.start_index, limit=submissions_pagination.limit, method="addBinarySample", username=username, ascending=False) or []:
@@ -652,7 +658,9 @@ def render_profile(user_info, own):
         })
 
     can_use_api = own and user_info.role in API_ROLES
-    tabs = [tab for tab in PROFILE_TABS if tab == "submissions" or (full_view and tab != "developer") or (tab == "developer" and can_use_api)]
+    tabs = [tab for tab in PROFILE_TABS
+            if (tab not in ("jobs", "submissions") or sees_queue)
+            and (tab == "submissions" or (full_view and tab != "developer") or (tab == "developer" and can_use_api))]
     active_tab = request.args.get('tab', tabs[0])
     if active_tab not in tabs:
         active_tab = tabs[0]
@@ -663,6 +671,7 @@ def render_profile(user_info, own):
         account=account,
         own=own,
         full_view=full_view,
+        sees_queue=sees_queue,
         can_use_api=can_use_api,
         legacy_apitoken=is_legacy_apitoken(user_info.apitoken) if can_use_api else False,
         api_base_url=f"{request.host_url.rstrip('/')}/api",

@@ -35,6 +35,7 @@
   {# --- overview --------------------------------------------------------------------- #}
   <div class="tab-pane fade{% if active_tab == 'overview' %} show active{% endif %}" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview">
     <div class="row g-3 mb-4">
+      {% if sees_queue %}
       <div class="col-sm-4">
         <div class="stat-card">
           <div class="stat-value">{{ job_count }}</div>
@@ -47,6 +48,7 @@
           <div class="stat-label">Submissions</div>
         </div>
       </div>
+      {% endif %}
       <div class="col-sm-4">
         <div class="stat-card">
           <div class="stat-value">{{ upload_count }}</div>
@@ -123,6 +125,7 @@
     </div>
   </div>
 
+  {% if sees_queue %}
   {# --- jobs, for the holder and an admin ------------------------------------------------- #}
   <div class="tab-pane fade{% if active_tab == 'jobs' %} show active{% endif %}" id="pane-jobs" role="tabpanel" aria-labelledby="tab-jobs">
     <div class="profile-card p-4">
@@ -187,7 +190,9 @@
   </div>
 
   {% endif %}
+  {% endif %}
 
+  {% if sees_queue %}
   {# --- submissions, the public ledger ---------------------------------------------------- #}
   <div class="tab-pane fade{% if active_tab == 'submissions' %} show active{% endif %}" id="pane-submissions" role="tabpanel" aria-labelledby="tab-submissions">
     <div class="profile-card p-4">
@@ -250,6 +255,8 @@
       {% endif %}
     </div>
   </div>
+
+  {% endif %}
 
   {% if full_view %}
   {# --- query uploads, for the holder and an admin --------------------------------------- #}

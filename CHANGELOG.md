@@ -16,6 +16,13 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- A `/profile` page next to `/settings`, linked from the account menu (#347): the account and what
+  its role may do, the jobs and the submissions the backend recorded under the username, the query
+  uploads this instance kept for the account, and the API token behind a button. The jobs are keyed
+  by the username at the time of each request, so a renamed account's earlier jobs stay under the
+  old name. A pending account sees neither jobs nor submissions, as it cannot read the queue
+  elsewhere, and the submissions are capped at 50 a page, since each finished one costs a backend
+  lookup.
 - A function's page has a "Referenced APIs" section listing the APIs the function references, each
   with the offset of the referencing instruction, its library and its name (#350). SMDA takes them
   from a file's import table; for a memory dump the backend resolves them only when it has an
