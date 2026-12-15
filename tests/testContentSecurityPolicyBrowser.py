@@ -25,6 +25,7 @@ import threading
 import pytest
 from conftest import session_cookie_for
 from fixtureData import job_id_of
+from testJobDuration import CorpusStillRunningCross
 from testJobOverview import PARENT_JOB_ID, CountingJobs, job_data, running
 from testScriptNonces import PAGES
 from werkzeug.serving import make_server
@@ -375,3 +376,22 @@ def test_a_running_jobs_page_polls_its_status(browser, app, live_server, make_us
     watched.page.wait_for_timeout(2500)
     assert polls, "the page did not poll"
     watched.assert_clean()
+
+
+class TestAnUnfinishedCrossCompare:
+    """The job page of a cross compare whose children are done and whose parent is not:
+    the one state that renders #149's "Total (since queued) ... and counting" row, whose
+    inline script counts on in the browser. The running-jobs page above has no such row."""
+
+    @pytest.fixture
+    def fake_mcrit(self):
+        return CorpusStillRunningCross()
+
+    def test_its_running_total_counts_on(self, browser, app, live_server, make_user):
+        watched = Watched(browser, app, make_user, "visitor")
+        watched.open(live_server + f"/data/jobs/{job_id_of('cross_compare')}")
+        total = watched.page.locator("[data-elapsed-seconds]")
+        rendered = total.text_content()
+        watched.page.wait_for_function(
+            "(rendered) => document.querySelector('[data-elapsed-seconds]').textContent !== rendered", arg=rendered)
+        watched.assert_clean()
