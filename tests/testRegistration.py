@@ -288,3 +288,35 @@ def test_a_failed_write_lets_go_of_the_lock_it_took(app, open_instance):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def require_token(app, token="secret-token-1"):
+    with app.app_context():
+        server_info = ServerInfo.fromDb()
+        server_info.registration_token = token
+        server_info.saveToDb()
+
+
+def test_the_registration_link_keeps_the_token_out_of_the_query(app, client, as_role):
+    """An access log records the query, never the fragment (#365)."""
+    as_role("admin")
+    require_token(app)
+    body = client.get("/admin/server").get_data(as_text=True)
+    assert "/register#token=secret-token-1" in body
+    assert "register?token=" not in body
+
+
+def test_the_register_page_reads_the_fragment_in_a_nonced_script(app, client):
+    require_token(app)
+    page = client.get("/register")
+    nonce = page.headers["Content-Security-Policy"].split("'nonce-")[1].split("'")[0]
+    body = page.get_data(as_text=True)
+    assert "window.location.hash" in body
+    script = body[body.rindex("<script", 0, body.index("window.location.hash")):]
+    assert script.startswith(f'<script nonce="{nonce}">')
+
+
+def test_the_old_query_link_still_fills_the_field(app, client):
+    require_token(app)
+    body = client.get("/register?token=secret-token-1").get_data(as_text=True)
+    assert 'value="secret-token-1"' in body

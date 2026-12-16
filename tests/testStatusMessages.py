@@ -74,7 +74,7 @@ def test_the_registration_url_is_copied_by_a_button(app, client, as_role):
     assert not re.search(r"<i\b[^>]*\sonclick=", page), "an icon still takes the click"
     copy = REGISTRATION_COPY.search(page)
     assert copy, "no button copies the registration URL"
-    assert copy.group(1) == "http://localhost/register?token=a.token-1"
+    assert copy.group(1) == "http://localhost/register#token=a.token-1"
 
 
 def test_every_page_queues_the_status_message(client, as_role):

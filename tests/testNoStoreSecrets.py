@@ -57,3 +57,17 @@ def test_every_page_marked_as_showing_a_secret_is_not_stored(app):
         "mcritweb.views.administration.change_server"}
     for endpoint in ("admin.show_apitoken", "admin.server", "admin.change_server"):
         assert getattr(app.view_functions[endpoint], "no_store", False), endpoint
+
+
+def test_logout_and_account_deletion_clear_the_browser_copies(client, as_role):
+    """Back after logout must not restore a signed-in page from either cache (#365); the
+    flashed message needs the cookie, so that is left alone."""
+    as_role("contributor")
+    out = client.post("/logout")
+    assert out.headers["Clear-Site-Data"] == '"cache", "storage"'
+
+
+def test_a_refused_deletion_does_not_clear_anything(client, as_role):
+    as_role("contributor")
+    out = client.post("/delete_account", data={"password": "wrong"})
+    assert "Clear-Site-Data" not in out.headers

@@ -20,7 +20,7 @@ import json
 import logging
 import os
 import re
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import unquote, urlsplit
 
 import pytest
 from fixtureData import job_id_of
@@ -233,13 +233,13 @@ def test_a_registration_token_stays_a_string_in_the_admin_page_script(app, clien
     page = client.get("/admin/server").get_data(as_text=True)
 
     # the registration link is a copy button now (#390), which carries the URL in a data
-    # attribute: url_for encodes the token as a query value, autoescaping keeps it inside
-    # the attribute, and no script on the page writes it any more
+    # attribute: url_for encodes the token in the fragment (#365), autoescaping keeps it
+    # inside the attribute, and no script on the page writes it any more
     assert "js_token" not in page
-    button = re.search(r'<button[^>]*\sdata-clipboard-value="([^"]*/register\?[^"]*)"', page)
+    button = re.search(r'<button[^>]*\sdata-clipboard-value="([^"]*/register#[^"]*)"', page)
     assert button, "the registration link's copy button is gone from the admin server page"
     url = html.unescape(button.group(1))
-    assert parse_qs(urlsplit(url).query)["token"] == [value], url
+    assert unquote(urlsplit(url).fragment) == "token=" + value, url
 
 
 # --- a value in a URL ------------------------------------------------------------------

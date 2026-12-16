@@ -19,7 +19,7 @@ Server settings
     </tr>
     <tr>
         <td>Registration Token: </td>
-        <td>{{ server_info.registration_token }}&nbsp;{{ clipboard_btn(url_for('authentication.register', token=server_info.registration_token, _external=True), label="Copy registration URL") }}</td>
+        <td>{{ server_info.registration_token }}&nbsp;{{ clipboard_btn(url_for('authentication.register', _anchor='token=' ~ server_info.registration_token, _external=True), label="Copy registration URL") }}</td>
     </tr>
     <tr>
         <td>Operation Mode: </td>

@@ -157,7 +157,7 @@ def test_the_registration_url_is_copied_by_a_button_the_keyboard_reaches(open_pa
     page.keyboard.press("Enter")
     status = wait_for_status(page, "Copied")
 
-    assert read_clipboard(page) == f"{live_server}/register?token={REGISTRATION_TOKEN}"
+    assert read_clipboard(page) == f"{live_server}/register#token={REGISTRATION_TOKEN}"
     assert page.dialogs == [], f"the copy opened a dialog: {page.dialogs}"
     assert status["drawn"], "the status message is not on screen"
 
