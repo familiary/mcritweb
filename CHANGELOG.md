@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- Information that was only a tooltip is now in the page text: a job's RPC call sits behind an "RPC
+  call" disclosure, the reasons a job row or the Rename button is unavailable are readable text, the
+  match diagram is a `<figure>` whose alt and caption say what it shows and point at the match
+  tables, and the API example on a function's page can be scrolled from the keyboard (#373).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

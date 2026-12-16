@@ -98,9 +98,9 @@ def test_the_task_row_wraps_wherever_it_is_shown(client, as_role, path):
 
     page = client.get(path.format(job_id=job_id_of("matches_for_sample"))).get_data(as_text=True)
 
-    # since #122 the row shows the readable task and keeps the raw call as its tooltip
-    assert 'title="getMatchesForSample(0, 2)"' in page, "the Task row is not on this page"
-    assert 'class="job-description" title="getMatchesForSample(0, 2)"' in page
+    # since #122 the row shows the readable task and keeps the raw call in a disclosure (#373)
+    assert "<code>getMatchesForSample(0, 2)</code>" in page, "the Task row is not on this page"
+    assert 'class="job-description">' in page
 
 
 if __name__ == "__main__":

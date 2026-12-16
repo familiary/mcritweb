@@ -684,7 +684,7 @@ def test_the_page_offers_the_dark_diagram_to_a_dark_page_only(client, as_theme, 
         assert img["src"] == f"/data/diagrams/{SAMPLE_JOB}{suffix}.png", query
         assert (img["width"], img["height"]) == (str(width), str(height)), query
         assert img["class"] == "img-fluid", query
-        assert img["alt"] == "MCRIT diagram", query
+        assert img["alt"].startswith("Diagram of the matches by family and library"), query
         # and still not drawn by the page, in either palette
         assert cached_diagrams(app) == [], query
         if DARK_MEDIA[theme] is None:
