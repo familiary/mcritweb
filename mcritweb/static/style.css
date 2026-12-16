@@ -578,6 +578,12 @@ span[data-hint]:not(.score-swatch) {
   min-height: 25px;
 }
 /* the cross compare matrix only: sample-row is also every sample table's row */
+/* A job's facts: the 24-character job id, and a hash in a description, do not fit a phone
+   at a large text size in one piece, and would widen the whole page */
+.job-info td {
+  overflow-wrap: anywhere;
+}
+
 .cross-matrix .sample-row {
   line-height: 1.2;
 }

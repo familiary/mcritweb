@@ -13,6 +13,7 @@ import testJobOverviewBrowser  # noqa: E402
 
 browser_page = testJobOverviewBrowser.browser_page  # noqa: E402
 live_server = testJobOverviewBrowser.live_server  # noqa: E402
+backend = testJobOverviewBrowser.backend  # noqa: E402
 
 PACKAGE = pathlib.Path(__file__).resolve().parent.parent / "mcritweb"
 TEMPLATES = PACKAGE / "templates"
@@ -66,6 +67,23 @@ def test_the_edit_sample_button_grows_with_its_icon():
 def test_link_hunt_lines_grow_with_the_text():
     for selector in (".linkhunt-links a", ".linkhunt-links summary"):
         assert "line-height: max(24px, 1.5em)" in rule(selector)
+
+
+def test_a_jobs_facts_break_anywhere():
+    assert "overflow-wrap: anywhere" in rule(".job-info td")
+
+
+def test_a_jobs_facts_fit_a_phone_at_double_text(browser_page, live_server, backend):
+    page = browser_page
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.add_init_script(
+        "document.addEventListener('DOMContentLoaded', () => {"
+        "const s = document.createElement('style'); s.textContent = 'html{font-size:200%}';"
+        "document.head.appendChild(s); });"
+    )
+    page.goto(f"{live_server}/data/jobs/{testJobOverviewBrowser.PARENT_JOB_ID}")
+    right = page.evaluate("document.querySelector('table.job-info').getBoundingClientRect().right")
+    assert right <= 390
 
 
 def test_the_pager_and_the_jobs_bar_fit_a_phone_at_double_text(browser_page, live_server):
