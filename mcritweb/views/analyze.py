@@ -11,7 +11,7 @@ from mcritweb.views.cursor_pagination import CursorPagination
 from mcritweb.views.pagination import Pagination
 from mcritweb.views.params import parse_band_range, parse_base_addr_form_param, parse_checkbox_query_param, parse_integer_list_query_param
 from mcritweb.views.search import search_page
-from mcritweb.views.utility import mcrit_server_required, query_upload_path
+from mcritweb.views.utility import mcrit_server_required, query_upload_path, redirect_to_ingest
 
 bp = Blueprint('analyze', __name__, url_prefix='/analyze')
 
@@ -570,4 +570,4 @@ def query():
         else:
             flash('Sample could not be parsed / disassembled!', category='error')
             return "", 400 # Bad Request
-    return render_template('query.html', show_submit_fields=False)
+    return redirect_to_ingest('query')

@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from urllib.parse import quote, urlencode
 
-from flask import Blueprint, Response, current_app, flash, g, json, redirect, render_template, request, send_from_directory, session, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, json, redirect, render_template, request, send_from_directory, session, url_for
 from mcrit.client.McritClient import McritClient
 from mcrit.config.MinHashConfig import MinHashConfig
 from mcrit.config.StorageConfig import StorageConfig
@@ -55,10 +55,12 @@ from mcritweb.views.ScoreColorProvider import ScoreColorProvider
 from mcritweb.views.utility import (
     describable_jobs,
     get_session_user_id,
+    ingest_tab_on_get,
     job_parameters_or_blank,
     job_parameters_or_none,
     mcrit_server_required,
     query_upload_path,
+    redirect_to_ingest,
 )
 
 bp = Blueprint('data', __name__, url_prefix='/data')
@@ -546,6 +548,7 @@ def _refuse_import(reason):
 
 
 @bp.route('/import',methods=('GET', 'POST'))
+@ingest_tab_on_get('import')
 @contributor_required
 @mcrit_server_required
 def import_view():
@@ -568,7 +571,8 @@ def import_view():
             reason = _import_refusal_reason(import_data)
             return _refuse_import(reason if reason is not None else NOT_MCRIT_DATA)
         session["last_import"] = import_report
-    return render_template("import.html")
+        return render_template("import.html")
+    return redirect_to_ingest('import')
 
 @bp.route('/import_complete')
 @contributor_required
@@ -2748,6 +2752,7 @@ SMDA_SHA256 = re.compile(r"^[0-9a-fA-F]{64}\Z")
 
 
 @bp.route('/submit',methods=('GET', 'POST'))
+@ingest_tab_on_get('submit')
 @contributor_required
 @mcrit_server_required
 def submit():
@@ -2818,7 +2823,7 @@ def submit():
         else:
             flash('Sample was already in database', category='warning')
             return url_for('explore.sample_by_id', sample_id=sample_entry.sample_id), 202 # Accepted
-    return render_template('submit.html', show_submit_fields=True)
+    return redirect_to_ingest('submit')
 
 
 ################################################################
@@ -3028,3 +3033,24 @@ def promote_query(job_id):
         return redirect(result_page)
     flash('The query was promoted to a sample.', category='success')
     return redirect(url_for('data.job_by_id', job_id=new_job_id, refresh=3, forward=1))
+
+
+#: the tabs of the ingest page, each a page of its own
+INGEST_TABS = ('query', 'submit', 'import')
+
+
+@bp.route('/ingest')
+@bp.route('/ingest/<tab>')
+@visitor_required
+@mcrit_server_required
+def ingest(tab="query"):
+    """The query, submit and import forms behind one tab row.
+
+    A reading route: each form posts where its own page posts (analyze.query,
+    data.submit, data.import_view), so the role checks stay on those routes'
+    decorators. A visitor gets the query form and, on the other two tabs, a notice
+    saying what the role lacks rather than a form that would be refused.
+    """
+    if tab not in INGEST_TABS:
+        abort(404)
+    return render_template("ingest.html", active_tab=tab)

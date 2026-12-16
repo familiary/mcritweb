@@ -256,6 +256,28 @@
   background-color: var(--surface-hover);
 }
 
+/* the ingest page's tab row (#349): Bootstrap draws the current tab white with a light
+   border, a light box on the dark page, and the others in #0d6efd, 3.9:1 on it */
+:root .nav-tabs {
+  border-bottom-color: var(--border);
+}
+
+:root .nav-tabs .nav-link {
+  color: var(--link-plain);
+}
+
+:root .nav-tabs .nav-link:hover,
+:root .nav-tabs .nav-link:focus {
+  border-color: var(--border);
+}
+
+:root .nav-tabs .nav-link.active,
+:root .nav-tabs .nav-item.show .nav-link {
+  color: var(--text-strong);
+  background-color: var(--surface-page);
+  border-color: var(--border) var(--border) var(--surface-page);
+}
+
 /* tables */
 :root .table {
   --bs-table-striped-color: var(--text-body);

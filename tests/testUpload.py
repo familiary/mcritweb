@@ -60,7 +60,7 @@ def test_the_import_page_offers_a_dropzone_posting_to_the_import_route(client, a
     exactly the surface that broke on Flask 2.3 when `flask.Markup` was removed. If
     the extension is incompatible again, this is where it shows first."""
     as_role("contributor")
-    page = client.get("/data/import").get_data(as_text=True)
+    page = client.get("/data/ingest/import").get_data(as_text=True)
     assert 'action="/data/import"' in page
     assert 'class="dropzone"' in page
 
@@ -547,7 +547,7 @@ def test_the_import_page_says_the_upload_is_being_processed(client, as_role):
     that follows it both have to be announced, or the user cannot tell a running
     import from a page that ignored the drop."""
     as_role("contributor")
-    page = client.get("/data/import").get_data(as_text=True)
+    page = client.get("/data/ingest/import").get_data(as_text=True)
     options = dropzone_options(page)
 
     assert 'id="import-status-text"' in page, "there is nowhere to put a status message"
@@ -563,7 +563,7 @@ def test_a_failed_import_is_not_replaced_by_the_completion_page(client, as_role)
     `queuecomplete` whatever happened, so the page has to own the redirect and take
     the failure branch instead."""
     as_role("contributor")
-    options = dropzone_options(client.get("/data/import").get_data(as_text=True))
+    options = dropzone_options(client.get("/data/ingest/import").get_data(as_text=True))
 
     assert '.on("error"' in options, "an upload error is never shown"
     assert options.count("/data/import_complete") == 1, (
@@ -578,7 +578,7 @@ def test_the_status_line_cannot_be_built_out_of_a_filename(client, as_role):
     malware analysis UI means it is attacker-controlled. The status line quotes it
     back, so it has to be written as text and never as markup."""
     as_role("contributor")
-    options = dropzone_options(client.get("/data/import").get_data(as_text=True))
+    options = dropzone_options(client.get("/data/ingest/import").get_data(as_text=True))
 
     assert "textContent" in options, "the status line is not written as text"
     assert "innerHTML" not in options, "a filename reaches the page as markup"
@@ -865,5 +865,5 @@ def test_the_refusal_message_survives_to_the_page_the_dropzone_reloads(client, a
     assert refused.status_code == 400
     assert refused.get_data() == b"", "the 400 body is empty, so the flash is all the user gets"
 
-    reloaded = client.get("/data/submit").get_data(as_text=True)
+    reloaded = client.get("/data/ingest/submit").get_data(as_text=True)
     assert "Please enter the base address" in reloaded

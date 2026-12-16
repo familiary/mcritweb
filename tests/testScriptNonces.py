@@ -128,7 +128,8 @@ def fake_mcrit(corpus_mcrit):
 
 
 #: Every kind of page, so every partial with a script is rendered at least once: the
-#: drop overlay (every signed-in page), the upload and import zones, whose config
+#: drop overlay (every signed-in page), the upload and import zones on the ingest page's
+#: tabs (the query, submit and import URLs send a GET there), whose config
 #: script flask-dropzone writes, the row and pagination partials, the CFG pages, the
 #: result pages and the admin pages.
 PAGES = [
@@ -136,7 +137,7 @@ PAGES = [
     "/explore/functions", "/explore/functions/84", "/explore/search?query=citadel&type=sample",
     "/explore/statistics", "/data/jobs?active=getMatchesForSample", "/settings", "/help",
     "/analyze/compare", "/analyze/compare_versus", "/analyze/cross_compare", "/analyze/unique_blocks",
-    "/analyze/query", "/data/submit", "/data/import", "/data/export", "/data/matches/function/84/943",
+    "/data/ingest/query", "/data/ingest/submit", "/data/ingest/import", "/data/export", "/data/matches/function/84/943",
     "/admin/users/", "/admin/server", "/logout",
 ] + [f"/data/result/{job_id_of(report)}" for report in
      ("matches_for_sample", "matches_for_sample_vs", "matches_for_query", "cross_compare", "unique_blocks")

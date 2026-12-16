@@ -222,7 +222,7 @@ def test_the_base_layout_exposes_the_token_to_scripts(client, as_role):
     assert carries_the_session_token(token, client)
 
 
-@pytest.mark.parametrize("path", ["/data/import", "/data/submit", "/analyze/query"])
+@pytest.mark.parametrize("path", ["/data/ingest/import", "/data/ingest/submit", "/data/ingest/query"])
 def test_the_dropzones_send_the_token(client, as_role, path):
     """Uploads go out as XHR, so no hidden input reaches them. Flask-Dropzone emits
     the header itself once DROPZONE_ENABLE_CSRF is on and it can find our protector
