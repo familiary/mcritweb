@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- The result download no longer serves a cached report that a crash cut short; one cached by an
+  older version in place is loaded first and cached again (#320). `write_atomically` syncs the file
+  before renaming it, and the per-sample export passes the backend's bytes through like the other
+  export routes.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
