@@ -14,6 +14,12 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- A queued upload's progress bar no longer pulses forever, and under
+  `prefers-reduced-motion: reduce` clicking a CFG edge moves the two blocks without flying them
+  across the graph and reordering columns in the settings page no longer animates (#382).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
