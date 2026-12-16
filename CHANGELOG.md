@@ -68,6 +68,10 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- A browser test now runs axe-core over the main pages (login, the explore lists and detail pages,
+  jobs, settings, help, two compare results and the admin users page) and fails on any WCAG 2.x A or
+  AA violation. axe 4.10.2 is vendored in `tests/vendor/` so the test needs no network, and like the
+  other browser tests it is skipped without Playwright (#389).
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).
