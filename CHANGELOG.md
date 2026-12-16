@@ -143,9 +143,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
-- A queued upload's progress bar no longer pulses forever, and under `prefers-reduced-motion: reduce`
-  clicking a CFG edge moves the two blocks without flying them across the graph and reordering
-  columns in the settings page no longer animates (#382).
+- A queued upload's progress bar no longer pulses forever, and under
+  `prefers-reduced-motion: reduce` clicking a CFG edge moves the two blocks without flying them
+  across the graph and reordering columns in the settings page no longer animates (#382).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
