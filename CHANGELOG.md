@@ -14,6 +14,23 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Buttons say what they do: "Change username", "Change password", "Save default filter", "Change
+  backend server", "Save family" and "Save sample" in place of "Confirm Change" and "Submit
+  Changes" (#370). The forms on the settings, backend server and result pages are named for screen
+  readers, the settings default filter groups its fields in two `fieldset`s with a `legend` each,
+  the edit dialogs' id holders are `type="hidden"` inputs, and "Initialize from hash list" on the
+  cross compare page is a link rather than a button that navigates.
+
+### Fixed
+
+- A POST form could be sent twice by a second click or Enter, and promote-to-sample then started a
+  backend job each time (#370). `static/post_action.js` disables the button a form was submitted
+  with, unless something stopped the submit (a declined `confirm()`) or the answer is a download
+  (the export form), and re-enables it when the page comes back from the back/forward cache. This
+  replaces the six inline `disabled` assignments on the admin maintenance forms.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

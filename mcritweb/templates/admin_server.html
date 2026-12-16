@@ -39,37 +39,37 @@ Server settings
     </tr>
 </table>
 
-<h2 class="h3">Maintenance:</h2>
+<h2 class="h3" id="maintenance-heading">Maintenance:</h2>
 <p>Schedule jobs for various Maintenance functionality. Note that depending on your database size, some of these operations may take some time.</p>
 
-<form action = "{{ url_for('admin.schedule_recalc_pichashes') }}" method='post' class="mb-2" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; } this.querySelector('button[type=submit]').disabled = true;">
+<form action = "{{ url_for('admin.schedule_recalc_pichashes') }}" method='post' aria-labelledby="maintenance-heading maintenance-recalc_pichashes" class="mb-2" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-primary">Recalculate PicHashes</button>
+    <button type="submit" id="maintenance-recalc_pichashes" class="btn btn-primary">Recalculate PicHashes</button>
 </form>
-<form action = "{{ url_for('admin.schedule_recalc_minhashes') }}" method='post' class="mb-2" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; } this.querySelector('button[type=submit]').disabled = true;">
+<form action = "{{ url_for('admin.schedule_recalc_minhashes') }}" method='post' aria-labelledby="maintenance-heading maintenance-recalc_minhashes" class="mb-2" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-primary">Recalculate MinHashes</button>
+    <button type="submit" id="maintenance-recalc_minhashes" class="btn btn-primary">Recalculate MinHashes</button>
 </form>
-<form action = "{{ url_for('admin.schedule_rebuild_index') }}" method='post' class="mb-4" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; } this.querySelector('button[type=submit]').disabled = true;">
+<form action = "{{ url_for('admin.schedule_rebuild_index') }}" method='post' aria-labelledby="maintenance-heading maintenance-rebuild_index" class="mb-4" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-primary">Rebuild MinHash Index</button>
+    <button type="submit" id="maintenance-rebuild_index" class="btn btn-primary">Rebuild MinHash Index</button>
 </form>
-<form action = "{{ url_for('admin.schedule_repair_minhashes') }}" method='post' onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; } this.querySelector('button[type=submit]').disabled = true;">
+<form action = "{{ url_for('admin.schedule_repair_minhashes') }}" method='post' aria-labelledby="maintenance-heading maintenance-repair_minhashes" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-primary">Repair stale MinHashes</button>
+    <button type="submit" id="maintenance-repair_minhashes" class="btn btn-primary">Repair stale MinHashes</button>
 </form>
-<form action = "{{ url_for('admin.schedule_recompute_family_stats') }}" method='post' onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; } this.querySelector('button[type=submit]').disabled = true;">
+<form action = "{{ url_for('admin.schedule_recompute_family_stats') }}" method='post' aria-labelledby="maintenance-heading maintenance-recompute_family_stats" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-primary">Recompute Family Statistics</button>
+    <button type="submit" id="maintenance-recompute_family_stats" class="btn btn-primary">Recompute Family Statistics</button>
 </form>
-<form action = "{{ url_for('admin.schedule_rebuild_picblockhash_index') }}" method='post' onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; } this.querySelector('button[type=submit]').disabled = true;">
+<form action = "{{ url_for('admin.schedule_rebuild_picblockhash_index') }}" method='post' aria-labelledby="maintenance-heading maintenance-rebuild_picblockhash_index" onsubmit="if (!window.confirm('This schedules a job over the whole corpus. Continue?')) { return false; }">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-primary">Rebuild PicBlockHash Index</button>
+    <button type="submit" id="maintenance-rebuild_picblockhash_index" class="btn btn-primary">Rebuild PicBlockHash Index</button>
 </form>
 
-<h2 class="h3">Change Backend Server:</h2>
+<h2 class="h3" id="change-server-heading">Change Backend Server:</h2>
 
-<form action = "{{ url_for('admin.change_server') }}" method='post' class="mb-4" style="max-width: 600px;">
+<form action = "{{ url_for('admin.change_server') }}" method='post' class="mb-4" style="max-width: 600px;" aria-labelledby="change-server-heading">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="form-group mb-2">
         <label for="mcrit_server_url" class="form-label">Backend Server URL</label>
@@ -82,16 +82,16 @@ Server settings
         <input type="text" name='mcrit_server_token' class="form-control" id="mcrit_server_token" placeholder="Enter optional server AUTH_TOKEN" autocomplete="off" aria-describedby="mcrit_server_token_state">
         <div id="mcrit_server_token_state" class="form-text">{% if server_info.server_token %}A token is set. Leave this empty to keep it.{% else %}No token is set.{% endif %}</div>
     </div>
-    <button type="submit" class="btn btn-primary">Confirm Change</button>
+    <button type="submit" class="btn btn-primary">Change backend server</button>
     {% if server_info.server_token %}
     <button type="submit" class="btn btn-outline-danger" name="remove_server_token" value="1">Remove Token</button>
     {% endif %}
 </form>
 
-<h2 class="h3">Reset Server:</h2>
+<h2 class="h3" id="reset-server-heading">Reset Server:</h2>
 <p class="text-danger">Warning: This will fully reset the backend including its database as well as cached data in the frontend.</p>
 
-<form action = "{{ url_for('admin.reset_server') }}" method='post' style="max-width: 600px;">
+<form action = "{{ url_for('admin.reset_server') }}" method='post' style="max-width: 600px;" aria-labelledby="reset-server-heading">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="form-group mb-2">
         <label for="reset_server" class="form-label">Type "RESET" to confirm the action.</label>

@@ -27,7 +27,7 @@ Results for Job: {{ job_info.job_id }}
 {% if is_query_result and (g.user.role == 'admin' or g.user.role == 'contributor') %}
   {% if can_promote_query %}
 <p>This sample was only queried, so it is not part of the database. Promote it to a full sample:</p>
-<form action="{{ url_for('data.promote_query', job_id=job_info.job_id) }}" method="POST" class="row g-2 mb-3" style="max-width:50%">
+<form action="{{ url_for('data.promote_query', job_id=job_info.job_id) }}" method="POST" class="row g-2 mb-3" style="max-width:50%" aria-label="Promote to sample">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="col-auto">
     <label for="promote_family" class="col-form-label">Family:</label>
@@ -54,7 +54,7 @@ Results for Job: {{ job_info.job_id }}
 
 <h2 class="h3" id="family-matches">Best Family Matches</h2>
 <p>total: {{ famp.max_value }}{% if famp.max_value > 0 %}, showing: {{ 1 + famp.start_index }} - {{ famp.end_index }}{% endif %} (filtered: {{ matching_result.num_original_family_matches - famp.max_value}})</p>
-<form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#family-matches" method='GET'>
+<form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#family-matches" method='GET' aria-labelledby="family-matches">
   <div class="form-group row">
     <label class="col-6">Filter results to (nonlib) direct score</label>
     <input class="col-3" type="text" name='filter_direct_min_score' id="filter_direct_min_score" aria-describedby="filter_direct_min_score" placeholder="regular (0-100)" {% if matching_result.getFilterValue("filter_direct_min_score") is not none %}value="{{matching_result.getFilterValue("filter_direct_min_score")}}"{% endif %}>
@@ -252,7 +252,7 @@ Results for Job: {{ job_info.job_id }}
 
 <h2 class="h3" id="function-matches">Function Matches</h2>
 <p>selection: {{ funp.max_value }}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }} (filtered: {{ num_original_aggregated_functions - funp.max_value}})</p>
-<form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>
+<form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET' aria-labelledby="function-matches">
     <div class="form-group row">
       <label class="col-3">Filter results to</label>
       <input class="col-3" type="text" name='filter_function_min_score' id="filter_function_min_score" aria-describedby="filter_function_min_score" placeholder="min score (0-100)" {% if matching_result.getFilterValue("filter_function_min_score") is not none %}value="{{matching_result.getFilterValue("filter_function_min_score")}}"{% endif %}>

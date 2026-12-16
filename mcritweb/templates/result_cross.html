@@ -171,7 +171,7 @@ Results for Job: {{ job_info.job_id }}
       <div class="modal-body">
           <form action="{{ url_for('explore.modifySample') }}" method="POST" style="width: 80%">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="text" class="form-control" name="sample_id" id="sample_id" hidden value="">
+            <input type="hidden" class="form-control" name="sample_id" id="sample_id" value="">
             <input type="text" class="form-control" name="redirection_job_id" id="redirection_job_id" hidden value="{{ job_info.job_id }}">
           <div class="form-group mb-3">
             <label for="sample_family_name" class="col-form-label">Family Name:</label>
@@ -193,7 +193,7 @@ Results for Job: {{ job_info.job_id }}
           </div>
           <div>
             <button type="button" class="btn btn-secondary mb-3" data-bs-dismiss="modal">Close</button>
-            <button type="submit" class="btn btn-primary mb-3">Submit Changes</button>
+            <button type="submit" class="btn btn-primary mb-3">Save sample</button>
             <button type="submit" id="button_delete_sample" class="btn btn-danger mb-3" hidden>Delete Sample</button>
           </div>
         </form>

@@ -218,12 +218,12 @@ def test_an_unreachable_backend_is_a_message_not_a_500(app, client, as_role, pat
 
 
 def test_the_scheduling_buttons_ask_before_queueing_a_whole_corpus_job(client, as_role):
-    """Each of them forces a recalculation over the whole corpus, so a stray click or a
-    double click queues it, or queues it twice."""
+    """Each of them forces a recalculation over the whole corpus, so a stray click
+    queues it. Not sending it twice is post_action.js's job (testFormFixes.py)."""
     as_role("admin")
     page = client.get("/admin/server").get_data(as_text=True)
 
     for path in ALL_SCHEDULERS:
         form = re.search(r'<form action = "%s" method=\'post\'([^>]*)>' % re.escape(path), page)
         assert form, f"no form for {path}"
-        assert "confirm(" in form.group(1) and ".disabled = true" in form.group(1), path
+        assert "confirm(" in form.group(1) and "disabled" not in form.group(1), path

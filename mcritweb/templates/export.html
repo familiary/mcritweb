@@ -4,7 +4,7 @@ Export
 {% endblock %}
 {% block content %}
 <div class="container my-4" style="max-width: 600px;">
-    <form action = "{{ url_for('data.export_view') }}" method='post'>
+    <form action = "{{ url_for('data.export_view') }}" method='post' data-keeps-page>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group mb-3">
             <label for="samples" class="form-label">Enter comma-separated sample IDs to export, or leave blank to export all samples</label>

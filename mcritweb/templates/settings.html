@@ -105,7 +105,7 @@ Settings
 </div>
 {% if g.user.role == 'admin' or g.user.role == 'contributor' %}
   <div class="tab-pane fade" id="pills-username" role="tabpanel" aria-labelledby="pills-username-tab">
-      <form action = "{{ url_for('admin.change_username') }}" method='post'>
+      <form action = "{{ url_for('admin.change_username') }}" method='post' aria-labelledby="pills-username-tab">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="form-group mb-2">
             <input name='username' class="form-control" id="username" aria-label="Enter new username" placeholder="Enter new username" autofocus required >
@@ -113,11 +113,11 @@ Settings
           <div class="form-group mb-2">
             <input type="password" name='inputPassword1' class="form-control" id="inputPassword1" aria-label="Enter password" placeholder="Enter password" required>
           </div>
-          <button type="submit" class="btn btn-primary">Confirm Change</button>
+          <button type="submit" class="btn btn-primary">Change username</button>
       </form>
   </div>
   <div class="tab-pane fade" id="pills-password" role="tabpanel" aria-labelledby="pills-password-tab">
-      <form action = "{{ url_for('admin.change_password') }}" method='post'>
+      <form action = "{{ url_for('admin.change_password') }}" method='post' aria-labelledby="pills-password-tab">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="form-group mb-2">
             <input type="password" name='inputPassword2' class="form-control" id="inputPassword2" aria-label="Enter old password" placeholder="Enter old password" required>
@@ -128,15 +128,16 @@ Settings
           <div class="form-group mb-2">
               <input type="password" class="form-control" name="inputPassword4" id="inputPassword4" aria-label="Confirm new password" placeholder="Confirm new password" required>
             </div>
-          <button type="submit" class="btn btn-primary">Confirm Change</button>
+          <button type="submit" class="btn btn-primary">Change password</button>
       </form>
   </div>
   {% endif %}
   <div class="tab-pane fade" id="pills-default-filter" role="tabpanel" aria-labelledby="pills-default-filter-tab">
-    <form class="form-inline" action = "{{ url_for('admin.change_default_filter') }}" method='post'>
+    <form class="form-inline" action = "{{ url_for('admin.change_default_filter') }}" method='post' aria-labelledby="pills-default-filter-tab">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="form-group row text-start">
-          <h3>Family / Sample result filter</h3> 
+        <div class="form-group text-start">
+          <fieldset class="row">
+          <legend class="h3">Family / Sample result filter</legend>
           <label class="col-8">Filter results to (nonlib) direct score</label>
           <input class="col-2" type="text" name='filter_direct_min_score' id="filter_direct_min_score" placeholder="regular" {% if user_filters.filter_direct_min_score is not none %}value="{{user_filters.filter_direct_min_score}}"{% endif %}>
           <input class="col-2" type="text" name='filter_direct_nonlib_min_score' id="filter_direct_nonlib_min_score" placeholder="nonlib" {% if user_filters.filter_direct_nonlib_min_score is not none %}value="{{user_filters.filter_direct_nonlib_min_score}}"{% endif %}>
@@ -147,7 +148,9 @@ Settings
           <input class="col-4" type="checkbox" name='filter_unique_only' id="filter_unique_only" {% if user_filters.filter_unique_only %}checked{% endif %}>
           <label class="col-8" for="filter_exclude_own_family">exclude own family</label>
           <input class="col-4" type="checkbox" name='filter_exclude_own_family' id="filter_exclude_own_family" {% if user_filters.filter_exclude_own_family %}checked{% endif %}>
-          <h3>Function result filter</h3> 
+          </fieldset>
+          <fieldset class="row">
+          <legend class="h3">Function result filter</legend>
           <label class="col-8">Filter results to min score</label>
           <input class="col-4" type="text" name='filter_function_min_score' id="filter_function_min_score" placeholder="min score (0-100)" {% if user_filters.filter_function_min_score is not none %}value="{{user_filters.filter_function_min_score}}"{% endif %}>
           <label class="col-8">Filter results to max score</label>
@@ -158,12 +161,13 @@ Settings
           <input class="col-4" type="checkbox" name='filter_exclude_library' id="filter_exclude_library" {% if user_filters.filter_exclude_library %}checked{% endif %}>
           <label class="col-8" for="filter_exclude_pic">exclude PIC hits</label>
           <input class="col-4" type="checkbox" name='filter_exclude_pic' id="filter_exclude_pic" {% if user_filters.filter_exclude_pic %}checked{% endif %}>
+          </fieldset>
         </div>
-        <button type="submit" class="btn btn-primary">Confirm Change</button>
+        <button type="submit" class="btn btn-primary">Save default filter</button>
     </form>
   </div>
   <div class="tab-pane fade" id="pills-theme" role="tabpanel" aria-labelledby="pills-theme-tab">
-    <form action="{{ url_for('admin.change_theme') }}" method="post" class="text-start d-inline-block">
+    <form action="{{ url_for('admin.change_theme') }}" method="post" class="text-start d-inline-block" aria-labelledby="pills-theme-tab">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <fieldset>
         <legend class="fs-6">Colour theme for every page you open while signed in</legend>
@@ -328,7 +332,7 @@ Settings
     {% elif account_kept == "last account" %}
     <p>This account cannot be deleted. It is the only account left, and the next registration would make whoever sends it an administrator.</p>
     {% else %}
-    <form action="{{ url_for('authentication.delete_account') }}" method="post" class="text-start d-inline-block">
+    <form action="{{ url_for('authentication.delete_account') }}" method="post" class="text-start d-inline-block" aria-labelledby="pills-delete-account-tab">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <p id="delete_account_effect">Deleting your account removes your username, password, API token and preferences from this instance, and signs you out everywhere. It cannot be undone. Samples and families you added and jobs you started stay on the MCRIT backend, where a job can still show the username it was requested under.</p>
       <div class="mb-3">
