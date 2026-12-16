@@ -77,7 +77,7 @@ def test_a_failed_load_is_tried_again_and_waiting_callers_are_queued_once(app, l
     with sync_api.sync_playwright() as playwright:
         browser, page = open_samples_page(playwright, app, live_url, user_id)
         try:
-            page.route("**/static/dropzone-patched.min.js", serve_dropzone)
+            page.route("**/static/dropzone-patched.min.js*", serve_dropzone)
             page.goto(live_url + "/explore/samples")
             page.wait_for_load_state("load")
             page.evaluate("() => { window.calls = 0; window.count = () => window.calls++; mcritLoadDropzone(window.count); }")
@@ -94,7 +94,7 @@ def test_a_failed_load_is_tried_again_and_waiting_callers_are_queued_once(app, l
             held[0].continue_()
             page.wait_for_function("() => window.mcritDropzoneReady === true", timeout=10000)
             assert page.evaluate("() => window.calls") == 1
-            assert page.evaluate("() => document.querySelectorAll('link[href$=\"dropzone.min.css\"]').length") == 1
+            assert page.evaluate("() => document.querySelectorAll('link[href*=\"/dropzone.min.css\"]').length") == 1
         finally:
             browser.close()
     assert len(fetches) == 2
@@ -113,7 +113,7 @@ def test_the_lazily_fetched_stylesheet_leaves_the_zones_own_look_alone(app, live
             page.goto(live_url + "/explore/samples")
             page.wait_for_load_state("load")
             page.evaluate("() => new Promise((resolve) => mcritLoadDropzone(resolve))")
-            page.wait_for_function("() => [...document.styleSheets].some((sheet) => (sheet.href || '').endsWith('dropzone.min.css'))")
+            page.wait_for_function("() => [...document.styleSheets].some((sheet) => (sheet.href || '').split('?')[0].endsWith('dropzone.min.css'))")
             zone = page.evaluate(
                 "() => { const style = getComputedStyle(document.getElementById('myDropzone'));"
                 " return [style.borderTopStyle, style.borderTopWidth, style.backgroundColor, style.borderTopLeftRadius]; }"

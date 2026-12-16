@@ -170,6 +170,24 @@ def test_a_plain_etag_still_gets_its_304(client):
     assert again.status_code == 304
 
 
+def test_a_revalidated_gzipped_copy_is_not_gzipped_again(client, monkeypatch):
+    """The 304 is answered before the body is read: gzipping it only to throw it away cost
+    13 to 22 ms of server CPU per warm page view (#441)."""
+    first = client.get("/static/jquery.js", headers={"Accept-Encoding": "gzip"})
+    calls = []
+    real_compress = gzip.compress
+    monkeypatch.setattr(compression.gzip, "compress", lambda *args, **kwargs: calls.append(1) or real_compress(*args, **kwargs))
+    again = client.get("/static/jquery.js", headers={"Accept-Encoding": "gzip", "If-None-Match": first.headers["ETag"]})
+    assert again.status_code == 304
+    assert again.headers["ETag"] == first.headers["ETag"]
+    assert "Accept-Encoding" in again.headers.get("Vary", "")
+    assert calls == [], "the 304 gzipped the body it does not send"
+    changed = client.get("/static/jquery.js", headers={"Accept-Encoding": "gzip", "If-None-Match": '"something-else-gzip"'})
+    assert changed.status_code == 200 and changed.headers["Content-Encoding"] == "gzip"
+    assert gzip.decompress(changed.data) == client.get("/static/jquery.js").data
+    assert calls == [1]
+
+
 def big_json(size):
     return json.dumps({"x": "a" * size})
 

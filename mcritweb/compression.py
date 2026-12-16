@@ -88,24 +88,32 @@ def is_compressible(response):
 
 def compress(response):
     """The response, gzipped in place when that is worth doing."""
-    if not wants_gzip() or not is_compressible(response):
+    if not is_compressible(response):
         return response
+    # the body depends on Accept-Encoding whether or not this client takes gzip, and a cache
+    # that keeps a static file for a year (mcritweb/static_cache.py) must not hand the plain
+    # copy one client was sent to every other
+    response.vary.add("Accept-Encoding")
+    if not wants_gzip():
+        return response
+    etag, weak = response.get_etag()
+    if etag:
+        # the ETag names the gzipped representation rather than the plain one. send_file
+        # compared If-None-Match with the plain ETag before this ran, so a client
+        # revalidating its gzipped copy never matched: answer its 304 here, before the body
+        # is read and gzipped only to be thrown away
+        response.set_etag(f"{etag}-gzip", weak)
+        response.make_conditional(request)
+        if response.status_code != 200:
+            return response
     # a static file is streamed through untouched by default; reading it here is what
     # makes it compressible, and MAX_SIZE bounds what that reads
     response.direct_passthrough = False
     body = response.get_data()
-    # mtime pinned so the same body always gzips to the same bytes, and the ETag names
-    # this representation rather than the plain one
+    # mtime pinned so the same body always gzips to the same bytes
     response.set_data(gzip.compress(body, compresslevel=LEVEL, mtime=0))
     response.headers["Content-Encoding"] = "gzip"
     response.headers["Content-Length"] = str(response.content_length)
-    response.headers.add("Vary", "Accept-Encoding")
-    etag, weak = response.get_etag()
-    if etag:
-        response.set_etag(f"{etag}-gzip", weak)
-        # send_file compared If-None-Match with the plain ETag before this ran, so a
-        # client revalidating its gzipped copy never matched and got the body again
-        response.make_conditional(request)
     return response
 
 

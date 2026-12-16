@@ -299,7 +299,7 @@ def test_a_matrix_cell_leads_to_its_matches_before_the_deferred_scripts_are_in(a
     """The cell's link is followed by a listener the page binds while it parses, as its
     onclick used to be, so a click does not wait for jQuery."""
     page = admin.page
-    page.route("**/static/jquery.js", lambda route: None)
+    page.route("**/static/jquery.js*", lambda route: None)
     # not "load", nor "domcontentloaded": a deferred script runs before DOMContentLoaded,
     # so the held one keeps the page from ever reaching either, here and on the next page
     page.goto(live_server + f"/data/result/{job_id_of('cross_compare')}", wait_until="commit")

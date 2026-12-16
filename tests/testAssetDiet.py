@@ -113,7 +113,7 @@ def test_a_listing_page_does_not_download_dropzone(client, as_role):
     assert re.search(r'<script[^>]*src="[^"]*dropzone[^"]*"', page) is None, "Dropzone is loaded up front"
     assert re.search(r'<link[^>]*dropzone\.min\.css', page) is None, "Dropzone's stylesheet is loaded up front"
     assert '/static/upload_form.js' in page, "the page does not queue the upload form's script, which holds the loader"
-    assert 'data-dropzone-js="/static/dropzone-patched.min.js"' in page, "the loader is not told where Dropzone is"
+    assert re.search(r'data-dropzone-js="/static/dropzone-patched\.min\.js(\?v=\w+)?"', page), "the loader is not told where Dropzone is"
     assert 'class="dropzone-pending"' in page, "the form must stay out of Dropzone's auto-discovery"
     # the options flask-dropzone renders are parked in a plain variable until the
     # library is there to receive them
@@ -137,7 +137,7 @@ def test_the_upload_pages_load_dropzone_up_front(client, as_role):
     as_role("contributor")
     for path in ("/analyze/query", "/data/submit", "/data/import"):
         page = client.get(path).get_data(as_text=True)
-        assert 'src="/static/dropzone-patched.min.js"' in page, f"{path} does not load the patched Dropzone"
+        assert re.search(r'src="/static/dropzone-patched\.min\.js(\?v=\w+)?"', page), f"{path} does not load the patched Dropzone"
         assert "dropzone.min.css" in page, f"{path} does not load Dropzone's stylesheet"
         assert 'class="dropzone"' in page, f"{path} does not render the form for auto-discovery"
 
