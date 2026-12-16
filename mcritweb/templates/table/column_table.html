@@ -208,11 +208,11 @@
     <tbody>
       <tr>
         <td valign="middle">Task:</td>
-        {# the readable form; the RPC call the queue recorded stays reachable as the tooltip (issue #40).
+        {# the readable form; the RPC call the queue recorded stays reachable in the disclosure below (issues #40, #373).
            It reaches the job overview and every result page through this macro, and a long one
            widens the page the way the raw string did, so it keeps the wrapping class (issue #41). #}
         {% set folded_ids = job_info|folded_sample_ids %}
-        <td valign="middle" class="job-description" title="{{ job_info.parameters }}">
+        <td valign="middle" class="job-description">
           {%- if folded_ids -%}
             {#- a unique blocks job's samples, folded into ranges or a count: the line opens into
                 every one of them, since touch and the keyboard cannot reach a title (issue #300) -#}
@@ -222,6 +222,11 @@
           {%- else -%}
             {{ job_info|job_task }}
           {%- endif -%}
+          {#- the call as the queue recorded it, behind a disclosure instead of a title that
+              only a mouse reaches (issue #373) -#}
+          <details class="small"><summary>RPC call</summary>
+            <code>{{ job_info.parameters }}</code>
+          </details>
         </td>
       </tr>
       {# the band setting is already in the Task row above, but only as an unlabelled

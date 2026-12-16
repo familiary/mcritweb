@@ -12,8 +12,16 @@
    have the size given here. Import this file `with context`: themed_img reads
    theme_dark_media from it, and a macro imported without context does not see it. #}
 {% from 'table/themed_image.html' import themed_img with context %}
+{# The picture says in its alt what it shows and its caption sends a reader to the tables
+   that hold the same numbers as text (issue #373). A page whose tables are named
+   differently passes its own caption through `{% call match_diagram(...) %}`. #}
 {% macro match_diagram(filename, size=none) %}
-  <div class="mcrit-diagram">
-    {{ themed_img(url_for('data.diagram_file', filename=filename), url_for('data.diagram_file', filename=filename[:-4] ~ '.dark.png'), class="img-fluid", alt="MCRIT diagram", width=size[0] if size else none, height=size[1] if size else none) }}
-  </div>
+  <figure class="mb-3">
+    <div class="mcrit-diagram">
+      {{ themed_img(url_for('data.diagram_file', filename=filename), url_for('data.diagram_file', filename=filename[:-4] ~ '.dark.png'), class="img-fluid", alt="Diagram of the matches by family and library, with their frequency and best scores", width=size[0] if size else none, height=size[1] if size else none) }}
+    </div>
+    <figcaption class="text-muted small">
+      {%- if caller %}{{ caller() }}{% else %}The tables on this page list the same matches as text.{% endif -%}
+    </figcaption>
+  </figure>
 {% endmacro %}

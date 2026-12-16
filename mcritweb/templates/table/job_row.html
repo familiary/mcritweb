@@ -24,7 +24,7 @@
    dictionary read and is safe to name. The rest of the row - number, timestamps,
    progress, the job id it links to - does not touch the payload and still renders. #}
 {% if not job_is_describable(job) %}
-  <span class="text-muted" title="This job's stored request cannot be read back, so there is nothing to show about it.">{{ job.method or "Job" }} | details unavailable</span>
+  <span class="text-muted">{{ job.method or "Job" }} | details unavailable<br /><small>This job's stored request cannot be read back, so there is nothing to show about it.</small></span>
 
 {% elif job.method == "getMatchesForSample" %}
   {% set sample_entry = samples_by_id.get(job.sample_id) %}
@@ -105,7 +105,7 @@
 
   {# the samples as the job's Task row names them, ranges and all, rather than every id
      after the count; the title still lists each one (issue #300) #}
-  {{ job.method|job_name }} | <span title="{{ job.arguments[0]|join(', ') }}">{{ job.arguments[0]|unique_blocks_samples }}</span><br />
+  {{ job.method|job_name }} | <span title="{{ job.arguments[0]|join(', ') }}">{{ job.arguments[0]|unique_blocks_samples }}</span><span class="visually-hidden"> (samples {{ job.arguments[0]|join(', ') }})</span><br />
 
   {% if reference_sample %}
   <i class="fa-solid fa-bug " title="Family ID"></i> {{ format_family_name(reference_sample.family, reference_sample.family_id) }}

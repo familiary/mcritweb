@@ -286,14 +286,14 @@ def test_the_job_page_prints_the_readable_task(client, as_role):
     page = client.get(f"/data/jobs/{job_id_of('matches_for_query')}").get_data(as_text=True)
     assert "Match Binary (mapped) |" in page
     assert "mapped at 0x1e60000" in page
-    assert 'title="getMatchesForMappedBinary(None, 31850496, 2)"' in page
-    assert ">getMatchesForMappedBinary(None, 31850496, 2)<" not in page
+    assert "<code>getMatchesForMappedBinary(None, 31850496, 2)</code>" in page
+    assert page.count("getMatchesForMappedBinary(None, 31850496, 2)") == 1, "the raw call is only in the disclosure"
 
 
 def test_a_unique_blocks_job_page_keeps_every_sample_in_the_title(client, as_role):
     as_role("visitor")
     page = client.get(f"/data/jobs/{job_id_of('unique_blocks')}").get_data(as_text=True)
-    assert 'title="getUniqueBlocks([0, 1, 2], 1)"><details><summary>UniqueBlocks | samples 0–2 (3) | family: 1<' in page
+    assert '<td valign="middle" class="job-description"><details><summary>UniqueBlocks | samples 0–2 (3) | family: 1<' in page
 
 
 def sample_set_job(job_id, sample_ids):
@@ -314,8 +314,8 @@ def test_the_jobs_list_names_a_unique_blocks_jobs_samples_like_its_task_row(clie
     as_role("visitor")
     page = client.get("/data/jobs?active=getUniqueBlocks").get_data(as_text=True)
 
-    assert 'UniqueBlocks | <span title="0, 1, 2, 3, 4, 7, 9">samples 0–4, 7, 9 (7)</span>' in page
-    assert page.count("0, 1, 2, 3, 4, 7, 9") == 1, "the ids are still listed outside the title"
+    assert 'UniqueBlocks | <span title="0, 1, 2, 3, 4, 7, 9">samples 0–4, 7, 9 (7)</span><span class="visually-hidden"> (samples 0, 1, 2, 3, 4, 7, 9)</span>' in page
+    assert page.count("0, 1, 2, 3, 4, 7, 9") == 2, "the ids are only in the title and the hidden text"
 
 
 #: The sample set job the result page tests below are served under.
@@ -408,7 +408,7 @@ def test_a_folded_task_row_opens_into_every_sample(client, as_role, corpus_mcrit
 
     assert '<details><summary>UniqueBlocks | samples 14–17, 20, 21, 30 (7)</summary>' in row, row
     assert re.findall(r'/explore/samples/(\d+)"', row) == ["30", "14", "15", "16", "17", "20", "21"]
-    assert 'title="getUniqueBlocks([30, 14, 15, 16, 17, 20, 21])"' in row
+    assert "<code>getUniqueBlocks([30, 14, 15, 16, 17, 20, 21])</code>" in row
 
 
 def test_a_task_row_that_names_every_sample_has_nothing_to_open(client, as_role, corpus_mcrit):
@@ -416,8 +416,8 @@ def test_a_task_row_that_names_every_sample_has_nothing_to_open(client, as_role,
     as_role("visitor")
     row = task_row(client, f"/data/jobs/{TASK_JOB_ID}")
 
-    assert 'title="getUniqueBlocks([3, 4, 9])">UniqueBlocks | samples 3, 4, 9</td>' in row
-    assert "<details>" not in row
+    assert 'class="job-description">UniqueBlocks | samples 3, 4, 9' in row
+    assert "<details><summary>UniqueBlocks" not in row
 
 
 def test_a_folded_task_row_escapes_what_it_opens_into(client, as_role, corpus_mcrit):

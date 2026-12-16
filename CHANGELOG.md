@@ -143,6 +143,10 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- Information that was only a tooltip is now in the page text: a job's RPC call sits behind an "RPC
+  call" disclosure, the reasons a job row or the Rename button is unavailable are readable text, the
+  match diagram is a `<figure>` whose alt and caption say what it shows and point at the match
+  tables, and the API example on a function's page can be scrolled from the keyboard (#373).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
