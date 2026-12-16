@@ -19,7 +19,8 @@ class Autocomplete {
     field.setAttribute('data-bs-toggle', 'dropdown');
     field.classList.add('dropdown-toggle');
 
-    const dropdown = ce(`<div class="dropdown-menu"></div>`);
+    const dropdown = document.createElement('div');
+    dropdown.className = 'dropdown-menu';
     if (this.options.dropdownClass)
       dropdown.classList.add(this.options.dropdownClass);
 
@@ -65,29 +66,38 @@ class Autocomplete {
   }
 
   createItem(lookup, item) {
-    let label;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'dropdown-item';
+    button.setAttribute('data-label', item.label);
+    button.setAttribute('data-value', item.value);
+
+    // Text only, never markup: the label is a family name somebody chose.
+    const parts = [];
     if (this.options.highlightTyped) {
       const idx = removeDiacritics(item.label)
           .toLowerCase()
           .indexOf(removeDiacritics(lookup).toLowerCase());
       const className = Array.isArray(this.options.highlightClass) ? this.options.highlightClass.join(' ')
         : (typeof this.options.highlightClass == 'string' ? this.options.highlightClass : '');
-      label = item.label.substring(0, idx)
-        + `<span class="${className}">${item.label.substring(idx, idx + lookup.length)}</span>`
-        + item.label.substring(idx + lookup.length, item.label.length);
+      const mark = document.createElement('span');
+      mark.className = className;
+      mark.textContent = item.label.substring(idx, idx + lookup.length);
+      parts.push(item.label.substring(0, idx), mark, item.label.substring(idx + lookup.length));
     } else {
-      label = item.label;
+      parts.push(item.label);
     }
 
     if (this.options.showValue) {
       if (this.options.showValueBeforeLabel) {
-        label = `${item.value} ${label}`;
+        parts.unshift(`${item.value} `);
       } else {
-        label += ` ${item.value}`;
+        parts.push(` ${item.value}`);
       }
     }
 
-    return ce(`<button type="button" class="dropdown-item" data-label="${item.label}" data-value="${item.value}">${label}</button>`);
+    button.append(...parts);
+    return button;
   }
 
   createItems() {
@@ -98,7 +108,7 @@ class Autocomplete {
     }
 
     const items = this.field.nextSibling;
-    items.innerHTML = '';
+    items.textContent = '';
 
     const keys = Object.keys(this.options.data);
 
@@ -120,8 +130,9 @@ class Autocomplete {
 
     this.field.nextSibling.querySelectorAll('.dropdown-item').forEach((item) => {
       item.addEventListener('click', (e) => {
-        let dataLabel = e.target.getAttribute('data-label');
-        let dataValue = e.target.getAttribute('data-value');
+        // the button, not the highlight span inside it that the click may land on
+        let dataLabel = e.currentTarget.getAttribute('data-label');
+        let dataValue = e.currentTarget.getAttribute('data-value');
 
         this.field.value = dataLabel;
 
@@ -138,16 +149,6 @@ class Autocomplete {
 
     return items.childNodes.length;
   }
-}
-
-/**
- * @param html
- * @returns {Node}
- */
-function ce(html) {
-  let div = document.createElement('div');
-  div.innerHTML = html;
-  return div.firstChild;
 }
 
 /**

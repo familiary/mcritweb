@@ -44,9 +44,14 @@ var mcritwebPageLoading = (function () {
     ].join(";");
     /* .spinner-border and .visually-hidden are Bootstrap 5; the vendored
      * stylesheet already slows the animation under prefers-reduced-motion */
-    element.innerHTML =
-      '<div class="spinner-border text-primary" style="width:3rem;height:3rem;"></div>' +
-      '<span class="visually-hidden">Loading, please wait.</span>';
+    var spinner = document.createElement("div");
+    spinner.className = "spinner-border text-primary";
+    spinner.style.width = "3rem";
+    spinner.style.height = "3rem";
+    var label = document.createElement("span");
+    label.className = "visually-hidden";
+    label.textContent = "Loading, please wait.";
+    element.replaceChildren(spinner, label);
     document.body.appendChild(element);
     return element;
   }

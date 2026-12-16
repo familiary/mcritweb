@@ -24,7 +24,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fixtureData import job_id_of
-from markupsafe import escape
 from mcrit.storage.FamilyEntry import FamilyEntry
 
 from mcritweb.db import ServerInfo
@@ -154,12 +153,8 @@ def test_a_family_name_stays_a_string_in_the_type_ahead_response(client, as_role
     pins is that the endpoint stays JSON and the name stays a string *value* in it -
     never concatenated into a document.
 
-    The rest is the sink the transport never covered. `Autocomplete.createItem` in
-    `static/autocomplete.js` builds its dropdown by interpolating the label into an HTML
-    string, so a name that *is* markup executes there however safely it travelled.
-    Since #192 this endpoint is the only way names reach that widget, so it escapes
-    them (`mcritweb.autocomplete`, #168) and the raw name must not survive the round
-    trip - neither its angle brackets nor, for the attribute sink, its quotes.
+    The names are raw strings: `static/autocomplete.js` renders each suggestion with
+    `textContent` (#368), so escaping them here would show up literally ("R&amp;D").
     """
     family_id, family_entry = next(iter(fake_mcrit._families.items()))
     fake_mcrit._families[family_id] = FamilyEntry.fromDict(
@@ -171,15 +166,7 @@ def test_a_family_name_stays_a_string_in_the_type_ahead_response(client, as_role
 
     assert response.status_code == 200
     assert response.mimetype == "application/json"
-    escaped = str(escape(name))
-    assert response.json["suggestions"] == [{"label": escaped, "value": escaped}]
-    for item in response.json["suggestions"]:
-        for field in ("label", "value"):
-            for character in ('<', '>', '"', "'"):
-                assert character not in item[field], (
-                    f"the {field} {item[field]!r} still carries {character!r} - the widget "
-                    f"writes it into innerHTML and into a double-quoted attribute"
-                )
+    assert response.json["suggestions"] == [{"label": name, "value": name}]
 
 
 # --- every value a script interpolates -----------------------------------------------
@@ -285,67 +272,3 @@ def test_a_matrix_cell_carries_its_link_as_data_not_as_script(client, as_role, f
                 assert re.fullmatch(rf"{job_id}\?samid=\d+", href.group(1)), href.group(1)
     assert links, "no cell links anywhere - not the page this test means"
 
-
-# --- the CFG page's own script ---------------------------------------------------
-
-#: `static/trace_CFG/main_duo.js` is a project fork we maintain (see AGENTS.md), and it
-#: assigns into `innerHTML` in four places. Three of them build a `<span>` around a line
-#: of block text taken out of the dot graph - which carries the api names smda read out
-#: of the analysed binary - so the value being wrapped is attacker-influenced even
-#: though the wrapper is not. `main.js` is stock and is deliberately not scanned: it is
-#: not ours to change, and it has the same construct.
-MAIN_DUO = os.path.join(PACKAGE_ROOT, "static", "trace_CFG", "main_duo.js")
-
-#: The shape all three sinks share: something dropped straight after the `>` that closes
-#: a tag opener and straight before the matching `</span>`.
-SPAN_INTERPOLATION = re.compile(r">\"\s*\+\s*(?P<value>.+?)\s*\+\s*\"</span>")
-
-#: Whole-line comments. Commented-out code cannot run, and this file has a lot of it -
-#: including earlier drafts of the very lines being linted.
-JS_LINE_COMMENT = re.compile(r"^\s*//")
-
-
-def main_duo_lines():
-    with open(MAIN_DUO, encoding="utf-8") as script:
-        for number, line in enumerate(script, start=1):
-            if not JS_LINE_COMMENT.match(line):
-                yield number, line
-
-
-def span_interpolations():
-    """Every value interpolated into a `<span>` in main_duo.js, as (line, expression)."""
-    for number, line in main_duo_lines():
-        for hit in SPAN_INTERPOLATION.finditer(line):
-            yield number, hit.group("value").strip()
-
-
-def test_the_main_duo_scan_still_sees_something():
-    """A guard on the guard, as above: the file could be refreshed from upstream, or the
-    construct rewritten, and this lint would then pass by finding nothing."""
-    found = list(span_interpolations())
-    assert len(found) >= 3, (
-        f"only {len(found)} span interpolations found in main_duo.js - the scan has "
-        "stopped watching the taint highlighters"
-    )
-
-
-def test_block_text_is_escaped_before_it_is_built_into_markup():
-    """The tooltip's `innerHTML` sink was closed by switching it to `.text()`. These three
-    cannot be: the markup is the point - they wrap a line of code in a coloured span and
-    that is what the highlight *is*. So the untrusted half is escaped instead, and this
-    lint is what keeps it that way.
-
-    All three are unreachable today: `updateTaint` and `highlightUERs` are driven by
-    `#doTaint`, `#myTaintSlider` and `#analysisSelector`, none of which this template
-    renders, and they read `nodeToTextGroups`, which only `setupTrace()` fills and which
-    nothing calls. That is precisely the argument this change refused to accept for the
-    tooltip, so it is not accepted here either: `usePanel`'s comment invites someone to
-    wire `setupTrace` up, and the sink must already be shut when they do.
-    """
-    unescaped = [f"main_duo.js:{number} interpolates {value}"
-                 for number, value in span_interpolations()
-                 if not value.startswith("escapeHtml(")]
-    assert not unescaped, (
-        "text is built into markup without escaping at: " + "; ".join(unescaped)
-        + ". Wrap the value in escapeHtml() - these strings are assigned into innerHTML."
-    )

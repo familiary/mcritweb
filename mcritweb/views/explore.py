@@ -422,11 +422,10 @@ def family_names():
     A backend that cannot answer costs the suggestions, not the modal - the field is a
     free-text input and stays usable without them.
 
-    Answers `{label, value}` pairs rather than bare names, escaped by
-    `mcritweb.autocomplete.autocomplete_items`. This is the only way family names reach
-    the type-ahead, and the vendored autocomplete.js renders every suggestion through
-    innerHTML, so escaping here is what keeps a family name from executing (#168).
-    `jsonify` protects the transport, not the sink.
+    Answers `{label, value}` pairs rather than bare names, built by
+    `mcritweb.autocomplete.autocomplete_items`. The names are raw strings: autocomplete.js
+    renders each suggestion with `textContent`, so a family name never becomes markup
+    (#368).
     """
     query = request.args.get('q', "")
     client = get_client()

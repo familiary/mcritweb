@@ -1,31 +1,10 @@
 #!/usr/bin/python
-"""The family-name type-ahead renders suggestions as HTML, so its data must be escaped.
+"""The family-name type-ahead renders a family name as text, never as markup.
 
-`static/autocomplete.js` is vendored third-party code - byte-for-byte upstream
-`gch1p/bootstrap-5-autocomplete` at 5ce977959b12, see AGENTS.md. Its `createItem`
-builds each suggestion by interpolating the label and the value into an HTML string,
-and `ce()` assigns that string to `innerHTML`. A family name is chosen by whoever
-submits or renames a family, so a name that *is* markup becomes script the moment
-someone opens the edit-family/edit-sample modal or the submit form and types a
-matching character. Two sinks, not one: the button's text content, and the
-`data-label`/`data-value` attributes the same value is interpolated into unescaped.
-
-`jsonify` in `explore.family_names` protects the transport - the name reaches the
-browser as a correct JSON string - and that is all it protects. The sink is in
-JavaScript, one `innerHTML` further on, and issue #85's ratchet in
-`testScriptEscaping.py` does not reach it. AGENTS.md forbids patching a vendored
-asset, so the escaping is done where the data is built: the endpoint, which since #192
-is the only way names reach the widget, hands it names that are already HTML-escaped.
-
-That fix has a known, bounded cost, pinned below by
-`test_the_highlighter_severs_an_entity` rather than left to a comment nobody rereads:
-the widget slices the *escaped* label at offsets it measured in that same escaped
-string, so a lookup straddling an entity splits it and the suggestion renders as
-`R&amp;D` instead of `R&D`. Display only - the label is escaped either way, and
-`data-label` still round-trips to the original - and it cannot be fixed from the call
-site, because `item.label` (`autocomplete.js:110`) is the single value the matcher
-(`:114`), the highlight index (`:70-72`), the rendered slices (`:75-77`) and the
-attribute (`:90`) all read. See AGENTS.md for the full argument.
+`static/autocomplete.js` builds each suggestion with `createElement`, `textContent` and
+`setAttribute` (#368), so a name that *is* markup stays text. Before that it assigned an
+HTML string to `innerHTML` and the endpoint pre-escaped the names (#168, #85), which
+displayed `R&amp;D` for a family named `R&D`; the names are raw strings now.
 
 Five tests, deliberately not redundant:
 
@@ -45,7 +24,7 @@ shut. Two payloads at once - one that opens a tag, one that breaks out of the
 `data-label` attribute - and it asserts neither ran, both still read as text, the
 prefix is still highlighted, and selecting one puts the *unescaped* name in the field.
 
-`test_the_highlighter_severs_an_entity` is the honest record of the cost above.
+`test_the_highlighter_keeps_an_entity_whole` pins that a name with `&` renders as typed.
 
 `test_the_drop_overlay_suggests_without_doubling_the_modal_widgets` covers the page
 that runs the fetching partial twice since #192 - once for its edit modals, once for
@@ -515,21 +494,9 @@ def test_a_family_name_cannot_execute_in_the_type_ahead(app, poisoned_backend, l
     )
 
 
-def test_the_highlighter_severs_an_entity(app, poisoned_backend, live_url, make_user):
-    """The documented cost of escaping at the call site, pinned so it stays measured.
-
-    `autocomplete.js:70-77` finds the lookup in the escaped label and slices that same
-    escaped string at the offsets it found, injecting the highlight `<span>` between
-    them. A lookup ending inside an entity therefore cuts the entity in half, and the
-    two fragments render as the literal `&amp;` rather than as `&`.
-
-    Everything that matters for security still holds and is asserted here; only the
-    visible text is wrong, and only for a name containing one of the five escaped
-    characters. It cannot be fixed from the call site - `item.label` is one value, and
-    the matcher, the highlighter and the attribute all read it - so it is recorded
-    rather than argued away in a comment. If the severing ever stops, this test says
-    so, and the caveat in AGENTS.md needs deleting with it.
-    """
+def test_the_highlighter_keeps_an_entity_whole(app, poisoned_backend, live_url, make_user):
+    """Suggestions are built from text nodes since #368, so a name containing a character
+    that used to be HTML-escaped renders as typed, and a lookup ending on it matches."""
     sync_api = pytest.importorskip("playwright.sync_api")
     user_id = make_user("admin")
     rendered = drive_type_ahead(
@@ -546,13 +513,10 @@ def test_the_highlighter_severs_an_entity(app, poisoned_backend, live_url, make_
         f"selecting must still yield the original name - got {rendered['selected']!r}"
     )
 
-    assert ENTITY_NAME not in rendered["texts"], (
-        "the highlighter no longer severs entities - the widget was replaced or "
-        "patched, so drop this test and the caveat in AGENTS.md"
+    assert ENTITY_NAME in rendered["texts"], (
+        f"expected the name to render as typed - got {rendered['texts']}"
     )
-    assert "R&amp;D" in rendered["texts"], (
-        f"expected the severed entity to render literally - got {rendered['texts']}"
-    )
+    assert "R&amp;D" not in rendered["texts"]
 
 
 #: How many widgets each family field on a page carries. The vendored widget inserts

@@ -38,6 +38,8 @@ TIMEOUT_MS = 30000
 RECORD_VIOLATIONS = """
 window.cspViolations = [];
 document.addEventListener("securitypolicyviolation", function (event) {
+  // Trusted Types are report-only (#368); any other report-only policy still counts
+  if (event.disposition === "report" && event.violatedDirective === "require-trusted-types-for") { return; }
   window.cspViolations.push(event.violatedDirective + " " + event.blockedURI + " " + (event.sample || "")
     + " at " + event.sourceFile + ":" + event.lineNumber);
 });

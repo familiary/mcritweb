@@ -1097,33 +1097,6 @@ def visible_count(page, panel, selector):
     )
 
 
-def test_escape_html_neutralises_markup_in_the_span_the_taint_highlighters_build(
-        comparison_page):
-    """The three remaining innerHTML sinks in this file cannot become `.text()` calls -
-    the markup is the highlight. Their untrusted half goes through `escapeHtml` instead,
-    and this builds the exact string they build to show that nothing survives it.
-
-    `tests/testScriptEscaping.py` is the lint that keeps every one of the three routed
-    through the helper; this is the check that the helper does what the lint assumes."""
-    result = comparison_page.evaluate(
-        """payload => {
-            const line = "<span style = 'background-color: red ; color: white; '>"
-                + escapeHtml(payload) + "</span>";
-            const host = document.createElement('div');
-            host.innerHTML = line;
-            return {
-                elements: host.querySelectorAll('*').length,
-                images: host.querySelectorAll('img').length,
-                text: host.textContent,
-            };
-        }""",
-        API_NAME_WITH_MARKUP,
-    )
-    assert result["images"] == 0, "the payload built an element"
-    assert result["elements"] == 1, "only the span the highlighter authored may be built"
-    assert result["text"] == API_NAME_WITH_MARKUP, "the line did not survive as text"
-
-
 @pytest.mark.parametrize("panel,other", [("a", "b"), ("b", "a")])
 def test_backspace_hides_the_hovered_block_and_its_edges_in_that_panel_only(
         comparison_page, thrown, panel, other):

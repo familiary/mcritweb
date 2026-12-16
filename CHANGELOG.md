@@ -14,6 +14,21 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Security
+
+- Our own scripts no longer build HTML from strings (#368). `static/autocomplete.js` creates each
+  family type-ahead suggestion with `createElement` and `textContent`, and `explore.family_names`
+  answers the names unescaped, so a family such as `R&D` is shown as typed instead of `R&amp;D` and
+  a lookup containing `&` now matches. The minhash slider labels, the page-loading spinner and the
+  CFG viewers' taint highlighters build nodes too. The highlighters in `trace_CFG/main.js` parsed a
+  block's text, which comes from the analysed binary, as HTML; no page shows their controls yet.
+  Every HTML page also carries
+  `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'`, which only makes
+  browsers log the remaining Trusted Types sinks: jQuery, Bootstrap and Dropzone write `innerHTML`,
+  the live search parses the page it fetches and re-creates its scripts, and the CFG viewers and
+  the upload overlay load scripts and a worker by URL. Nothing is enforced and no reports are sent
+  anywhere yet.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

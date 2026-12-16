@@ -46,10 +46,8 @@ whenReady(function () {
                             if (request !== pending) {
                                 return;
                             }
-                            // already {label, value}, and already escaped: the
-                            // endpoint builds them with mcritweb.autocomplete,
-                            // because this widget renders a suggestion through
-                            // innerHTML. See #168.
+                            // already {label, value}, as raw strings: the widget
+                            // renders them with textContent. See #368.
                             completer.setData(data.suggestions || []);
                         })
                         // an aborted request, an expired session answering with the

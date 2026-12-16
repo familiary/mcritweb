@@ -1094,9 +1094,9 @@ var fnManip = (function(myExport){
       var xPosition = pos[0]; 
       var yPosition = pos[1];
 
-      var text = "";
+      var tooltipLines = [];
       thisNode.selectAll("text tspan").each(function(){
-        text+=d3.select(this).text() + "<br/>";
+        tooltipLines.push(d3.select(this).text());
       });
 
       var width = rect.node().getBBox().width;
@@ -1107,7 +1107,9 @@ var fnManip = (function(myExport){
         .style("top", yPosition + "px")
         .style("width", function(){return (width*1.25) + "px"})
         .select("#value")
-        .node().innerHTML = text;
+        .node().replaceChildren(...tooltipLines.flatMap(function(line){
+          return [document.createTextNode(line), document.createElement("br")];
+        }));
         // .text(text);
 
       //Show the tooltip
