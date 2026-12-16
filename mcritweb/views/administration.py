@@ -9,6 +9,8 @@ from mcritweb.compression import no_store, uncompressed
 from mcritweb.db import THEMES, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken
 from mcritweb.views.authentication import (
     KNOWN_ROLES,
+    MIN_PASSWORD_LENGTH,
+    PASSWORD_TOO_SHORT,
     SHOW_APITOKEN_NOW,
     TOO_MANY_ATTEMPTS,
     _throttled,
@@ -89,6 +91,8 @@ def change_password():
     # as registration asks: an empty password would sign in with an empty password field
     if not new_password:
         error_msg = 'Password is required.'
+    elif len(new_password) < MIN_PASSWORD_LENGTH:
+        error_msg = PASSWORD_TOO_SHORT
     elif not new_password == request.form['inputPassword4']:
         error_msg = 'The entered passwords do not match!'
     elif _throttled(user_info.username):

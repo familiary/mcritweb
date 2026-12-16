@@ -24,6 +24,10 @@ KNOWN_ROLES = ('pending', 'visitor', 'contributor', 'admin')
 
 #: One message for both halves of a failed login. Saying which half was wrong tells an
 #: unauthenticated caller whether an account exists, one request at a time. See #101.
+#: The shortest password registration and a password change accept. Sign-in is not held to it:
+#: an account whose password predates the rule keeps working until the password is changed.
+MIN_PASSWORD_LENGTH = 8
+PASSWORD_TOO_SHORT = f'Password must be at least {MIN_PASSWORD_LENGTH} characters.'
 LOGIN_FAILED = 'Incorrect username or password.'
 
 #: One message for a registration that did not produce an account. "That username is
@@ -232,6 +236,8 @@ def register():
             error = "Username is reserved."
         elif not password:
             error = 'Password is required.'
+        elif len(password) < MIN_PASSWORD_LENGTH:
+            error = PASSWORD_TOO_SHORT
         elif not password == request.form['inputPassword2']:
             error = 'The passwords do not match. No new user was created.'
         elif is_registration_token_required and server_info.registration_token != provided_registration_token:

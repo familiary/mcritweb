@@ -467,6 +467,10 @@ def create_app(test_config=None, instance_path=None):
     def colour_theme():
         return theme_context(getattr(g, "theme", db.NEW_THEME))
 
+    @app.context_processor
+    def password_rules():
+        return {'min_password_length': authentication.MIN_PASSWORD_LENGTH}
+
     @app.template_global()
     def join_hint_strings(list_of_strings):
         return "\n".join(sorted(list_of_strings))

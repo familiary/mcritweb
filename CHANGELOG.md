@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Registration and a password change now refuse a password shorter than 8 characters, and the
+  password fields carry `minlength` and an "At least 8 characters" hint. The sign-in page tells
+  someone who forgot their password to ask an administrator of the instance (#364). Existing short
+  passwords keep working until they are changed: sign-in is not held to the minimum.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
