@@ -302,7 +302,7 @@
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2" aria-labelledby="apitoken-heading" role="group">
         <span id="apitoken-value" class="apitoken-value font-monospace"></span>
         <span id="apitoken-copy" hidden>{{ clipboard_btn("") }}</span>
-        <button type="button" class="btn btn-outline-dark btn-sm" data-show-apitoken="{{ url_for('admin.show_apitoken') }}">Show token</button>
+        <button type="button" class="btn btn-outline-dark btn-sm" data-show-apitoken="{{ url_for('admin.show_apitoken') }}"{% if show_apitoken_now %} data-show-now{% endif %}>Show token</button>
         <form method="post" action="{{ url_for('admin.regenerate_apitoken') }}" class="d-inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="next" value="profile">
