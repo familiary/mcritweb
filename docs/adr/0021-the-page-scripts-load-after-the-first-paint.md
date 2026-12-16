@@ -32,7 +32,8 @@ started it three seconds after DOMContentLoaded, that does. It starts once.
   Called after that, it runs fn at once.
 - A DOMContentLoaded, load or pageshow listener, or `window.onload`, can run before the
   queue has, so it cannot call `$`, Bootstrap or anything else queued.
-  `js/ac_family_names.html`, the one listener that did, waits in whenReady.
+  The family-name autocomplete (`static/family_names.js`), the one listener that did, waits in
+  whenReady.
   `tests/testParseTimeScripts.py` counts such a listener as code that runs at once.
 - `csrfToken()` moves from `post_action.js` to base.html's first script: the CFG viewers
   call it from `window.onload`.
