@@ -680,6 +680,11 @@ def test_the_page_offers_the_dark_diagram_to_a_dark_page_only(client, as_theme, 
         images = [attrs for tag, attrs in children if tag == "img"]
         assert len(images) == 1, query
         img = images[0]
+        # always first: forced colours with a dark palette get the dark diagram (#379)
+        forced = sources.pop(0)
+        assert forced["media"] == "(forced-colors: active) and (prefers-color-scheme: dark)", query
+        assert forced["srcset"] == f"/data/diagrams/{SAMPLE_JOB}{suffix}.dark.png", query
+        children = [child for child in children if child[1] is not forced]
         # the <img> the page always had, whichever theme: its name, its box, its class
         assert img["src"] == f"/data/diagrams/{SAMPLE_JOB}{suffix}.png", query
         assert (img["width"], img["height"]) == (str(width), str(height)), query

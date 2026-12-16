@@ -793,6 +793,7 @@ def test_the_settings_form_offers_each_theme_and_checks_the_one_in_force(client,
 # --- 3. base.html for each theme ------------------------------------------------------------
 
 #: the three logos of the navbar: the light file each <img> falls back to, and the dark one
+FORCED_DARK_MEDIA = "(forced-colors: active) and (prefers-color-scheme: dark)"
 LOGOS = {
     "/static/d20_mcrit_cabaret.png": "/static/d20_mcrit_cabaret_dark.png",
     "/static/fkie_190x52.gif": "/static/fkie_190x52_dark.png",
@@ -888,10 +889,14 @@ def check_theme_on_the_page(page, theme):
         sources = [attrs for tag, attrs in picture if tag == "source"]
         images = [attrs for tag, attrs in picture if tag == "img"]
         assert len(images) == 1 and images[0]["src"] in LOGOS
+        # the first <source> is always the forced-colours one (#379), whatever the theme
+        assert sources[0]["media"] == FORCED_DARK_MEDIA
+        assert sources[0]["srcset"] == LOGOS[images[0]["src"]]
+        sources = sources[1:]
         if expected["media"] is None:
             assert sources == [], "a light page offers the dark logo, so it fetches it"
         else:
-            assert [tag for tag, _attrs in picture] == ["source", "img"], "the <source> has to come before the <img>"
+            assert [tag for tag, _attrs in picture] == ["source", "source", "img"], "the <source>s have to come before the <img>"
             assert sources[0]["media"] == expected["media"], "the logo and the stylesheet switch on different queries"
             assert sources[0]["srcset"] == LOGOS[images[0]["src"]]
     return document

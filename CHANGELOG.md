@@ -143,6 +143,10 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- In forced-colours mode (Windows high contrast) the navbar toggler and accordion chevrons are
+  drawn in `ButtonText` again, the loading spinner keeps its open ring, tooltips have a border, the
+  "Show Loop Boundaries" label keeps its colour, and a dark forced palette gets the dark logos
+  and diagrams whatever the account's theme (#379).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
