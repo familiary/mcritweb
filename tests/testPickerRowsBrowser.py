@@ -35,6 +35,18 @@ SCRIPT_TIMEOUT_MS = 20000
 #: where a click lands: a cell with no link in it, which would navigate away
 PLAIN_CELL = "td:not(:has(a))"
 
+#: the pages bind their row clicks from whenReady, once the scripts base.html queues after
+#: the first paint have run, which can be after the load event
+AFTER_THE_READY_HANDLERS = """() => new Promise((resolve, reject) => {
+    whenReady(() => resolve(true));
+    setTimeout(() => reject(new Error("the queued scripts did not run within 10 s")), 10000);
+})"""
+
+
+def open_page(page, url):
+    page.goto(url)
+    assert page.evaluate(AFTER_THE_READY_HANDLERS)
+
 
 @pytest.fixture
 def fake_mcrit(corpus_mcrit):
@@ -116,7 +128,7 @@ def painted(row, token):
 
 def test_compare_moves_the_chosen_row_by_class(browser_page, live_server):
     page = browser_page
-    page.goto(f"{live_server}/analyze/compare")
+    open_page(page, f"{live_server}/analyze/compare")
     rows = page.locator("tr.parent_table_sample")
     assert rows.count() >= 3
 
@@ -136,7 +148,7 @@ def test_compare_moves_the_chosen_row_by_class(browser_page, live_server):
 
 def test_compare_versus_moves_the_chosen_row_of_each_table_by_class(browser_page, live_server):
     page = browser_page
-    page.goto(f"{live_server}/analyze/compare_versus")
+    open_page(page, f"{live_server}/analyze/compare_versus")
     rows_a = page.locator("tr.parent_table_sample_a")
     rows_b = page.locator("tr.parent_table_sample_b")
 
@@ -154,7 +166,7 @@ def test_compare_versus_moves_the_chosen_row_of_each_table_by_class(browser_page
 def test_cross_compare_skips_a_selected_row_and_toggles_the_others(browser_page, live_server, fake_mcrit):
     page = browser_page
     selected, other, _ = first_ids(fake_mcrit)
-    page.goto(f"{live_server}/analyze/cross_compare?samples={selected}")
+    open_page(page, f"{live_server}/analyze/cross_compare?samples={selected}")
     chosen, plain = row_with_id(page, selected), row_with_id(page, other)
 
     assert "row-selected" in classes(chosen)
@@ -177,7 +189,7 @@ def test_cross_compare_skips_a_selected_row_and_toggles_the_others(browser_page,
 def test_unique_blocks_skips_a_selected_row_and_toggles_the_others(browser_page, live_server, fake_mcrit):
     page = browser_page
     selected, other, _ = first_ids(fake_mcrit)
-    page.goto(f"{live_server}/analyze/unique_blocks?samples={selected}")
+    open_page(page, f"{live_server}/analyze/unique_blocks?samples={selected}")
     chosen, plain = row_with_id(page, selected), row_with_id(page, other)
 
     assert "row-selected" in classes(chosen)
