@@ -58,10 +58,18 @@ Users
             <i class="fas fa-user-cog fa-xs"></i>
           </button>
           <div class="dropdown-menu">
+            {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
+            {% if not role_kept %}
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='pending') }}">Change role to admin</button>
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='pending') }}">Change role to contributor</button>
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='pending') }}">Change role to visitor</button>
+            {% endif %}
+            {% if not delete_kept %}
             <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='pending') }}">Delete User</button>
+            {% endif %}
+            {% if kept_note %}
+            <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
+            {% endif %}
           </div>
         </td>
         </tr>
@@ -93,9 +101,17 @@ Users
             <i class="fas fa-user-cog fa-xs"></i>
           </button>
           <div class="dropdown-menu">
+            {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
+            {% if not role_kept %}
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='contributors') }}">Change role to admin</button>
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='contributors') }}">Change role to visitor</button>
+            {% endif %}
+            {% if not delete_kept %}
             <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='contributors') }}">Delete User</button>
+            {% endif %}
+            {% if kept_note %}
+            <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
+            {% endif %}
           </div>
         </td>
         </tr>
@@ -127,9 +143,17 @@ Users
             <i class="fas fa-user-cog fa-xs"></i>
           </button>
           <div class="dropdown-menu">
+            {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
+            {% if not role_kept %}
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='admins') }}">Change role to contributor</button>
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='admins') }}">Change role to visitor</button>
+            {% endif %}
+            {% if not delete_kept %}
             <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='admins') }}">Delete User</button>
+            {% endif %}
+            {% if kept_note %}
+            <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
+            {% endif %}
           </div>
         </td>
         </tr>
@@ -161,6 +185,8 @@ Users
             <i class="fas fa-user-cog fa-xs"></i>
           </button>
           <div class="dropdown-menu">
+            {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
+            {% if not role_kept %}
             {% if user.role == 'pending' %}
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='all') }}">Change role to visitor</button>
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='all') }}">Change role to contributor</button>
@@ -178,7 +204,13 @@ Users
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='all') }}">Change role to contributor</button>
             <button type="button" class="dropdown-item" data-post="{{url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='all')}}">Change role to admin</button>
             {% endif %}
+            {% endif %}
+            {% if not delete_kept %}
             <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='all') }}">Delete User</button>
+            {% endif %}
+            {% if kept_note %}
+            <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
+            {% endif %}
           </div>
         </td>
         </tr>
@@ -210,9 +242,17 @@ Users
             <i class="fas fa-user-cog fa-xs"></i>
           </button>
           <div class="dropdown-menu">
+            {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
+            {% if not role_kept %}
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='visitors') }}">Change role to admin</button>
             <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='visitors') }}">Change role to contributor</button>
+            {% endif %}
+            {% if not delete_kept %}
             <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='visitors') }}">Delete User</button>
+            {% endif %}
+            {% if kept_note %}
+            <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
+            {% endif %}
           </div>
         </td>
         </tr>

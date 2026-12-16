@@ -49,16 +49,22 @@
      the order the calls were made. Only what a script does at once has to go through
      it. A function declaration that uses `$` in its body stays where it is, at the top
      level of its script, because the onclick= attributes call it by its global name.
-     It is defined above every other script so that all of them can call it, and it is
-     for them only: called after DOMContentLoaded it would wait for an event that has
-     already fired. See ADR-0018; tests/testParseTimeScripts.py fails on a `$` that
-     runs while the page parses. #}
-  <script>
+     It is defined above every other script so that all of them can call it. Called after
+     DOMContentLoaded (by a script live_search.js re-runs), it hands fn to jQuery at once:
+     the first DOMContentLoaded listener replaces it. readyState would not do, it is
+     "interactive" already while the deferred scripts still run.
+     See ADR-0018; tests/testParseTimeScripts.py fails on a `$` that runs while the page
+     parses. #}
+  <script nonce="{{ csp_nonce() }}">
     function whenReady(fn) {
       document.addEventListener("DOMContentLoaded", function () { jQuery(fn); });
     }
+    {# the first DOMContentLoaded listener, so it is in place for every later one #}
+    document.addEventListener("DOMContentLoaded", function () {
+      whenReady = function (fn) { jQuery(fn); };
+    });
   </script>
-  <script defer src="{{ url_for('static', filename='jquery.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='jquery.js') }}"></script>
   {# DataTables and jQuery UI used to be here: 623 KB of render-blocking JavaScript and
      41 KB of CSS, on every page, for two calls.
 
@@ -80,9 +86,10 @@
   {# `defer`: nothing below is called while the page parses. post_action.js and
      page_loading.js only listen for events, and every `new Autocomplete` waits for
      DOMContentLoaded. See issue #63. #}
-  <script defer src="{{ url_for('static', filename='post_action.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='page_loading.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='autocomplete.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='post_action.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='page_loading.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='status_message.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='autocomplete.js') }}"></script>
 
   {% if not suppress_dropzone_overlay and g.user and g.user.role != 'pending' %}
     {{ submit_or_query_dropzone_js(select_form_type=True, lazy=True) }}
@@ -92,7 +99,7 @@
   {# below the block, so that it runs after a page's own deferred jQuery plugins - see
      above. Its declarative behaviour and its jQuery plugins are in place before
      DOMContentLoaded, and so before any whenReady handler. #}
-  <script defer src="{{ url_for('static', filename='bootstrap-5.0.2-dist/js/bootstrap.bundle.min.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='bootstrap-5.0.2-dist/js/bootstrap.bundle.min.js') }}"></script>
   {# the dark palette and what it takes to bring the vendored widgets onto it. Linked last,
      so it wins over every stylesheet above at equal specificity, and only when the theme
      can be dark: under "system" its media query follows the browser's preference live #}
@@ -191,6 +198,11 @@
 </nav>
 
   </header>
+  {# The box of static/status_message.js, empty: it is filled in when that script has run. It is
+     here rather than added by the script because bootstrap's `legend + *` makes the browser
+     restyle the whole page for any element added to <body> or <main> after it loaded, which
+     on a 100 by 100 cross compare matrix took 300 ms. #}
+  <div class="status-message"></div>
   <main class="content">
       {% for category, message in get_flashed_messages(with_categories=true) %}
         {% if category == 'error' %}

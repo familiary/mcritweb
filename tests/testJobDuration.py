@@ -58,11 +58,11 @@ def job_table_row(page, label):
     <td valign="middle">Duration: </td><td valign="middle"> 0:00:00 </td>
 
     The label cell may carry markup of its own - a row whose meaning needs explaining
-    wraps it in a `hint--right` span - so the label is matched inside the cell rather
-    than as the whole of it.
+    wraps it in a `hint--right` span, followed by the hidden copy of the hint that
+    describes it - so the label is matched inside the cell rather than as the whole of it.
     """
     match = re.search(
-        r"<td valign=\"middle\"[^>]*>(?:<[^>]+>)?" + re.escape(label) + r": (?:</[^>]+>)?\s*</td>\s*<td valign=\"middle\"[^>]*>\s*(.*?)\s*</td>",
+        r"<td valign=\"middle\"[^>]*>(?:<[^>]+>)?" + re.escape(label) + r": (?:</[^>]+>)?(?:<span hidden[^>]*>[^<]*</span>)?\s*</td>\s*<td valign=\"middle\"[^>]*>\s*(.*?)\s*</td>",
         page,
         re.S,
     )

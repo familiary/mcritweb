@@ -1,14 +1,15 @@
 import json
 import sqlite3
 
-from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
-from mcritweb.compression import uncompressed
+from mcritweb.compression import no_store, uncompressed
 from mcritweb.db import THEMES, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken
 from mcritweb.views.authentication import (
     KNOWN_ROLES,
+    SHOW_APITOKEN_NOW,
     TOO_MANY_ATTEMPTS,
     _throttled,
     admin_required,
@@ -19,7 +20,7 @@ from mcritweb.views.authentication import (
 from mcritweb.views.client import backend_version, get_client
 from mcritweb.views.memo import clear_app_memos
 from mcritweb.views.params import parse_checkbox_post_param, parse_integer_post_param
-from mcritweb.views.utility import forget_server_probe, get_session_user_id, mcrit_server_required, no_store
+from mcritweb.views.utility import forget_server_probe, get_session_user_id, mcrit_server_required
 
 bp = Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -224,21 +225,27 @@ def regenerate_apitoken():
     # tab. The form names it, and only those two names are followed.
     if request.form.get('next') == 'profile':
         return redirect(url_for('authentication.profile') + '#developer')
+    # the settings page used to print the new token; it is not on the page any more, so
+    # the page asks for it as soon as it has loaded, this once. Only that page reads the
+    # mark, so it is not left behind for a later visit when the profile is where this goes
+    session[SHOW_APITOKEN_NOW] = True
     return redirect(url_for('authentication.settings'))
 
 @bp.route('/show_apitoken', methods=('POST',))
 @visitor_required
+@uncompressed
 @no_store
 def show_apitoken():
-    """The caller's API token, for the profile's "Show token" button.
+    """The caller's API token, for the "Show token" button of the settings page and of
+    the profile's API token tab.
 
-    The profile does not print it: a secret in a page is in every copy of that page, in
-    the browser's caches and in view-source, and it keeps the page from being compressed
-    once pages are. Only this answer carries it. POST only, so it is never fetched by a
-    link, an <img> or a prefetch, and it needs the CSRF token, so another site cannot
-    have a browser post here either. The user comes from the session, so it only ever
-    answers with the caller's own token. A visitor and up, as the API is: a pending
-    account has a token the API does not accept.
+    The settings page used to print it, which kept the whole page uncompressed and out of
+    every cache for a value most visits never look at; the profile never has. Only this
+    answer carries it. POST only, so it is never fetched by a link, an <img> or a
+    prefetch, and it needs the CSRF token, so another site cannot have a browser post
+    here either. The user comes from the session, so it only ever answers with the
+    caller's own token. A visitor and up, as the API is: a pending account has a token
+    the API does not accept.
     """
     return jsonify(apitoken=g.user.apitoken)
 
@@ -275,9 +282,23 @@ def users(tab = None):
     # nothing used to tell anyone about them - issue #250. The template marks the rows
     # and offers a regenerate-all action for the ones nobody has moved on yet.
     legacy_token_user_ids = {user_info.user_id for user_info in g.all_users if is_legacy_apitoken(user_info.apitoken)}
-    if tab is None:
-        return render_template("users.html", active='all', legacy_token_user_ids=legacy_token_user_ids)
-    return render_template("users.html", active=tab, legacy_token_user_ids=legacy_token_user_ids)
+    # the menu leaves out the role changes and the delete that db.change_role and
+    # db.delete_user would refuse, and says why instead
+    kept = {}
+    for user_info in g.all_users:
+        role_kept = db.why_role_kept(user_info.user_id)
+        delete_kept = db.why_account_kept(user_info.user_id)
+        if role_kept or delete_kept:
+            kept[user_info.user_id] = (role_kept, delete_kept, KEPT_NOTES.get(delete_kept or role_kept))
+    return render_template("users.html", active=tab or 'all', legacy_token_user_ids=legacy_token_user_ids, kept=kept)
+
+
+#: What the users page says in place of the actions db.KEPT_* leaves out.
+KEPT_NOTES = {
+    db.KEPT_ROOT: "The first account registered keeps its role and cannot be deleted.",
+    db.KEPT_LAST_ADMIN: "The only administrator keeps its role and cannot be deleted.",
+    db.KEPT_LAST_ACCOUNT: "The only account left cannot be deleted.",
+}
 
 
 def get_users():
@@ -338,6 +359,7 @@ def delete_user(user_id, tab = None):
 @bp.route('/server')
 @admin_required
 @uncompressed
+@no_store
 def server():
     server_info = db.get_server_info()
     operation_mode_str = "Multi-User" if server_info.operation_mode == "multi" else "Single-User"
@@ -350,10 +372,16 @@ def server():
 @bp.route('/change_server' , methods=('POST',))
 @admin_required
 @uncompressed
+@no_store
 def change_server():
     server_info = db.get_server_info()
     new_url = request.form.get('mcrit_server_url', '')
-    new_token = request.form.get('mcrit_server_token', '')
+    # the page never shows the token (AGENTS.md), so its field comes back empty unless a
+    # new one was typed: empty keeps the stored token, and removing it is a button of its own
+    if request.form.get('remove_server_token'):
+        new_token = ''
+    else:
+        new_token = request.form.get('mcrit_server_token', '') or server_info.server_token
     if server_info.url != new_url or server_info.server_token != new_token:
         server_info.url = new_url
         server_info.server_token = new_token

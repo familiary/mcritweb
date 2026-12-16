@@ -1,18 +1,22 @@
-// The profile's "Show token" button: fetches the account's API token and puts it on the
-// page, next to its copy button and into the example snippets.
+// The "Show token" button of the settings page and of the profile's API token tab: fetches
+// the account's API token and puts it on the page, next to its copy button and, on the
+// profile, into the example snippets (data-apitoken-slot).
 //
-// The page does not print the token: a secret in a page is in every copy of that page,
-// in the browser's caches and in view-source, and it would keep the page from being
-// compressed once pages are. Only the small answer of admin.show_apitoken carries it. It
-// is a POST with the CSRF token, which post_action.js's csrfToken() reads, so no other
-// site can make a browser ask for it.
+// The page used to print the token, a secret that is the same in every response, so it
+// could not be compressed (a BREACH attack reads such a secret out of a compressed
+// response's length) or cached. Only the small answer of admin.show_apitoken carries it
+// now. It is a POST with the CSRF token, which post_action.js's csrfToken() reads, so no
+// other site can make a browser ask for it. After a regenerate the page asks once on its
+// own (data-show-now), as the new token used to be on the page that followed.
 //
-// The script sits at the end of the page, after the elements it reads. It needs neither
-// jQuery nor Bootstrap.
-(function () {
+// Deferred from settings.html's style block, so it runs after post_action.js, which
+// base.html defers above that block; the profile loads it at the end of the page, after
+// the elements it reads. It needs neither jQuery nor Bootstrap.
+
+var mcritShowApitoken = (function () {
     var button = document.querySelector("[data-show-apitoken]");
     if (!button) {
-        return;
+        return null;
     }
     var value = document.getElementById("apitoken-value");
     var copy = document.getElementById("apitoken-copy");
@@ -40,7 +44,7 @@
         });
     }
 
-    function show() {
+    function show(pressed) {
         button.disabled = true;
         fetch(button.getAttribute("data-show-apitoken"), {
             method: "POST",
@@ -68,7 +72,9 @@
             button.hidden = true;
             say("API token shown.", false);
             // the button pressed is gone; the focus goes where the next step is
-            copyButton.focus();
+            if (pressed) {
+                copyButton.focus();
+            }
         }).catch(function () {
             forget();
             say(FAILED, true);
@@ -77,11 +83,17 @@
         });
     }
 
-    button.addEventListener("click", show);
+    button.addEventListener("click", function () {
+        show(true);
+    });
     // the page may be kept in the back/forward cache, and Back, after logout too, would
     // bring it back with the token on it
     window.addEventListener("pagehide", function () {
         forget();
         status.textContent = "";
     });
+    if (button.hasAttribute("data-show-now")) {
+        show(false);
+    }
+    return show;
 })();
