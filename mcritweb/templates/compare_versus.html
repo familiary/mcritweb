@@ -100,7 +100,20 @@ document.addEventListener("submit", function(eventObj) {
 
 function createJob() {
   var params = fetchState();
-  window.location.href="/analyze/compare/"+params.selected_a+"/"+params.selected_b+"?rematch="+params.rematch+"&minhashBandRange="+params.minhashBandRange;
+  var url = new URL({{ url_for('analyze.compare_vs', sample_id_a=0, sample_id_b=1)|tojson }}
+    .replace(/0\/1$/, encodeURIComponent(params.selected_a) + "/" + encodeURIComponent(params.selected_b)), window.location.href);
+  url.searchParams.set("minhashBandRange", params.minhashBandRange);
+  startJob(url, params.rematch);
+}
+
+{# A ticked "Force rematch" box is a POST with the CSRF token (post_action.js); a plain
+   GET never rematches (#369). The query string carries the parameters either way. #}
+function startJob(url, rematch) {
+  if (rematch && typeof postTo === "function") {
+    postTo(url.href, {"rematch": "true"});
+  } else {
+    window.location.href = url.href;
+  }
 }
 
 // the pagination and sort links call this from onclick=, which a click can reach before
@@ -173,7 +186,7 @@ function handleSliderChange(val) {
       </div>
       <div class="col-sm-2" id="minhashBandRange-currentSelection">&nbsp;{{ minhash_slider_mapping[request.args.get('minhashBandRange', '2')|int] }}</div>
       <div class="col-sm-4">
-        <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" oninput="handleSliderChange(this.value)"/>
+        <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" name="minhashBandRange" oninput="handleSliderChange(this.value)"/>
       </div>
     </div>
 </div>

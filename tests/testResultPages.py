@@ -1710,7 +1710,7 @@ def sortable_order(html):
     otherwise a drag starts from an order the user is not looking at."""
     block = re.search(r'id="sortable">(.*?)</ul>', html, re.S)
     assert block is not None, "the cross compare page has no drag-and-drop list"
-    return [item.split()[0] for item in re.findall(r"<li>(.*?)</li>", block.group(1), re.S)]
+    return [item.split()[0] for item in re.findall(r"<li[^>]*>(.*?)</li>", block.group(1), re.S)]
 
 
 def matrix_orders(html):
@@ -1759,6 +1759,15 @@ def assert_page_is_ordered(html, expected):
 def test_cross_compare_renders_in_the_requested_named_order(client, as_role, query, expected):
     as_role("visitor")
     assert_page_is_ordered(cross_compare_page(client, query), expected)
+
+
+def test_the_sortable_list_carries_sample_ids_for_changeorder(client, as_role):
+    """`changeorder()` reads `data-sample-id`, not the first word of the item's text (#369)."""
+    as_role("visitor")
+    html = cross_compare_page(client)
+    block = re.search(r'id="sortable">(.*?)</ul>', html, re.S).group(1)
+    assert re.findall(r'<li data-sample-id="(-?\d+)">', block) == sortable_order(html)
+    assert "split(' ')" not in html
 
 
 def test_the_reset_button_asks_for_the_page_without_an_order(client, as_role):

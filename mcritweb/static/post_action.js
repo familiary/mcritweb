@@ -17,7 +17,8 @@ function csrfToken() {
     return meta ? meta.getAttribute("content") : "";
 }
 
-function postTo(url) {
+// `fields` is an optional {name: value} object of further form fields to send.
+function postTo(url, fields) {
     var form = document.createElement("form");
     form.method = "post";
     form.action = url;
@@ -27,6 +28,14 @@ function postTo(url) {
     token.name = "csrf_token";
     token.value = csrfToken();
     form.appendChild(token);
+
+    Object.keys(fields || {}).forEach(function (name) {
+        var field = document.createElement("input");
+        field.type = "hidden";
+        field.name = name;
+        field.value = fields[name];
+        form.appendChild(field);
+    });
 
     document.body.appendChild(form);
     form.submit();

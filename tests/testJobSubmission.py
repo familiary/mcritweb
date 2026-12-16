@@ -81,14 +81,35 @@ def test_no_rematch_parameter_does_not_force_a_recalculation(client, as_role, fa
 
 
 @pytest.mark.parametrize("path, method", SUBMITTERS)
-def test_a_ticked_rematch_box_still_forces_a_recalculation(client, as_role, fake_mcrit, path, method):
-    """The opt-out has to keep working - it is the only way to redo a comparison."""
+def test_a_get_never_forces_a_recalculation(client, as_role, fake_mcrit, path, method):
+    """`?rematch=true` on a GET - history, a prefetch, a link scanner - must not queue
+    a fresh full match. Only a POST can (#369)."""
     as_role("visitor")
     separator = "&" if "?" in path else "?"
     client.get(f"{path}{separator}rematch=true")
 
     _, _, kwargs = call_to(fake_mcrit, method)
+    assert kwargs["force_recalculation"] is False
+
+
+@pytest.mark.parametrize("path, method", SUBMITTERS)
+def test_a_post_with_rematch_forces_a_recalculation(client, as_role, fake_mcrit, path, method):
+    """The opt-out has to keep working - it is the only way to redo a comparison."""
+    as_role("visitor")
+    response = client.post(path, data={"rematch": "true"})
+
+    assert response.status_code == 302
+    _, _, kwargs = call_to(fake_mcrit, method)
     assert kwargs["force_recalculation"] is True
+
+
+@pytest.mark.parametrize("path, method", SUBMITTERS)
+def test_a_post_without_rematch_does_not_force_a_recalculation(client, as_role, fake_mcrit, path, method):
+    as_role("visitor")
+    client.post(path, data={"rematch": "false"})
+
+    _, _, kwargs = call_to(fake_mcrit, method)
+    assert kwargs["force_recalculation"] is False
 
 
 @pytest.mark.parametrize("value, expected", [("false", False), ("true", True), (None, False)])

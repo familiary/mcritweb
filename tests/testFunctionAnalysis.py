@@ -15,7 +15,7 @@ land on that job's result filtered to this function.
 Reuse is the default on purpose. The backend deduplicates by descriptor and answers
 the job it already has unless the caller forces a recalculation (see issue #97 and
 tests/testJobSubmission.py), so clicking through a table of function rows costs one
-lookup per click rather than one full sample match. `?rematch=true` is the opt-out,
+lookup per click rather than one full sample match. a POST with `rematch=true` is the opt-out,
 the same contract `analyze.compare_all` offers.
 
 The corpus in tests/fixtures/ holds one captured 1-vs-N job, for sample 0, which is
@@ -161,13 +161,22 @@ def test_analyzing_a_function_reuses_an_existing_job_by_default(client, as_role,
         assert kwargs["force_recalculation"] is False
 
 
-def test_a_rematch_request_still_forces_a_recalculation(client, as_role, fake_mcrit):
+def test_a_rematch_post_still_forces_a_recalculation(client, as_role, fake_mcrit):
     """A job that predates a change to the corpus is stale, and this is the way out."""
+    as_role("visitor")
+    client.post(f"/analyze/compare_function/{FUNCTION_ID}", data={"rematch": "true"})
+
+    _name, _args, kwargs = calls_to(fake_mcrit, "requestMatchesForSample")[0]
+    assert kwargs["force_recalculation"] is True
+
+
+def test_a_rematch_get_does_not_force_a_recalculation(client, as_role, fake_mcrit):
+    """Any fetch of the URL - a prefetch, a scanner - must not queue a fresh match (#369)."""
     as_role("visitor")
     client.get(f"/analyze/compare_function/{FUNCTION_ID}?rematch=true")
 
     _name, _args, kwargs = calls_to(fake_mcrit, "requestMatchesForSample")[0]
-    assert kwargs["force_recalculation"] is True
+    assert kwargs["force_recalculation"] is False
 
 
 def test_a_repeated_request_reaches_the_backend_identically(client, as_role, fake_mcrit):

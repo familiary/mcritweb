@@ -14,6 +14,25 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- `?rematch=true` links no longer rematch (#369). Rematching is a POST with the CSRF token: the
+  1vsN, 1vs1 and cross compare pickers submit one when "Force rematch" is ticked, and
+  `analyze.compare_function` takes the same POST. A link that carries `rematch=true` only
+  pre-ticks the box on a picker page.
+
+### Fixed
+
+- A plain GET can no longer queue a fresh full match (#369). `analyze.compare_all`,
+  `analyze.compare_vs`, `analyze.compare_function` and `analyze.start_cross_compare` ignore
+  `rematch` on GET, so a `?rematch=true` link, a history replay, a prefetch or a link scanner
+  reuses the backend's cached job instead of recalculating. The URLs still work for cached
+  results and bookmarks.
+- The 1vsN, 1vs1, cross compare and unique blocks pickers build their job URLs from `url_for`
+  instead of hand-written `/analyze/...` strings, so they work under a URL prefix. The MinHash
+  slider has the name `minhashBandRange`, and the cross result's reorder reads the sample ids from
+  a `data-sample-id` attribute instead of splitting the text of each list item (#369).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
