@@ -251,7 +251,7 @@ Jobs
         // get the current image/form id
         var id = $(this).attr("id");
 
-        // say what the delete will remove
+        {# say what the delete will remove #}
         var what = "this job";
         if (id.indexOf("job_id_category_") === 0) {
             what = "all jobs in category " + id.replace("job_id_category_", "");
@@ -264,7 +264,7 @@ Jobs
         $('#jobDeleteModal').data('id', id).modal('show');
     });
 
-    // Bootstrap moves the focus to the modal itself; put it on Cancel
+    {# Bootstrap moves the focus to the modal itself; put it on Cancel #}
     $('#jobDeleteModal').on('shown.bs.modal', function() {
         $('#jobDeleteModal [data-bs-dismiss="modal"].btn-secondary').trigger('focus');
     });
