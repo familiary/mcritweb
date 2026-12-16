@@ -49,6 +49,22 @@ def parse_timestamp(value):
         return parsed.replace(tzinfo=datetime.UTC)
     raise ValueError(f"Not a stored timestamp: {value!r}")
 
+#: The colour themes a user can pick in Settings (#70). "system" follows the browser's
+#: light/dark preference; base.html turns the choice into the page's color-scheme and
+#: decides when static/theme-dark.css applies.
+THEMES = ("light", "dark", "system")
+#: An account that never picked one - every account from before #70, whose column is
+#: NULL - keeps the light pages it always had.
+DEFAULT_THEME = "light"
+#: What a new account starts on, and what a page nobody is signed in to follows: the
+#: browser's preference, so that a dark system gets dark pages without a trip to Settings.
+NEW_THEME = "system"
+
+
+def normalize_theme(theme):
+    """A stored or submitted theme, or the default for anything that is not one."""
+    return theme if theme in THEMES else DEFAULT_THEME
+
 #: Bytes of entropy behind a per-user API token. 32 gives a 64-character hex string.
 APITOKEN_BYTES = 32
 
@@ -60,16 +76,35 @@ def generate_apitoken():
     MD5's, so the tokens were never weak - but MD5 in an authentication path is a
     finding every auditor writes up, and there is no reason to keep it. See issue #100.
 
-    Tokens already issued stay valid: nothing validates their shape, and
-    `get_user_by_apitoken` matches on equality.
+    Tokens already issued stay valid - except that a deployment may retire the
+    pre-1.5.0 (32-character) ones with `ACCEPT_LEGACY_APITOKENS` (issue #250).
+    Nothing here validates a token's shape, and `get_user_by_apitoken` matches
+    on equality.
     """
     return secrets.token_hex(APITOKEN_BYTES)
 
 
+#: Pre-1.5.0 tokens were `md5(uuid4().bytes)` and are always 32 hex characters;
+#: tokens generated since are `secrets.token_hex(APITOKEN_BYTES)` and always 64.
+#: The length is therefore a reliable discriminator, so finding the old ones needs
+#: no migration and no extra column. See issue #250.
+LEGACY_APITOKEN_RE = re.compile(r"[0-9a-f]{32}")
+
+
+def is_legacy_apitoken(apitoken):
+    """True when `apitoken` has the pre-1.5.0 (32-character) shape.
+
+    The 'no login' placeholder a freshly inserted row carries and the tokens the
+    test fixtures invent do not match, so they are never reported as legacy.
+    """
+    return apitoken is not None and LEGACY_APITOKEN_RE.fullmatch(apitoken) is not None
+
+
 class UserInfo:
 
-    #: The columns of `user` a UserInfo carries besides its id, as attribute names.
-    COLUMNS = ("username", "password", "role", "registered", "last_login", "apitoken")
+    #: The columns of `user` a UserInfo carries besides its id, as attribute names. The
+    #: session generation is not among them: only endSessions writes it.
+    COLUMNS = ("username", "password", "role", "registered", "last_login", "apitoken", "theme")
 
     def __init__(self) -> None:
         self.user_id = None
@@ -80,6 +115,10 @@ class UserInfo:
         self.registered = None
         self.last_login = None
         self.apitoken = None
+        # a new account's; fromDb replaces it with the stored one
+        self.theme = NEW_THEME
+        # what the column starts at, see endSessions
+        self.session_generation = 0
         # the values the row had when it was read, see saveToDb
         self._stored = {}
 
@@ -103,6 +142,8 @@ class UserInfo:
             if record["last_login"] != "no login":
                 user_info.last_login = parse_timestamp(record["last_login"])
             user_info.apitoken = record["apitoken"]
+            user_info.theme = normalize_theme(record["theme"])
+            user_info.session_generation = record["session_generation"]
             user_info._stored = {column: getattr(user_info, column) for column in cls.COLUMNS}
         else:
             user_info = None
@@ -121,33 +162,50 @@ class UserInfo:
         saveLogin.
         """
         database = get_db()
-        if self.user_id is None or self.username != self._stored.get("username"):
-            # the UNIQUE column compares exactly, so "Alice" could sit next to "alice" in
-            # the approval list and on labels. A new name is refused the same way when it
-            # differs from someone else's only in case; names already stored are left alone
-            clash = database.execute(
-                "SELECT 1 FROM user WHERE username = ? COLLATE NOCASE AND id IS NOT ? LIMIT 1;",
-                (self.username, self.user_id),
-            ).fetchone()
-            if clash:
-                raise sqlite3.IntegrityError("UNIQUE constraint failed: user.username (ignoring case)")
-        if self.user_id is None:
-            database.execute(
-                "INSERT INTO user (username, password, role, registered, last_login, apitoken) VALUES (?,?,?,?,?,?)",
-                # formatted here rather than handed over as a datetime: sqlite3's
-                # implicit adapter is deprecated as of 3.12, and it wrote a value
-                # fromDb could not always read back. See issue #98.
-                (self.username, self.password, self.role, format_timestamp(utc_now()), 'no login', self.apitoken),
-            )
-        else:
-            for column in self.COLUMNS:
-                value = getattr(self, column)
-                if column in self._stored and value == self._stored[column]:
-                    continue
-                if isinstance(value, datetime.datetime):
-                    value = format_timestamp(value)
-                database.execute(f"UPDATE user SET {column} = ? WHERE id = ?;", (value, self.user_id))
-        database.commit()
+        began = False
+        try:
+            if self.user_id is None or self.username != self._stored.get("username"):
+                # the UNIQUE column compares exactly, so "Alice" could sit next to "alice" in
+                # the approval list and on labels. A new name is refused the same way when it
+                # differs from someone else's only in case; names already stored are left alone.
+                # Nothing but this lookup enforces that, and a lookup is not a lock: two
+                # registrations of "Eve" and "eve" could both find the name free before either
+                # was written. So the write lock is taken first and held until the commit
+                # below, unless the caller holds it already - first-user registration does.
+                began = not database.in_transaction
+                if began:
+                    database.execute("BEGIN IMMEDIATE;")
+                clash = database.execute(
+                    "SELECT 1 FROM user WHERE username = ? COLLATE NOCASE AND id IS NOT ? LIMIT 1;",
+                    (self.username, self.user_id),
+                ).fetchone()
+                if clash:
+                    raise sqlite3.IntegrityError("UNIQUE constraint failed: user.username (ignoring case)")
+            if self.user_id is None:
+                database.execute(
+                    "INSERT INTO user (username, password, role, registered, last_login, apitoken, theme) VALUES (?,?,?,?,?,?,?)",
+                    # formatted here rather than handed over as a datetime: sqlite3's
+                    # implicit adapter is deprecated as of 3.12, and it wrote a value
+                    # fromDb could not always read back. See issue #98.
+                    (self.username, self.password, self.role, format_timestamp(utc_now()), 'no login', self.apitoken,
+                     normalize_theme(self.theme)),
+                )
+            else:
+                for column in self.COLUMNS:
+                    value = getattr(self, column)
+                    if column in self._stored and value == self._stored[column]:
+                        continue
+                    if isinstance(value, datetime.datetime):
+                        value = format_timestamp(value)
+                    database.execute(f"UPDATE user SET {column} = ? WHERE id = ?;", (value, self.user_id))
+            database.commit()
+        except BaseException:
+            # a lock taken here is not left held by a write that failed, and what was
+            # written before the failure is not committed by the next write on this
+            # connection
+            if began:
+                database.rollback()
+            raise
 
     def saveLogin(self, verified_password=None):
         """Record a successful login: last_login, and - when login() moved the password
@@ -163,10 +221,27 @@ class UserInfo:
             database.execute("UPDATE user SET password = ? WHERE id = ? AND password = ?;",
                              (self.password, self.user_id, verified_password))
         database.commit()
-    
+
+    def endSessions(self):
+        """End every session of this account, wherever it is.
+
+        A session carries the generation it logged in under (see
+        authentication.password_mark), and this moves the account's on. Counted up in
+        the row rather than written from this copy, so two logouts at once cannot write
+        back the same number, or an older one that brings an ended session back.
+        """
+        database = get_db()
+        database.execute("UPDATE user SET session_generation = session_generation + 1 WHERE id = ?;", (self.user_id,))
+        database.commit()
+
     @property
     def registration_date(self):
         return self.registered.strftime("%Y-%m-%d")
+
+    @property
+    def is_root(self):
+        """Whether this is the account the instance keeps as its admin, see ROOT_USER_ID."""
+        return self.user_id == ROOT_USER_ID
     
 
 #: 3 to 20 letters, digits, dots and underscores, not starting or ending with a dot or an
@@ -239,6 +314,117 @@ def get_all_user_info():
         all_user_infos.append(UserInfo.fromDb(user_id=user["id"]))
     return all_user_infos
     
+
+#: The account the first registration creates, as an admin. change_user_role will not
+#: demote it and delete_user will not delete it, so the instance always has an admin,
+#: whichever of the others are demoted or deleted.
+ROOT_USER_ID = 1
+
+
+#: Why delete_user or change_role left an account as it was. Both return None when they
+#: did what was asked.
+KEPT_ROOT = "root"
+KEPT_LAST_ADMIN = "last admin"
+KEPT_LAST_ACCOUNT = "last account"
+GONE = "gone"
+
+
+def _why_kept(database, user_id, new_role=None):
+    """Why this account cannot be deleted (new_role None) or given new_role, or None.
+
+    The root account is meant to keep the instance an admin, but it is a convention about
+    one row's id: editing the database by hand can demote or remove it, and then the last
+    admin left must stay one. The last account left must stay too, whatever its role:
+    with the table empty, the next registration is the first user's and makes whoever
+    sends it an admin, with the server settings to fill in.
+    """
+    if user_id == ROOT_USER_ID:
+        return KEPT_ROOT
+    row = database.execute("SELECT role FROM user WHERE id = ?;", (user_id,)).fetchone()
+    if row is None:
+        return GONE
+    if new_role == "admin":
+        return None
+    others, other_admins = database.execute(
+        "SELECT COUNT(*), COALESCE(SUM(role = 'admin'), 0) FROM user WHERE id != ?;", (user_id,)
+    ).fetchone()
+    if row["role"] == "admin" and other_admins == 0:
+        return KEPT_LAST_ADMIN
+    if new_role is None and others == 0:
+        return KEPT_LAST_ACCOUNT
+    return None
+
+
+def why_account_kept(user_id):
+    """Why this account cannot be deleted, or None: what the settings page explains
+    instead of offering the form. delete_user asks again under the write lock."""
+    return _why_kept(get_db(), user_id)
+
+
+def why_role_kept(user_id):
+    """Why this account's role cannot be changed, or None: what the users page explains
+    instead of offering the role menu. change_role asks again under the write lock.
+
+    It asks about a change to a role other than admin. Only the root account is refused
+    a change to admin, and it is refused every change, so the answer holds for each role
+    the menu offers."""
+    return _why_kept(get_db(), user_id, new_role="visitor")
+
+
+def _under_write_lock(change):
+    """Run change(database) holding SQLite's write lock from its first read to the commit.
+
+    The checks in _why_kept count rows, and a count is not a lock: two admins deleting
+    themselves at once both found the other still there, and both went. BEGIN IMMEDIATE
+    makes the second wait until the first has committed, and then it counts again.
+    """
+    database = get_db()
+    began = not database.in_transaction
+    try:
+        if began:
+            database.execute("BEGIN IMMEDIATE;")
+        outcome = change(database)
+        database.commit()
+    except BaseException:
+        if began:
+            database.rollback()
+        raise
+    return outcome
+
+
+def delete_user(user_id):
+    """Delete an account and everything keyed to it, unless _why_kept says it must stay.
+
+    Returns None once it is deleted, else the reason it was kept. The password, the API
+    token and the theme are columns of the row, and with the row gone every session of the
+    account finds nobody to sign in. Jobs carry no owner (ADR-0007), so there are none to
+    delete or hand over. Both the admin's delete on the users page and a user's delete of
+    their own account come here.
+    """
+    def delete(database):
+        reason = _why_kept(database, user_id)
+        if reason is None:
+            database.execute("DELETE FROM user_filters WHERE user_id = ?;", (user_id,))
+            database.execute("DELETE FROM user_column_settings WHERE user_id = ?;", (user_id,))
+            database.execute("DELETE FROM user WHERE id = ?;", (user_id,))
+        return reason
+    return _under_write_lock(delete)
+
+
+def change_role(user_id, role):
+    """Give an account another role, unless that would take the last admin away.
+
+    Returns None once it is changed, else the reason it was kept, as delete_user does: the
+    users page's role menu could otherwise demote the one admin left, the admin's own
+    account included, and leave nobody to approve accounts or set the server.
+    """
+    def change(database):
+        reason = _why_kept(database, user_id, new_role=role)
+        if reason is None:
+            database.execute("UPDATE user SET role = ? WHERE id = ?;", (role, user_id))
+        return reason
+    return _under_write_lock(change)
+
 
 class ServerInfo:
 
@@ -679,11 +865,20 @@ class UserColumnSettings:
         database.commit()
 
 
+#: Seconds a connection waits on another one's lock before giving up with "database is
+#: locked". Passed as sqlite3's `timeout`, which is how Python installs SQLite's busy
+#: handler. 5 is also Python's default, so this changes nothing on its own - it is
+#: spelled out because two gunicorn workers with several threads each share this file,
+#: and the wait is part of how they do it rather than an accident of a default.
+DATABASE_TIMEOUT = 5.0
+
+
 def get_db():
     if 'db' not in g:
         g.db = sqlite3.connect(
             current_app.config['DATABASE'],
-            detect_types=sqlite3.PARSE_DECLTYPES
+            detect_types=sqlite3.PARSE_DECLTYPES,
+            timeout=DATABASE_TIMEOUT,
         )
         g.db.row_factory = sqlite3.Row
     return g.db
@@ -723,14 +918,52 @@ def init_app(app):
     app.cli.add_command(init_db_command)
 
 
+def enable_write_ahead_log(db):
+    """Switch the database file to WAL, and return the journal mode it ended up in.
+
+    In the default rollback-journal mode a write locks out every reader in every worker
+    until it commits, and a reader holds off a writer; with WAL, readers carry on
+    against the last commit while one writer appends. The mode is stored in the file,
+    so setting it once at startup covers every connection opened later.
+
+    SQLite does not refuse a mode it cannot use, it keeps the old one and answers with
+    that - ":memory:" says "memory". That is reported rather than raised: the app works
+    without WAL, it just serializes readers behind writers as it always has.
+
+    A database this process may not write is the one case it does raise for, since
+    the switch is a write: "attempt to write a readonly database". That is reported
+    too, so an instance whose mcritweb.sqlite is read-only starts and serves reads as
+    it did before WAL. Only that error, though - anything else SQLite raises here is a
+    database that is broken rather than read-only, and still stops the start.
+    """
+    try:
+        journal_mode = db.execute("PRAGMA journal_mode=WAL;").fetchone()[0]
+    except sqlite3.OperationalError as error:
+        # by the primary result code, so that the extended ones count too: a writable
+        # file in a read-only directory is SQLITE_READONLY_DIRECTORY, because the -wal
+        # file would have to be created beside it
+        if getattr(error, "sqlite_errorcode", 0) & 0xFF != sqlite3.SQLITE_READONLY:
+            raise
+        journal_mode = db.execute("PRAGMA journal_mode;").fetchone()[0]
+        print(f"SQLite kept journal_mode={journal_mode} instead of WAL, the database is read-only: {error}")
+        return journal_mode
+    if journal_mode.lower() != "wal":
+        print(f"SQLite kept journal_mode={journal_mode} instead of WAL, readers will wait for writers.")
+    return journal_mode
+
+
 def migrate(app_context):
     # custom connect since we are before app initialization
     db = sqlite3.connect(
             app_context.config['DATABASE'],
-            detect_types=sqlite3.PARSE_DECLTYPES
+            detect_types=sqlite3.PARSE_DECLTYPES,
+            timeout=DATABASE_TIMEOUT,
         )
     # close on every exit path, including the early return and any failing migration
     try:
+        # before the early return below, so a database `flask init-db` is about to
+        # create - it builds the app, and with it runs this, first - is in WAL too
+        enable_write_ahead_log(db)
         # check if DB was initialized before taking further action.
         try:
             db.execute('SELECT * FROM user').fetchone()
@@ -762,12 +995,34 @@ def migrate(app_context):
                 # the token itself is deliberately not printed: it authenticates its
                 # owner to /api, and this line goes to the container log
                 print(f"EXECUTED MIGRATION: ADD APITOKEN TO USER_ID {user_id} FROM TABLE USER")
+        # since logout ends every session of the account (#284), users have a session
+        # generation; every existing row starts at 0
+        if "session_generation" not in user_table_columns:
+            try:
+                db.execute('ALTER TABLE user ADD session_generation INTEGER NOT NULL DEFAULT 0')
+                print("EXECUTED MIGRATION: ADD SESSION_GENERATION TO TABLE USER")
+            except sqlite3.OperationalError:
+                # gunicorn workers each run this on start, so another one may have added
+                # the column between the read above and this ALTER
+                if "session_generation" not in [x[0] for x in db.execute('SELECT * FROM user').description]:
+                    raise
         # since version v1.2.10, we have an additional server_token field, ensure it exists (empty)
         server_table_columns = list(map(lambda x: x[0], db.execute('SELECT * FROM server').description))
         if "server_token" not in server_table_columns:
             db.execute('ALTER TABLE server ADD server_token VARCHAR')
             db.execute("UPDATE server SET server_token = ?;", ("",))
             print("EXECUTED MIGRATION: ADD SERVER_TOKEN TO TABLE SERVER")
+        # since #70, users pick a colour theme, ensure the column exists. It stays NULL
+        # for existing accounts, which UserInfo reads as DEFAULT_THEME.
+        if "theme" not in user_table_columns:
+            try:
+                db.execute('ALTER TABLE user ADD theme VARCHAR')
+                print("EXECUTED MIGRATION: ADD THEME TO TABLE USER")
+            except sqlite3.OperationalError:
+                # gunicorn workers each run this on start, so another one may have added
+                # the column between the read above and this ALTER
+                if "theme" not in [x[0] for x in db.execute('SELECT * FROM user').description]:
+                    raise
         # since version v1.4.0, we have user_column_settings, ensure table exists
         try:
             db.execute('SELECT * FROM user_column_settings').fetchone()

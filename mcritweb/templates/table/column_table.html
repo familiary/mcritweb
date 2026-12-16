@@ -1,6 +1,8 @@
-{% from 'table/links.html' import format_pichash, format_function_id, format_family_name, format_family_id, format_sample_id, format_sha_short_clipboard, clipboard_btn %}
+{% from 'table/links.html' import format_pichash, format_function_id, format_family_name, format_family_id, format_sample_id, format_sha_short_clipboard, sha256_provenance, clipboard_btn %}
 
 {% macro sample_column_table()%}
+  {# `show_sha256_provenance=true` adds where each sample's sha256 comes from to its SHA256 cell
+     (familiary/mcrit#270). Off by default: only the sample page asks for it. #}
   {# A query is matched without being stored, so it has no family, version, component
      or library flag - the backend sends those back empty and rendering them anyway
      presented the queried binary as a member of family 0, captioned "Unnamed" (#40).
@@ -13,7 +15,7 @@
     {% if name_and_sample[1].sample_id is not none and name_and_sample[1].sample_id >= 0 %}{% set identity.is_stored = true %}{% endif %}
   {% endfor %}
   <table class="table table-hover">
-    <thead class="thead-light">
+    <thead class="table-light">
       <tr>
         <th scope="col">Field</th>
         {% for name_and_sample in varargs %}
@@ -39,7 +41,7 @@
           <td valign="middle">
             {{ name_and_sample[1].version or "-" }} | 
             {{ name_and_sample[1].component or "-" }} | 
-            <i {% if name_and_sample[1].is_library %} style="color:green;" class="fa-solid fa-square-check" {% else %} style="color:darkred;" class="fa-solid fa-times-circle" {% endif %}></i></td>
+            <i {% if name_and_sample[1].is_library %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
           {% else %}
           {# a query has none of these; an empty cell keeps the row aligned without
              claiming the queried binary is not a library, which we do not know #}
@@ -51,7 +53,7 @@
       <tr>
         <td valign="middle">SHA256 | Filename: </td>
         {% for name_and_sample in varargs %}
-          <td valign="middle">{{ format_sha_short_clipboard(name_and_sample[1].sha256) }} | {{ name_and_sample[1].getShortFilename() or "-" }} {{ clipboard_btn(name_and_sample[1].filename) }}</td>
+          <td valign="middle">{{ format_sha_short_clipboard(name_and_sample[1].sha256) }} | {{ name_and_sample[1].getShortFilename() or "-" }} {{ clipboard_btn(name_and_sample[1].filename) }}{% if kwargs.show_sha256_provenance %}{{ sha256_provenance(name_and_sample[1]|getattr("sha256_verified", none)) }}{% endif %}</td>
         {% endfor %}
       </tr>
       <tr>
@@ -89,7 +91,7 @@
 
 {% macro function_column_table()%}
   <table class="table table-hover">
-    <thead class="thead-light">
+    <thead class="table-light">
       <tr>
         <th scope="col">Field</th>
         {% for name_fe_se_ph in varargs %}
@@ -139,7 +141,7 @@
           {% for label_entry in name_fe_se_ph[1].function_labels|sort(attribute='timestamp', reverse=True) %}
             <p>
               {{ label_entry.function_label }}<br />
-              <span style="font-size: 0.7em; color: #6c757d;">
+              <span style="font-size: 0.7em; color: var(--text-muted);">
                 {{ label_entry.username }} | {{ label_entry.timestamp }}
               </span>
             </p>
@@ -184,12 +186,12 @@
         {% for name_fe_se_ph in varargs %}
           <td valign="middle">
             {% if name_fe_se_ph[1].minhash|length > 0 %}
-              <i style="color:green;" class="fa-solid fa-square-check" title="MinHash available"></i>
+              <i style="color: var(--status-yes);" class="fa-solid fa-square-check" title="MinHash available"></i>
               <span class="font-monospace">{{ name_fe_se_ph[1].minhash.hex()[:16] }}&hellip;</span> {{ clipboard_btn(name_fe_se_ph[1].minhash.hex()) }}
               ({{ name_fe_se_ph[1].minhash|length // 4 }} x 32 bit)
             {% else %}
-              <i style="color:darkred;" class="fa-solid fa-times-circle" title="No MinHash"></i> not calculated
-              <span style="font-size: 0.8em; color: #6c757d;">(too small to be minhashed, or the MinHash job has not run yet)</span>
+              <i style="color: var(--status-no);" class="fa-solid fa-times-circle" title="No MinHash"></i> not calculated
+              <span style="font-size: 0.8em; color: var(--text-muted);">(too small to be minhashed, or the MinHash job has not run yet)</span>
             {% endif %}
           </td>
         {% endfor %}
@@ -201,7 +203,7 @@
 
 
 
-{% macro job_column_table(job_info, show_created=True, show_started=True, show_finished=True, show_progress=False, show_duration=True, progress_id=None) %}
+{% macro job_column_table(job_info, show_created=True, show_started=True, show_finished=True, show_progress=False, show_duration=True, child_progress=None, child_jobs=None, progress_id=None) %}
   <table class="table table-hover">
     <tbody>
       <tr>
@@ -209,7 +211,18 @@
         {# the readable form; the RPC call the queue recorded stays reachable as the tooltip (issue #40).
            It reaches the job overview and every result page through this macro, and a long one
            widens the page the way the raw string did, so it keeps the wrapping class (issue #41). #}
-        <td valign="middle" class="job-description" title="{{ job_info.parameters }}">{{ job_info|job_task }}</td>
+        {% set folded_ids = job_info|folded_sample_ids %}
+        <td valign="middle" class="job-description" title="{{ job_info.parameters }}">
+          {%- if folded_ids -%}
+            {#- a unique blocks job's samples, folded into ranges or a count: the line opens into
+                every one of them, since touch and the keyboard cannot reach a title (issue #300) -#}
+            <details><summary>{{ job_info|job_task }}</summary>
+              {%- for sample_id in folded_ids %}{% if sample_id is integer %}{{ format_sample_id(sample_id) }}{% else %}{{ sample_id }}{% endif %}{{ ", " if not loop.last }}{% endfor -%}
+            </details>
+          {%- else -%}
+            {{ job_info|job_task }}
+          {%- endif -%}
+        </td>
       </tr>
       {# the band setting is already in the Task row above, but only as an unlabelled
          trailing number - getMatchesForSample(0, 2) reads like a second sample id.
@@ -263,7 +276,7 @@
             {% if job_info.finished_at %}
               {{ job_info.finished_at|date_time }}
             {% elif job_info.is_failed %}
-              Failed</td>
+              Failed
             {% else %}
               This job hasn't finished yet
             {% endif %}
@@ -284,14 +297,64 @@
           </td>
         </tr>
       {% endif %}
+      {# a job waiting on dependencies only starts once they are done, so its own
+         duration says nothing about them - see data.total_duration. Deliberately
+         outside show_duration: the pages that switch the duration row off do so
+         because an unfinished job has none, which is exactly when this row is the
+         only elapsed time there is. #}
+      {% set job_total_duration = job_info|total_duration(child_jobs) %}
+      {% if job_total_duration is not none %}
+        <tr>
+          {% if job_info.finished_at %}
+            {% set total_duration_explained = "Measured from when this job was queued. A job that fans out is queued just after the children it waits on, so this is a lower bound by that enqueue interval - 10ms for five children." %}
+            {# focusable, so that its tooltip shows for the keyboard as well, and described by
+               the same text for a screen reader, as in matching_statistics_table.html #}
+            <td valign="middle"><span class="hint--right" tabindex="0" aria-describedby="total-duration-explained" data-hint="{{ total_duration_explained }}">Total (since queued): </span><span hidden id="total-duration-explained">{{ total_duration_explained }}</span></td>
+            <td valign="middle">{{ job_total_duration }}</td>
+          {% else %}
+            {% set total_duration_explained = "Measured from when this job was queued to the latest time the backend recorded on it or its sub-jobs, since the backend's clock need not be this server's. From there it counts on in the browser, so it is a lower bound." %}
+            {# focusable and described, as above #}
+            <td valign="middle"><span class="hint--right" tabindex="0" aria-describedby="total-duration-explained" data-hint="{{ total_duration_explained }}">Total (since queued): </span><span hidden id="total-duration-explained">{{ total_duration_explained }}</span></td>
+            <td valign="middle"><span data-elapsed-seconds="{{ job_total_duration.total_seconds()|int }}">{{ job_total_duration }}</span> and counting</td>
+          {% endif %}
+        </tr>
+        {% if not job_info.finished_at %}
+          <script nonce="{{ csp_nonce() }}">
+            (function () {
+              // counts on from what the page was rendered with, in the format Python
+              // gives a timedelta: "0:01:30", "1 day, 2:03:04"
+              const cell = document.querySelector("[data-elapsed-seconds]");
+              const rendered = Number(cell.dataset.elapsedSeconds);
+              const loaded = Date.now();
+              function two(n) { return String(n).padStart(2, "0"); }
+              window.setInterval(function () {
+                const total = rendered + Math.floor((Date.now() - loaded) / 1000);
+                const days = Math.floor(total / 86400);
+                const rest = total % 86400;
+                const clock = Math.floor(rest / 3600) + ":" + two(Math.floor(rest % 3600 / 60)) + ":" + two(rest % 60);
+                cell.textContent = days ? days + (days === 1 ? " day, " : " days, ") + clock : clock;
+              }, 1000);
+            })();
+          </script>
+        {% endif %}
+      {% endif %}
       {% if show_progress %}
         <tr>
           <td valign="middle">Progress: </td>
-          <td valign="middle"{% if progress_id %} id="{{ progress_id }}"{% endif %}>
+          {# the flag tells the overview's polling script that the number here is the
+             dependencies' average, which it takes from data.job_status's
+             dependency_progress rather than from the job's own progress #}
+          <td valign="middle"{% if progress_id %} id="{{ progress_id }}"{% endif %}{% if child_progress is not none and not job_info.finished_at %} data-progress-of="dependencies"{% endif %}>
             {% if job_info.finished_at %}
               <a href="{{ url_for('data.result', job_id=job_info.job_id ) }}">Results available</a>
             {% else %}
-              {% if job_info.started_at %}
+              {%- if child_progress is not none %}
+                {# a job waiting on dependencies has not started, so its own counter reads
+                   0 for the entire time the work is running - which is the half of issue
+                   #46 about progress. The children carry the real number and this page
+                   has already fetched them. #}
+                {{ "%5.2f"|format(100 * child_progress) }}% <span class="text-muted">(across {{ child_jobs|length }} dependencies)</span>
+              {% elif job_info.started_at %}
                 {{ "%5.2f"|format(100 * job_info.progress) }}% 
               {% else %}
                 {{ "%5.2f"|format(0) }}% 
