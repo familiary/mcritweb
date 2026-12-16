@@ -412,6 +412,10 @@ def login_required(view):
     return wrapped_view
 
 
+#: the tabs of settings.html, as the ids after `pills-`
+SETTINGS_TABS = ('info', 'username', 'password', 'default-filter', 'column-settings', 'theme', 'delete-account')
+
+
 @bp.route('/settings')
 @login_required
 def settings():
@@ -430,7 +434,11 @@ def settings():
     # the token is not printed: the page fetches it from admin.show_apitoken when asked,
     # and at once, this one time, after a regenerate
     show_apitoken_now = session.pop(SHOW_APITOKEN_NOW, False)
-    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id), show_apitoken_now=show_apitoken_now)
+    # the tab a form's redirect asks for; one the role has no tab for opens the first
+    active_tab = request.args.get('tab')
+    if active_tab not in SETTINGS_TABS or (active_tab in ('username', 'password') and user_info.role not in ('admin', 'contributor')):
+        active_tab = 'info'
+    return render_template('settings.html', active_tab=active_tab, user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id), show_apitoken_now=show_apitoken_now)
 
 def admin_required(view):
     @functools.wraps(view)
@@ -561,20 +569,20 @@ def delete_account():
     reason = db.why_account_kept(user_info.user_id)
     if reason in ACCOUNT_KEPT:
         flash(ACCOUNT_KEPT[reason], category='error')
-        return redirect(url_for('authentication.settings'))
+        return redirect(url_for('authentication.settings', tab='delete-account'))
     if _throttled(user_info.username):
         flash(TOO_MANY_ATTEMPTS, category='error')
-        return redirect(url_for('authentication.settings'))
+        return redirect(url_for('authentication.settings', tab='delete-account'))
     password = request.form.get('password', '')
     if not password or not check_password_hash(user_info.password, password):
         db.record_failed_login(request.remote_addr, user_info.username)
         flash('Incorrect password. Your account was not deleted.', category='error')
-        return redirect(url_for('authentication.settings'))
+        return redirect(url_for('authentication.settings', tab='delete-account'))
     reason = db.delete_user(user_info.user_id)
     if reason in ACCOUNT_KEPT:
         # another admin, or the last other account, went while the password was checked
         flash(ACCOUNT_KEPT[reason], category='error')
-        return redirect(url_for('authentication.settings'))
+        return redirect(url_for('authentication.settings', tab='delete-account'))
     db.clear_login_failures(request.remote_addr, user_info.username)
     # with the row gone, every other session of the account, a copied cookie included,
     # finds nobody to sign in on its next request. This one ends now, as a logout's does

@@ -86,6 +86,7 @@
   {# `defer`: nothing below is called while the page parses. post_action.js and
      page_loading.js only listen for events, and every `new Autocomplete` waits for
      DOMContentLoaded. See issue #63. #}
+  <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='tab_scroll.js') }}"></script>
   <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='post_action.js') }}"></script>
   <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='page_loading.js') }}"></script>
   <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='status_message.js') }}"></script>

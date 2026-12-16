@@ -525,7 +525,7 @@ def test_each_theme_is_stored_and_the_next_page_renders_it(client, app, chosen):
     response = post_theme(client, chosen, token)
 
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert stored_theme(app, "chooser") == chosen
     assert flashes(client) == [("success", "Theme changed")]
     assert theme_of_page(client.get("/settings")) == chosen
@@ -573,7 +573,7 @@ def test_a_value_outside_the_themes_is_refused_with_an_error_and_changes_nothing
     response = post_theme(client, value, token)
 
     assert response.status_code == 302, "refused, the way the other settings forms refuse: back to /settings with a flash"
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert flashes(client) == [("error", "Unknown theme requested")], "the message is fixed text and does not echo what was sent"
     assert stored_theme(app, "careful") == "dark"
     page = client.get("/settings")

@@ -23,33 +23,33 @@ Settings
 
 {% block content %}
 <div class="settings-container">
-<ul class="nav nav-pills justify-content-center mb-3" id="pills-tab" role="tablist">
+<ul class="nav nav-pills justify-content-center mb-3" id="pills-tab" role="tablist" aria-label="Settings">
   <li class="nav-item" role="presentation">
-    <button class="nav-link active" id="pills-info-tab" data-bs-toggle="pill" data-bs-target="#pills-info" type="button" role="tab" aria-controls="pills-info" aria-selected="true">User Information</button>
+    <button class="nav-link{% if active_tab == 'info' %} active{% endif %}" id="pills-info-tab" data-bs-toggle="pill" data-bs-target="#pills-info" type="button" role="tab" aria-controls="pills-info" aria-selected="{{ 'true' if active_tab == 'info' else 'false' }}">User Information</button>
   </li>
   {% if g.user.role == 'admin' or g.user.role == 'contributor' %}
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="pills-username-tab" data-bs-toggle="pill" data-bs-target="#pills-username" type="button" role="tab" aria-controls="pills-username" aria-selected="false">Change username</button>
+    <button class="nav-link{% if active_tab == 'username' %} active{% endif %}" id="pills-username-tab" data-bs-toggle="pill" data-bs-target="#pills-username" type="button" role="tab" aria-controls="pills-username" aria-selected="{{ 'true' if active_tab == 'username' else 'false' }}">Change username</button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="pills-password-tab" data-bs-toggle="pill" data-bs-target="#pills-password" type="button" role="tab" aria-controls="pills-password" aria-selected="false">Change password</button>
+    <button class="nav-link{% if active_tab == 'password' %} active{% endif %}" id="pills-password-tab" data-bs-toggle="pill" data-bs-target="#pills-password" type="button" role="tab" aria-controls="pills-password" aria-selected="{{ 'true' if active_tab == 'password' else 'false' }}">Change password</button>
   </li>
   {% endif %}
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="pills-default-filter-tab" data-bs-toggle="pill" data-bs-target="#pills-default-filter" type="button" role="tab" aria-controls="pills-default-filter" aria-selected="false">Change default result filter</button>
+    <button class="nav-link{% if active_tab == 'default-filter' %} active{% endif %}" id="pills-default-filter-tab" data-bs-toggle="pill" data-bs-target="#pills-default-filter" type="button" role="tab" aria-controls="pills-default-filter" aria-selected="{{ 'true' if active_tab == 'default-filter' else 'false' }}">Change default result filter</button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="pills-column-settings-tab" data-bs-toggle="pill" data-bs-target="#pills-column-settings" type="button" role="tab" aria-controls="pills-column-settings" aria-selected="false">Change table column settings</button>
+    <button class="nav-link{% if active_tab == 'column-settings' %} active{% endif %}" id="pills-column-settings-tab" data-bs-toggle="pill" data-bs-target="#pills-column-settings" type="button" role="tab" aria-controls="pills-column-settings" aria-selected="{{ 'true' if active_tab == 'column-settings' else 'false' }}">Change table column settings</button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="pills-theme-tab" data-bs-toggle="pill" data-bs-target="#pills-theme" type="button" role="tab" aria-controls="pills-theme" aria-selected="false">Change theme</button>
+    <button class="nav-link{% if active_tab == 'theme' %} active{% endif %}" id="pills-theme-tab" data-bs-toggle="pill" data-bs-target="#pills-theme" type="button" role="tab" aria-controls="pills-theme" aria-selected="{{ 'true' if active_tab == 'theme' else 'false' }}">Change theme</button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" id="pills-delete-account-tab" data-bs-toggle="pill" data-bs-target="#pills-delete-account" type="button" role="tab" aria-controls="pills-delete-account" aria-selected="false">Delete account</button>
+    <button class="nav-link{% if active_tab == 'delete-account' %} active{% endif %}" id="pills-delete-account-tab" data-bs-toggle="pill" data-bs-target="#pills-delete-account" type="button" role="tab" aria-controls="pills-delete-account" aria-selected="{{ 'true' if active_tab == 'delete-account' else 'false' }}">Delete account</button>
   </li>
 </ul>
 <div class="tab-content" id="pills-tabContent">
-  <div class="tab-pane fade show active" id="pills-info" role="tabpanel" aria-labelledby="pills-info-tab">
+  <div class="tab-pane fade{% if active_tab == 'info' %} show active{% endif %}" id="pills-info" role="tabpanel" aria-labelledby="pills-info-tab">
     <table class="table table-striped w-auto">
       <tr>
         <th>Entity</th>
@@ -104,7 +104,7 @@ Settings
     </table>
 </div>
 {% if g.user.role == 'admin' or g.user.role == 'contributor' %}
-  <div class="tab-pane fade" id="pills-username" role="tabpanel" aria-labelledby="pills-username-tab">
+  <div class="tab-pane fade{% if active_tab == 'username' %} show active{% endif %}" id="pills-username" role="tabpanel" aria-labelledby="pills-username-tab">
       <form action = "{{ url_for('admin.change_username') }}" method='post'>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="form-group mb-2">
@@ -116,7 +116,7 @@ Settings
           <button type="submit" class="btn btn-primary">Confirm Change</button>
       </form>
   </div>
-  <div class="tab-pane fade" id="pills-password" role="tabpanel" aria-labelledby="pills-password-tab">
+  <div class="tab-pane fade{% if active_tab == 'password' %} show active{% endif %}" id="pills-password" role="tabpanel" aria-labelledby="pills-password-tab">
       <form action = "{{ url_for('admin.change_password') }}" method='post'>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="form-group mb-2">
@@ -132,7 +132,7 @@ Settings
       </form>
   </div>
   {% endif %}
-  <div class="tab-pane fade" id="pills-default-filter" role="tabpanel" aria-labelledby="pills-default-filter-tab">
+  <div class="tab-pane fade{% if active_tab == 'default-filter' %} show active{% endif %}" id="pills-default-filter" role="tabpanel" aria-labelledby="pills-default-filter-tab">
     <form class="form-inline" action = "{{ url_for('admin.change_default_filter') }}" method='post'>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group row text-start">
@@ -162,7 +162,7 @@ Settings
         <button type="submit" class="btn btn-primary">Confirm Change</button>
     </form>
   </div>
-  <div class="tab-pane fade" id="pills-theme" role="tabpanel" aria-labelledby="pills-theme-tab">
+  <div class="tab-pane fade{% if active_tab == 'theme' %} show active{% endif %}" id="pills-theme" role="tabpanel" aria-labelledby="pills-theme-tab">
     <form action="{{ url_for('admin.change_theme') }}" method="post" class="text-start d-inline-block">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <fieldset>
@@ -178,7 +178,7 @@ Settings
       <button type="submit" class="btn btn-primary mt-3">Confirm change</button>
     </form>
   </div>
-  <div class="tab-pane fade" id="pills-column-settings" role="tabpanel" aria-labelledby="pills-column-settings-tab">
+  <div class="tab-pane fade{% if active_tab == 'column-settings' %} show active{% endif %}" id="pills-column-settings" role="tabpanel" aria-labelledby="pills-column-settings-tab">
     <div class="container mt-4 mb-4">
       <p>Drag items between or within the columns to customize the table view.<br />
          Only active items will be shown in the tables, using the order specified.<br />
@@ -320,7 +320,7 @@ Settings
      deleting it should not need an admin. The root account is the one the instance keeps
      as its admin, so it is told why instead, as are the one admin left and the one
      account left (db._why_kept) #}
-  <div class="tab-pane fade" id="pills-delete-account" role="tabpanel" aria-labelledby="pills-delete-account-tab">
+  <div class="tab-pane fade{% if active_tab == 'delete-account' %} show active{% endif %}" id="pills-delete-account" role="tabpanel" aria-labelledby="pills-delete-account-tab">
     {% if account_kept == "root" %}
     <p>This account cannot be deleted. It is the first account registered here, which stays an administrator so that the instance always has one: the users page cannot demote or delete it either.</p>
     {% elif account_kept == "last admin" %}

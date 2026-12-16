@@ -47,7 +47,7 @@ def test_changing_default_filters_lands_on_a_page_that_renders(client, as_role):
     response = client.post("/admin/change_default_filter", data={"filter_direct_min_score": "42"})
 
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert client.get("/settings").status_code == 200
 
 
@@ -59,7 +59,7 @@ def test_a_rejected_username_change_lands_on_a_page_that_renders(client, as_role
     )
 
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert client.get("/settings").status_code == 200
 
 
@@ -166,7 +166,7 @@ def test_a_name_taken_after_the_lookup_is_refused_not_a_500(app, client, as_role
     response = client.post("/admin/change_username", data={"username": "taken_name", "inputPassword1": "password"})
 
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert _flashes(client) == ["Username is already taken!"]
     monkeypatch.undo()
     with app.app_context():

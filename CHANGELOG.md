@@ -14,6 +14,19 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- The tab lists on the users, settings, report and matrix pages carry an accessible name, and on a
+  narrow screen they stay one row that scrolls sideways, keeping the active tab in view (#386).
+
+### Fixed
+
+- Saving the default filters, the column settings or the theme, resetting the columns, or a refused
+  username, password or account deletion, returns to its own tab of the settings page, which
+  opens the tab named by `?tab=` (#386).
+- The unused `table/tabs.html` macros, which marked every default tab `aria-selected`, and their
+  imports are gone (#386).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
