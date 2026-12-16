@@ -246,7 +246,7 @@ def test_webp_and_woff2_are_served_as_such_without_system_mime_types(no_system_m
     client = request.getfixturevalue("client")
 
     assert client.get("/help/images/first_login.webp").mimetype == "image/webp"
-    assert client.get("/static/webfonts/fa-solid-900.woff2").mimetype == "font/woff2"
+    assert client.get("/static/webfonts/subset/fa-solid-900.woff2").mimetype == "font/woff2"
 
 
 def test_the_size_is_read_from_a_lossless_webp_header(tmp_path):

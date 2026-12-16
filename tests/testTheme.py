@@ -1590,7 +1590,7 @@ def test_the_light_theme_is_no_worse_than_master_on_any_of_these_pairs():
 #: Scripts and stylesheets in static/ that the project did not write (AGENTS.md lists them).
 #: Everything else in the top level of static/ is project code and is scanned; a new file
 #: therefore fails the classification test below until someone says what it is.
-VENDORED_SCRIPTS = {"autocomplete.js", "dropzone.js", "dropzone.min.js", "jquery.js", "jquery-ui.js"}
+VENDORED_SCRIPTS = {"autocomplete.js", "dropzone.js", "jquery.js", "jquery-ui.js"}
 VENDORED_STYLESHEETS = {"dropzone.min.css", "hint.css", "jquery-ui.css"}
 VENDORED_DIRECTORIES = {"bootstrap-5.0.2-dist", "css", "images", "sortablejs", "trace_CFG", "webfonts"}
 #: the dark palette itself is where the dark colours are written

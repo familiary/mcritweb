@@ -87,7 +87,6 @@ UNCOVERED = {
         "backend rather than a corpus URL.",
     "job_corrupted.html": "no view renders it; reachable only through data.job_by_id's "
                           "corrupted branch, which the corpus cannot stage.",
-    "job_deleted.html": "no view renders it at all - see the grep in the test below.",
     "job_failed.html":
         "needs a failed or terminated job (#106 gave linkhunt a branch for one). Every\n"
         "corpus fixture was captured from a job that finished, so no URL reaches it.",
@@ -144,16 +143,6 @@ def test_every_result_template_is_accounted_for():
 
     both = covered & set(UNCOVERED)
     assert both == set(), f"listed as uncovered but actually covered: {sorted(both)}"
-
-
-def test_job_deleted_really_is_unreachable():
-    """UNCOVERED claims no view renders job_deleted.html. Claims like that rot silently,
-    so it is checked rather than asserted in a comment."""
-    package = TEMPLATE_ROOT.parent
-    renders = [path for path in package.rglob("*.py")
-               if "job_deleted.html" in path.read_text()]
-
-    assert renders == [], f"job_deleted.html is rendered after all, by {renders}"
 
 
 # --- the two bugs the coverage above surfaced ---------------------------------
