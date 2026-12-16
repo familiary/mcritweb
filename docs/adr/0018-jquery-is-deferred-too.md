@@ -33,7 +33,7 @@ And the external scripts:
 | `jquery-ui.js` | result_cross, `<head>` | yes - its wrapper calls `factory(jQuery)` | `defer`, after jQuery, before Bootstrap |
 | `sortablejs/Sortable.min.js` | settings, `<head>` | no, but it held back the first paint there | `defer`; the `new Sortable(...)` calls run from `whenReady` |
 | `dropzone.js` | import, query, submit, in `<body>` | no - it attaches `$.fn.dropzone` only if jQuery is already there (`typeof jQuery !== "undefined"`), and nothing calls that | unchanged |
-| d3, graphlib, graphlib-dot, dagre-d3, convexhull, `trace_CFG/main.js`, `main_duo.js`, `fnManip.js`, `loopCollapser.js`, `loopify_dagre.js`, `function_compare.js` | the two CFG pages, end of `<body>` | no - every `$(...)` in `main.js` and `main_duo.js` is in a comment, although [ADR-0015](0015-the-rest-of-63-is-gzip-in-the-proxy.md) counted them among jQuery's users | unchanged |
+| d3, graphlib-dot, dagre-d3, convexhull, `trace_CFG/main.js`, `main_duo.js`, `fnManip.js`, `loopCollapser.js`, `loopify_dagre.js`, `function_compare.js`; graphlib since #384 only on the first press of Show Cycles | the two CFG pages, end of `<body>` | no - every `$(...)` in `main.js` and `main_duo.js` is in a comment, although [ADR-0015](0015-the-rest-of-63-is-gzip-in-the-proxy.md) counted them among jQuery's users | unchanged |
 
 What did not need touching: a function *declaration* whose body uses `$` - `fetchState`,
 `createJob`, `deleteSample`, `show_extended`, `fill_form`, `mcritInitDropzone`,
@@ -216,7 +216,8 @@ What the mobile score still loses, on the pages above, is not a script:
 - the LCP element is the navbar logo on every page but the function page, and its time
   splits between the uncompressed document, fetching the logo and a render delay; on the
   function page it is a block of the code panel, drawn once the CFG has been laid out,
-  and d3 and graphlib are the largest share of that page's long tasks.
+  and d3 and graphlib are the largest share of that page's long tasks (graphlib is no longer
+  loaded with the page since #384).
 
 ## Consequences
 

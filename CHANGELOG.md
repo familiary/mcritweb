@@ -96,6 +96,14 @@ rather than reconstructing it from the commit log at release time.
   into view, and lays both graphs and the combined one out in a worker, so the page keeps responding
   (#308, #310, #316, #317). When either function has more than 500 blocks, the graphs are drawn
   only when asked.
+- Drawing a function's graph no longer holds either function page in one long task (#384). Reading
+  the loop answer, measuring the blocks, reading the layout, drawing the graph and setting up what
+  works on it each run in a task of their own (`scheduler.yield()`, or a timeout where it is
+  missing), so a click meanwhile is answered sooner; the function page enables the graph's controls
+  once all of it is in place. The viewer no longer downloads graphlib (155 KB, 38 KB gzipped) for
+  Show Cycles alone: the button loads it on its first press, reads as busy while it loads and as
+  pressed once the cycles are painted; a second press meanwhile cancels, and a failed download says
+  so in the viewer's error note and leaves the loops shown.
 - Control flow graphs are laid out about three times faster on large functions, with the same
   result: 5.6 s instead of 21.7 s for a 971-block function. A patch to the vendored dagre builds the
   graph of each rank in one pass instead of walking the whole graph once per rank (#291).

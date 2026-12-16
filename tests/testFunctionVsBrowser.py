@@ -267,7 +267,7 @@ def test_combined_pressed_before_the_graphs_are_drawn_is_shown_once_they_are(bro
 
 
 #: the scripts of the graph viewer, which the page loads only once the graphs are wanted
-VIEWER = ["trace_CFG/lib/d3.min.js", "trace_CFG/lib/graphlib.min.js", "trace_CFG/lib/graphlib-dot.min.js",
+VIEWER = ["trace_CFG/lib/d3.min.js", "trace_CFG/lib/graphlib-dot.min.js",
           "trace_CFG/lib/dagre-d3.min.js", "trace_CFG/lib/convexhull.js", "trace_CFG/main_duo.js",
           "trace_CFG/fnManip.js", "trace_CFG/loopCollapser.js", "trace_CFG/loopify_dagre.js",
           "trace_CFG/graph_navigation.js", "function_compare.js"]
@@ -282,7 +282,7 @@ def viewer_requests(page):
 
 @pytest.mark.parametrize("viewport", VIEWPORTS, ids=["mobile", "desktop"])
 def test_the_viewer_is_loaded_only_once_the_graphs_are_wanted(browser_page, live_server, thrown, viewport):
-    """The viewer is 698 KB of script, 178 KB gzipped, that only the graphs use, and evaluating it held
+    """The viewer is 564 KB of script, 146 KB gzipped, that only the graphs use, and evaluating it held
     the main thread while the page loaded. Nothing of it is requested until the graphs come
     into view, and then each script once, and dagre-d3 once more by each of the two layout
     workers (layout_worker.js imports it; the browser has it in its cache by then)."""
@@ -1373,6 +1373,8 @@ def test_in_the_dark_theme_cycle_colors_keep_the_text_readable(app, browser_page
     use_theme(app, "dark")
     open_comparison(browser_page, live_server)
     browser_page.click("#showCycles")
+    # painted once graphlib, which the first press loads, is in (#384)
+    browser_page.wait_for_selector('g.node.enter[fill="white"]', state="attached")
     coloured = browser_page.evaluate(
         """() => Array.from(document.querySelectorAll('g.node.enter')).filter(node => node.getAttribute('fill') === 'white').map(node => {
             const rect = getComputedStyle(node.querySelector('rect'));

@@ -259,6 +259,8 @@ def test_the_function_page_draws_its_graph_with_the_worker(admin, live_server):
     page.wait_for_function("() => !document.getElementById('showLoops').disabled")
     page.click("#showLoops")
     page.click("#showCycles")
+    # graphlib, added under the policy on the first press of Show Cycles (#384)
+    page.wait_for_function("() => document.getElementById('showCycles').getAttribute('aria-pressed') === 'true'")
     page.check("#enableTooltip")
     admin.assert_clean()
 

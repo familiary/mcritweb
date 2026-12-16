@@ -203,7 +203,6 @@ Function: {{ function_id }}
               // and on a laptop screen the graph starts below the first screen.
               var viewer = [
                   {{ url_for('static', filename='trace_CFG/lib/d3.min.js')|tojson }},
-                  {{ url_for('static', filename='trace_CFG/lib/graphlib.min.js')|tojson }},
                   {{ url_for('static', filename='trace_CFG/lib/graphlib-dot.min.js')|tojson }},
                   {{ url_for('static', filename='trace_CFG/lib/dagre-d3.min.js')|tojson }},
                   {{ url_for('static', filename='trace_CFG/lib/convexhull.js')|tojson }},
@@ -264,7 +263,8 @@ Function: {{ function_id }}
               <button type="button" style="margin: 3px;" id="zoomIn" class="cfg-graph-control" title="Zoom in (+ on the graph)" disabled>Zoom in</button>
               <button type="button" style="margin: 3px;" id="zoomOut" class="cfg-graph-control" title="Zoom out (- on the graph)" disabled>Zoom out</button>
               <button type="button" style="margin: 3px;" id="zoomFit" class="cfg-graph-control" title="Fit the graph to its pane (0 on the graph)" disabled>Fit</button>
-              <button type="button" style="margin: 3px;" id="showCycles" class="cfg-graph-control" aria-pressed="false" disabled>Show Cycles</button>
+              {# main.js loads graphlib, which only Show Cycles uses, on its first press (#384) #}
+              <button type="button" style="margin: 3px;" id="showCycles" class="cfg-graph-control" aria-pressed="false" data-graphlib="{{ url_for('static', filename='trace_CFG/lib/graphlib.min.js') }}" disabled>Show Cycles</button>
               <button type="button" style="margin: 3px;" id="showLoops" class="cfg-graph-control" aria-pressed="false" disabled>Show Loops</button>
               <label style=" margin:3px; background-color:var(--cfg-loop-label); padding:1px"><input style=" margin: 3px;" type="checkbox" id="loopBgFill" class="cfg-graph-control" value="loopBgFill" checked disabled>Show Loop Boundaries</label>
               <!-- <label style=" margin:3px; padding: 3px;"><input style=" margin: 3px;" type="checkbox" id="enableNodeDrag" value="enableNodeDrag">Enable Node Dragging</label> -->

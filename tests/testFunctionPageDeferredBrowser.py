@@ -75,6 +75,13 @@ def _state(page):
     })""", CONTROLS)
 
 
+def _set_up(page):
+    """The graph's controls are enabled once what they act on is set up, a few tasks after the
+    graph is drawn (#384)."""
+    page.wait_for_selector("#graphContainer g.node", state="attached")
+    page.wait_for_function("() => !document.getElementById('showCycles').disabled")
+
+
 def _open(page, live_server, errors):
     page.on("pageerror", lambda error: errors.append(str(error)))
     # script errors only: Chromium also logs the failed requests some tests force on purpose
@@ -88,7 +95,7 @@ def _open(page, live_server, errors):
 def test_a_small_graph_is_drawn_on_load(browser_page, live_server):
     errors = []
     _open(browser_page, live_server, errors)
-    browser_page.wait_for_selector("#graphContainer g.node", state="attached")
+    _set_up(browser_page)
     state = _state(browser_page)
     assert not state["prompt"]
     assert state["nodes"] == state["code"] > 0
@@ -112,7 +119,7 @@ def test_a_large_graph_waits_for_the_click(browser_page, live_server):
     assert loop_requests == []
 
     browser_page.click("#drawGraph")
-    browser_page.wait_for_selector("#graphContainer g.node", state="attached")
+    _set_up(browser_page)
     after = _state(browser_page)
     assert not after["prompt"]
     browser_page.wait_for_load_state("networkidle")

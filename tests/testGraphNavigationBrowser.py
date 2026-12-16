@@ -148,6 +148,8 @@ def test_the_highlight_toggles_are_one_at_a_time(function_page, thrown):
             painted: [...document.querySelectorAll('#graphContainer g.node.enter rect')].filter(r => r.style.fill).length,
         })""")
     page.click("#showCycles")
+    # the first press loads graphlib, and the button reads as pressed once it has painted (#384)
+    page.wait_for_function("() => document.getElementById('showCycles').getAttribute('aria-pressed') === 'true'")
     cycles = state()
     assert (cycles["cycles"], cycles["loops"]) == ("true", "false")
     page.click("#showLoops")
@@ -189,6 +191,8 @@ def test_the_toggles_say_whether_they_are_on(function_page, thrown):
         label = page.inner_text(toggle)
         assert page.get_attribute(toggle, "aria-pressed") == "false"
         page.click(toggle)
+        # Show Cycles' first press waits for graphlib (#384)
+        page.wait_for_function("t => document.querySelector(t).getAttribute('aria-pressed') === 'true'", arg=toggle)
         assert page.get_attribute(toggle, "aria-pressed") == "true"
         page.click(toggle)
         assert page.get_attribute(toggle, "aria-pressed") == "false"

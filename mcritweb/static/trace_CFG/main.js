@@ -1308,7 +1308,7 @@ function highlightUERs(UERtype){
       .header("X-CSRFToken", csrfToken())  // mcritweb: issue #83
       .header("Content-Type", "text/plain")
       .post(dotFile,
-        function(err, result){
+        async function(err, result){
           if (err || !result) {
             graphNotDrawn("the loop detection request failed" + (err && err.status ? " (HTTP " + err.status + ")" : ""), err);
             return;
@@ -1329,11 +1329,16 @@ function highlightUERs(UERtype){
             var modifiedDotFile = loopify_dagre.modifiedDotFile;
             // console.log(modifiedDotFile);
             graph_to_display = graphlibDot.parse(modifiedDotFile);
+            // mcritweb, issue #384: parsing the answer, measuring the blocks, drawing the graph
+            // and setting up what works on it each take a task of their own, so that a click
+            // or a key pressed meanwhile is answered between them rather than after them all
+            await yieldToMain();
             var measured = measureGraph(graph_to_display);
           } catch (error) {
             graphNotDrawn("the graph could not be laid out", error, isDeferred);
             return;
           }
+          await yieldToMain();
           layOutInWorker(measured, function(laidOut) {
             try {
               // hidden before the graph is drawn, so it is fitted to the same space as one drawn on
@@ -1344,20 +1349,53 @@ function highlightUERs(UERtype){
               graphNotDrawn("the graph could not be laid out", error, isDeferred);
               return;
             }
-
-            d3.selectAll(".cfg-graph-control").property("disabled", false);
-            if (isDeferred) {
-              // the focused note is gone with the prompt; keep keyboard users in the graph's controls
-              d3.select("#showCycles").node().focus();
-            }
-            loopify_dagre.addBackground();
-
-            fnManip.init();
-            loopCollapser.init();
+            setUpDrawnGraph(isDeferred);
           }, function(reason, error) {
             graphNotDrawn(reason, error, isDeferred);
           });
         });
+  }
+
+  // mcritweb, issue #384: ends the current task, so that the page can paint and answer input
+  // before the next part of a long piece of work. scheduler.yield() resumes ahead of other
+  // queued tasks; where it is missing, a timeout resumes behind them.
+  function yieldToMain() {
+    if (typeof scheduler !== "undefined" && typeof scheduler.yield === "function") {
+      return scheduler.yield();
+    }
+    return new Promise(function(resolve) {
+      setTimeout(resolve, 0);
+    });
+  }
+
+  // mcritweb, issue #384: what works on a drawn graph, set up a task at a time after it is
+  // drawn. The graph's controls are enabled once all of it is in place, as they were when it
+  // ran in the drawing's own task, so that nothing they act on is missing when they are used;
+  // and also when part of it fails, as they were then, before the error is reported.
+  async function setUpDrawnGraph(isDeferred) {
+    try {
+      await yieldToMain();
+      loopify_dagre.addBackground();
+      await yieldToMain();
+      fnManip.init();
+      await yieldToMain();
+      loopCollapser.init();
+    } finally {
+      d3.selectAll(".cfg-graph-control").property("disabled", false);
+      if (isDeferred && !hasFocusMovedSinceTheDrawClick()) {
+        // the focused note is gone with the prompt; keep keyboard users in the graph's controls
+        d3.select("#showCycles").node().focus();
+      }
+    }
+  }
+
+  // mcritweb, issue #384: the controls are enabled some tasks after the graph appears, and
+  // the user may have moved focus meanwhile, into the graph say. Only focus still where the
+  // click on "Draw the graph" left it, on the note, the button or nowhere, is moved.
+  function hasFocusMovedSinceTheDrawClick() {
+    var active = document.activeElement;
+    return !(active === null || active === document.body
+      || active.id === "cfgDeferredNote" || active.id === "drawGraph");
   }
 
   // mcritweb: dagre's layout takes seconds on a large graph, so it runs in a worker
@@ -1401,7 +1439,7 @@ function highlightUERs(UERtype){
       laidOut(undefined);
       return;
     }
-    worker.onmessage = function(event) {
+    worker.onmessage = async function(event) {
       worker.terminate();
       if (event.data.error) {
         notLaidOut("the graph could not be laid out", event.data.error);
@@ -1410,6 +1448,8 @@ function highlightUERs(UERtype){
       var answer = event.data.graph;
       var layout = dagreD3.json.decode(answer.nodes, answer.edges, answer.type);
       layout.graph(answer.value);
+      // mcritweb, issue #384: the layout is read in one task and drawn in the next
+      await yieldToMain();
       laidOut(layout);
     };
     worker.onerror = function(event) {
@@ -2547,13 +2587,18 @@ function highlightUERs(UERtype){
     
     d3.select("#showCycles")
         .on("click", function(){
-          var turnOn = !isCycleShown;
-          clearCfgHighlights();
-          if(turnOn){
-            showCycles();
-            isCycleShown = true;
-            d3.select(this).attr("aria-pressed", "true");
+          // mcritweb, issue #384: graphlib comes with the first press that turns cycles on. Until
+          // it is in, the press is a wish that the next one takes back, as Show Loops does, and
+          // the highlight on screen stays as it is; see wantCycles()
+          if (isCycleWanted) {
+            setCycleWanted(false);
+            return;
           }
+          if (isCycleShown) {
+            clearCfgHighlights();
+            return;
+          }
+          wantCycles();
         }
       );
 
@@ -3708,10 +3753,100 @@ function highlightUERs(UERtype){
     d3.selectAll("g.node.enter").select("rect").style("fill", "");
     d3.selectAll("g.node.enter").attr("fill", "");
     isCycleShown = false;
+    setCycleWanted(false);  // mcritweb, issue #384: and a press waiting for graphlib
     d3.select("#showCycles").attr("aria-pressed", "false");
     if (typeof loopCollapser !== "undefined" && loopCollapser.clearShown) {
       loopCollapser.clearShown();
     }
+  }
+
+  // mcritweb, issue #384: graphlib.min.js (155 KB, 38 KB gzipped) serves Show Cycles alone,
+  // so it is not part of the viewer the page loads; it is added on the first press. The page's
+  // nonce goes with it, though the policy's 'strict-dynamic' would admit it without. One
+  // download serves every press; a failed one is forgotten, so the next press tries again.
+  var graphlibLoading = null;
+  var isCycleWanted = false;
+  var isGraphlibErrorShown = false;
+
+  // Show Cycles was pressed and graphlib is not in yet; the button says it is busy meanwhile
+  function setCycleWanted(wanted) {
+    isCycleWanted = wanted;
+    var button = d3.select("#showCycles");
+    if (wanted) {
+      button.attr("aria-busy", "true");
+    } else {
+      button.attr("aria-busy", null);
+    }
+  }
+
+  // Turns cycles on: at once with graphlib in, else once it is, if still wanted then. Only
+  // then is the other highlight cleared, so a graphlib that does not load leaves it showing.
+  // Every press waits on the one download; the first of them to settle paints or reports.
+  function wantCycles() {
+    var paint = function() {
+      clearCfgHighlights();
+      showCycles();
+      isCycleShown = true;
+      d3.select("#showCycles").attr("aria-pressed", "true");
+    };
+    if (typeof graphlib !== "undefined") {
+      paint();
+      return;
+    }
+    setCycleWanted(true);
+    loadGraphlib().then(function() {
+      if (!isCycleWanted) {
+        return;
+      }
+      setCycleWanted(false);
+      paint();
+      if (isGraphlibErrorShown) {
+        isGraphlibErrorShown = false;
+        document.getElementById("viewer_error").hidden = true;
+      }
+    }, function(error) {
+      if (!isCycleWanted) {
+        return;
+      }
+      setCycleWanted(false);
+      console.error("Show Cycles: graphlib could not be loaded", error);
+      // the page's note that part of the viewer did not load; the next press tries again
+      var note = document.getElementById("viewer_error");
+      if (note.hidden) {
+        isGraphlibErrorShown = true;
+        note.hidden = false;
+      }
+    });
+  }
+
+  function loadGraphlib() {
+    if (typeof graphlib !== "undefined") {
+      return Promise.resolve();
+    }
+    if (!graphlibLoading) {
+      graphlibLoading = new Promise(function(resolve, reject) {
+        var script = document.createElement("script");
+        script.src = d3.select("#showCycles").attr("data-graphlib");
+        script.nonce = (document.querySelector("script[nonce]") || {}).nonce || "";
+        function failed() {
+          script.remove();
+          graphlibLoading = null;
+          reject(new Error("graphlib.min.js could not be loaded"));
+        }
+        // a script that arrives but does not run, such as a page answered in its place,
+        // loads without defining graphlib
+        script.addEventListener("load", function() {
+          if (typeof graphlib === "undefined") {
+            failed();
+          } else {
+            resolve();
+          }
+        });
+        script.addEventListener("error", failed);
+        document.head.appendChild(script);
+      });
+    }
+    return graphlibLoading;
   }
 
   // Shows cycle nodes in different colors

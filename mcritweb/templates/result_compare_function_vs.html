@@ -53,10 +53,9 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
         // functions. Without them the graphs are drawn uncoloured, and the page says so.
         var diff = {node_colors: {a: {}, b: {}}, node_matches: {a: {}, b: {}}};
         // The graph viewer: d3, dagre and the scripts built on them, in the order they build
-        // on each other: 698 KB of script, 178 KB gzipped, that only the graphs use.
+        // on each other: 564 KB of script, 146 KB gzipped, that only the graphs use.
         var viewer = [
             {{ url_for('static', filename='trace_CFG/lib/d3.min.js')|tojson }},
-            {{ url_for('static', filename='trace_CFG/lib/graphlib.min.js')|tojson }},
             {{ url_for('static', filename='trace_CFG/lib/graphlib-dot.min.js')|tojson }},
             {{ url_for('static', filename='trace_CFG/lib/dagre-d3.min.js')|tojson }},
             {{ url_for('static', filename='trace_CFG/lib/convexhull.js')|tojson }},
@@ -191,7 +190,8 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
             <button type="button" style="margin:3px;" id="resetView" title="Fit each graph to its pane again, at its own scale (0 on a graph). Both graphs are fitted independently, so panning and zooming preserves whatever offset they started with - this puts them back.">Reset view</button>
           </span>
           <span>
-            <button type="button" style="margin:3px;" id="showCycles" aria-pressed="false">Show Cycles</button>
+            {# main_duo.js loads graphlib, which only Show Cycles uses, when cycles are first shown (#384) #}
+            <button type="button" style="margin:3px;" id="showCycles" aria-pressed="false" data-graphlib="{{ url_for('static', filename='trace_CFG/lib/graphlib.min.js') }}">Show Cycles</button>
             <button type="button" style="margin:3px;" id="showLoops" aria-pressed="false">Show Loops</button>
             <label style="margin:3px; background-color:var(--cfg-loop-label); padding:1px"><input style="margin:3px;" type="checkbox" id="loopBgFill" value="loopBgFill" checked>Show Loop Boundaries</label>
             <!-- <label style=" margin:3px; padding: 3px;"><input style=" margin: 3px;" type="checkbox" id="enableNodeDrag" value="enableNodeDrag">Enable Node Dragging</label> -->

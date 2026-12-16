@@ -21,7 +21,7 @@ browser_page = harness.browser_page
 FUNCTION_A = harness.FUNCTION_A
 
 #: the viewer, in the order its scripts build on each other
-VIEWER = ["trace_CFG/lib/d3.min.js", "trace_CFG/lib/graphlib.min.js", "trace_CFG/lib/graphlib-dot.min.js",
+VIEWER = ["trace_CFG/lib/d3.min.js", "trace_CFG/lib/graphlib-dot.min.js",
           "trace_CFG/lib/dagre-d3.min.js", "trace_CFG/lib/convexhull.js", "trace_CFG/main.js",
           "trace_CFG/fnManip.js", "trace_CFG/loopCollapser.js", "trace_CFG/loopify_dagre.js",
           "trace_CFG/graph_navigation.js"]
