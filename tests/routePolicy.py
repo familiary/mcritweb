@@ -114,6 +114,8 @@ ROUTE_POLICY = {
     "authentication.register": (PUBLIC, WRITES_ON_POST),
     "static": (PUBLIC, READ_ONLY),
     "dropzone.static": (PUBLIC, READ_ONLY),
+    # CSP violation reports (#366): sent by the browser without a session, only logged
+    "csp_report": (PUBLIC, READ_ONLY),
 
     # --- authenticated, any role including 'pending' -----------------------------
     # session teardown. It moves the account's session generation on, which ends its
