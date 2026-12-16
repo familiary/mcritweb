@@ -14,6 +14,18 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Added
+
+- The control flow graphs zoom and pan without a mouse (#383). The toolbar above a function's graph
+  has Zoom in, Zoom out and Fit buttons, the comparison page has Zoom in and Zoom out next to Reset
+  view, and a drawn graph is a tab stop that takes `+` and `-` to zoom, the arrow keys to pan and
+  `0` to fit or reset it. Zooming stops at a twentieth of the fitted size and at twenty times
+  full size. The controls above the graphs are a labelled toolbar of buttons: Show Cycles and Show
+  Loops say whether they are on by `aria-pressed` instead of rewriting their label, only one of
+  them is on at a time, and a checkbox waiting for the graph looks disabled. On a function's page
+  the toolbar grows when it wraps, at phone width or with larger text, instead of going under the
+  graph (#375).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

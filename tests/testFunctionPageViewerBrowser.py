@@ -23,7 +23,8 @@ FUNCTION_A = harness.FUNCTION_A
 #: the viewer, in the order its scripts build on each other
 VIEWER = ["trace_CFG/lib/d3.min.js", "trace_CFG/lib/graphlib.min.js", "trace_CFG/lib/graphlib-dot.min.js",
           "trace_CFG/lib/dagre-d3.min.js", "trace_CFG/lib/convexhull.js", "trace_CFG/main.js",
-          "trace_CFG/fnManip.js", "trace_CFG/loopCollapser.js", "trace_CFG/loopify_dagre.js"]
+          "trace_CFG/fnManip.js", "trace_CFG/loopCollapser.js", "trace_CFG/loopify_dagre.js",
+          "trace_CFG/graph_navigation.js"]
 
 #: Lighthouse's phone and desktop sizes
 VIEWPORTS = [{"width": 412, "height": 823}, {"width": 1350, "height": 940}]
@@ -31,7 +32,7 @@ VIEWPORTS = [{"width": 412, "height": 823}, {"width": 1350, "height": 940}]
 #: an IntersectionObserver that never reports, so that only the other trigger can draw
 SILENT_OBSERVER = "window.IntersectionObserver = class { observe() {} disconnect() {} };"
 
-CONTROLS = ["#showCycles", "#showLoops", "#loopBgFill", "#enableTooltip"]
+CONTROLS = ["#zoomIn", "#zoomOut", "#zoomFit", "#showCycles", "#showLoops", "#loopBgFill", "#enableTooltip"]
 
 
 def viewer_requests(page):
@@ -110,11 +111,11 @@ def test_the_controls_wait_for_the_graph(browser_page, live_server):
     """What they act on is not there before the graph is drawn."""
     browser_page.goto(f"{live_server}/explore/functions/{FUNCTION_A}")
     browser_page.wait_for_load_state("networkidle")
-    assert [browser_page.is_disabled(control) for control in CONTROLS] == [True] * 4
+    assert [browser_page.is_disabled(control) for control in CONTROLS] == [True] * len(CONTROLS)
 
     scroll_to_the_graph(browser_page)
     drawn(browser_page)
-    assert [browser_page.is_enabled(control) for control in CONTROLS] == [True] * 4
+    assert [browser_page.is_enabled(control) for control in CONTROLS] == [True] * len(CONTROLS)
 
 
 def test_the_keyboard_reaching_the_link_above_the_graph_draws_it(browser_page, live_server):

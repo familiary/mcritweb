@@ -17,19 +17,23 @@ var loopCollapser = (function(myExport){
 		loadLoops();
 		d3.select("#showLoops")
         .on("click", function(){
-        	if(!isLoopShown){
-          		showLoops();
-          		isLoopShown = true;
-          		d3.select(this).attr("value", "Hide Loops");
-      		}	else {
-      			d3.selectAll("g.node.enter").select("rect").style("fill", "");
-      			d3.selectAll("g.node.enter").attr("fill", "");
-      			isLoopShown = false;
-            d3.select(this).attr("value", "Show Loops");
-      		}
+          var turnOn = !isLoopShown;
+          // main.js clears both highlights and both buttons (#383)
+          clearCfgHighlights();
+          if(turnOn){
+            showLoops();
+            isLoopShown = true;
+            d3.select(this).attr("aria-pressed", "true");
+          }
         }
       );
 
+	};
+
+	// Show Loops is off, as main.js's clearCfgHighlights() leaves it after clearing the fills
+	myExport.clearShown = function(){
+		isLoopShown = false;
+		d3.select("#showLoops").attr("aria-pressed", "false");
 	};
 	
 	// Inititializes all the variables
@@ -53,7 +57,7 @@ var loopCollapser = (function(myExport){
       		edgesAll[edgeId].classed("backedge", true);
 
 		}
-		isLoopShown = false;
+		myExport.clearShown();
 	}
 
 	// The main function that loads everything

@@ -1014,7 +1014,7 @@ def test_the_function_page_carries_the_deferred_graph_prompt(client, as_role):
     assert 'id="cfgDeferredBlocks"' in page
     assert re.search(r'<button type="button"[^>]*id="drawGraph"', page)
     for control in ("showCycles", "showLoops", "loopBgFill", "enableTooltip"):
-        tag = re.search(r'<input\b[^>]*\bid="' + control + r'"[^>]*>', page)
+        tag = re.search(r'<(?:input|button)\b[^>]*\bid="' + control + r'"[^>]*>', page)
         assert tag and re.search(r'class="[^"]*\bcfg-graph-control\b', tag.group(0)), control
 
 
@@ -1060,3 +1060,74 @@ def test_the_code_panel_is_built_once_per_page():
     assert re.search(r"if\s*\(\s*isCodePanelRequested\s*\)\s*\{\s*return;\s*\}", build[:first_lookup])
     assert re.search(r"isCodePanelRequested\s*=\s*true;", build[:first_lookup])
     assert re.search(r"isCodePanelRequested\s*=\s*false;", _main_js_function("initialize"))
+
+
+# --- the graph toolbar, #383 ----------------------------------------------------------------
+
+def _toolbar(page):
+    """The opening tag of the page's graph toolbar and the markup inside it."""
+    opening = re.search(r'<(span|div)\b[^>]*\brole="toolbar"[^>]*>', page)
+    assert opening, "no toolbar"
+    depth, position = 1, opening.end()
+    for tag in re.finditer(r"<(/?)" + opening.group(1) + r"\b[^>]*>", page[position:]):
+        depth += -1 if tag.group(1) else 1
+        if depth == 0:
+            return opening.group(0), page[position:position + tag.start()]
+    raise AssertionError("the toolbar is not closed")
+
+
+def _button(markup, control):
+    tag = re.search(r'<button\b[^>]*\bid="' + control + r'"[^>]*>', markup)
+    assert tag, control
+    assert 'type="button"' in tag.group(0), control
+    return tag.group(0)
+
+
+@pytest.mark.parametrize("page_kind", ["function", "comparison"])
+def test_the_graph_controls_are_a_toolbar_of_real_buttons(client, as_role, page_kind):
+    """The controls above a graph are a labelled toolbar: the zoom buttons and the toggles
+    are buttons, the toggles say whether they are on by aria-pressed under a label that
+    stays the same, and no `<input type="button">` is left."""
+    as_role("visitor")
+    if page_kind == "function":
+        url, graphs = f"/explore/functions/{MULTI_BLOCK_FUNCTION}", ["graphContainer"]
+        controls = ("zoomIn", "zoomOut", "zoomFit", "showCycles", "showLoops")
+    else:
+        url = f"/data/matches/function/{DIFFERENT_PAIR[0]}/{DIFFERENT_PAIR[1]}"
+        graphs = ["graphContainer_a", "graphContainer_b", "graphContainer_c"]
+        controls = ("zoomIn", "zoomOut", "resetView", "showCycles", "showLoops")
+    page = client.get(url).get_data(as_text=True)
+    opening, toolbar = _toolbar(page)
+    assert re.search(r'\baria-label="[^"]+"', opening)
+    assert re.search(r'\baria-controls="([^"]*)"', opening).group(1).split() == graphs
+    for control in controls:
+        _button(toolbar, control)
+    for toggle in ("showCycles", "showLoops"):
+        assert 'aria-pressed="false"' in _button(toolbar, toggle), toggle
+        assert re.search(r'id="' + toggle + r'"[^>]*>Show (Cycles|Loops)</button>', toolbar), toggle
+    assert not re.search(r'<input\b[^>]*type="button"', page)
+    # graph_navigation.js makes a graph a tab stop once it is drawn; the empty pane is none
+    for graph in graphs:
+        svg = re.search(r'<svg\b[^>]*\bid="' + graph + r'"[^>]*>', page).group(0)
+        assert "tabindex" not in svg, graph
+    if page_kind == "comparison":
+        # enabled with the graphs (function_compare.js): a press before would act on nothing
+        for control in ("zoomIn", "zoomOut"):
+            assert re.search(r"\sdisabled\b", _button(toolbar, control)), control
+
+
+def test_the_function_page_toolbar_waits_for_the_graph(client, as_role):
+    """Everything in the toolbar acts on the graph, so all of it is disabled until main.js has
+    drawn it and enables `.cfg-graph-control`; a disabled checkbox's label looks disabled."""
+    as_role("visitor")
+    page = client.get(f"/explore/functions/{MULTI_BLOCK_FUNCTION}").get_data(as_text=True)
+    _, toolbar = _toolbar(page)
+    controls = re.findall(r"<(?:button|input)\b[^>]*>", re.sub(r"(?s)<!--.*?-->", "", toolbar))
+    assert len(controls) == 7
+    for tag in controls:
+        assert re.search(r"\sdisabled\b", tag) and re.search(r'class="[^"]*\bcfg-graph-control\b', tag), tag
+    import os
+    with open(os.path.join(os.path.dirname(__file__), "..", "mcritweb", "static", "style.css")) as f:
+        css = f.read()
+    rule = re.search(r"label:has\(> input:disabled\)\s*\{([^}]*)\}", css)
+    assert rule and "opacity" in rule.group(1) and "not-allowed" in rule.group(1)
