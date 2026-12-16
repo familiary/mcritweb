@@ -2382,7 +2382,8 @@ function highlightUERs(UERtype){
     zoom = d3.behavior.zoom().on("zoom", function() {
       inner.attr("transform", "translate(" + d3.event.translate + ")" +
                                   "scale(" + d3.event.scale + ")");
-    });
+    // mcritweb, issue #383: as in main.js, bounded around the fitted scale, which is inside
+    }).scaleExtent([Math.min(initialScale, 1) / 20, Math.max(initialScale, 1) * 20]);
     
     svg.call(zoom).on("dblclick.zoom", null);
        
@@ -3805,7 +3806,7 @@ function highlightUERs(UERtype){
   // Paints whichever highlight is currently on, without touching the buttons. A
   // panel that finished loading after the user pressed one has just drawn its nodes
   // in their ordinary diff colours, so the highlight has to be laid over it again -
-  // otherwise the button reads "Hide Cycles" while one panel shows none.
+  // otherwise Show Cycles reads as pressed while one panel shows none.
   function reapplyHighlight(){
     if(isCycleShown) { showCycles(); }
     if(isLoopShown) { showLoops(); }
@@ -3972,8 +3973,8 @@ function highlightUERs(UERtype){
     isLoopShown = (mode == "loops");
     if(isCycleShown) { showCycles(); }
     if(isLoopShown) { showLoops(); }
-    d3.select("#showCycles").attr("value", isCycleShown ? "Hide Cycles" : "Show Cycles");
-    d3.select("#showLoops").attr("value", isLoopShown ? "Hide Loops" : "Show Loops");
+    d3.select("#showCycles").attr("aria-pressed", String(isCycleShown));
+    d3.select("#showLoops").attr("aria-pressed", String(isLoopShown));
   }
 
   function scrollToNode(node){

@@ -210,7 +210,8 @@ Function: {{ function_id }}
                   {{ url_for('static', filename='trace_CFG/main.js')|tojson }},
                   {{ url_for('static', filename='trace_CFG/fnManip.js')|tojson }},
                   {{ url_for('static', filename='trace_CFG/loopCollapser.js')|tojson }},
-                  {{ url_for('static', filename='trace_CFG/loopify_dagre.js')|tojson }}
+                  {{ url_for('static', filename='trace_CFG/loopify_dagre.js')|tojson }},
+                  {{ url_for('static', filename='trace_CFG/graph_navigation.js')|tojson }}
               ];
               var started = false;
               function drawGraph() {
@@ -255,15 +256,20 @@ Function: {{ function_id }}
               observer.observe(document.getElementById("xcfg_container"));
           };
           </script>
-          <div id="xcfg_top" style="height: 60px;">
+          <div id="xcfg_top" style="min-height: 60px;">
               <span id="function_xcfg"></span>
               <span style="float:right"><a href="#top">go to top</a></span>
               {# disabled until the graph is drawn, which enables them: what they act on is not there yet #}
-              <input style=" margin: 3px;" type="button" id="showCycles" class="cfg-graph-control" value="Show Cycles" disabled/>
-              <input style=" margin: 3px;" type="button" id="showLoops" class="cfg-graph-control" value="Show Loops" disabled/>
+              <span role="toolbar" aria-label="Graph view" aria-controls="graphContainer" class="cfg-graph-toolbar">
+              <button type="button" style="margin: 3px;" id="zoomIn" class="cfg-graph-control" title="Zoom in (+ on the graph)" disabled>Zoom in</button>
+              <button type="button" style="margin: 3px;" id="zoomOut" class="cfg-graph-control" title="Zoom out (- on the graph)" disabled>Zoom out</button>
+              <button type="button" style="margin: 3px;" id="zoomFit" class="cfg-graph-control" title="Fit the graph to its pane (0 on the graph)" disabled>Fit</button>
+              <button type="button" style="margin: 3px;" id="showCycles" class="cfg-graph-control" aria-pressed="false" disabled>Show Cycles</button>
+              <button type="button" style="margin: 3px;" id="showLoops" class="cfg-graph-control" aria-pressed="false" disabled>Show Loops</button>
               <label style=" margin:3px; background-color:var(--cfg-loop-label); padding:1px"><input style=" margin: 3px;" type="checkbox" id="loopBgFill" class="cfg-graph-control" value="loopBgFill" checked disabled>Show Loop Boundaries</label>
               <!-- <label style=" margin:3px; padding: 3px;"><input style=" margin: 3px;" type="checkbox" id="enableNodeDrag" value="enableNodeDrag">Enable Node Dragging</label> -->
               <label style=" margin:3px; padding: 3px;"><input style=" margin: 3px;" type="checkbox" id="enableTooltip" class="cfg-graph-control" value="enableTooltip" disabled>Enable Tooltip</label>
+              </span>
           </div>
           {# main.js says here when loop analysis was skipped; empty, it takes no space #}
           <div id="loopAnalysisNote" role="status"></div>

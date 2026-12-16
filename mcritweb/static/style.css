@@ -344,6 +344,17 @@ form.form-inline input {
   margin-bottom: 1em;
 }
 
+/* the toolbar above a control flow graph (#383): a pressed toggle shows it by more than its
+   colour, as its label stays the same, and a checkbox waiting for the graph looks it */
+.cfg-graph-toolbar button[aria-pressed="true"] {
+  font-weight: bold;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.cfg-graph-toolbar label:has(> input:disabled) {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
 /* function comparison page (data.match_functions), issue #74 */
 #xcfg_combined {
   position: relative;

@@ -61,6 +61,42 @@ var FunctionCompare = (function () {
     if (resetButton) {
       resetButton.addEventListener("click", resetView);
     }
+    if (typeof GraphNavigation !== "undefined") {
+      d3.select("#zoomIn").on("click", function () {
+        shownViews().forEach(function (view) { GraphNavigation.zoomIn(view); });
+      });
+      d3.select("#zoomOut").on("click", function () {
+        shownViews().forEach(function (view) { GraphNavigation.zoomOut(view); });
+      });
+    }
+  }
+
+  // --- zoom buttons and keys, #383 -------------------------------------------------
+
+  // The keys on a focused graph drive its zoom, as the mouse does, so the sync follows;
+  // 0 is Reset view. Null without graph_navigation.js, which leaves the mouse.
+  function attachNavigation(target, label) {
+    if (typeof GraphNavigation === "undefined") {
+      return null;
+    }
+    return GraphNavigation.attach({svg: target.svg, zoom: target.zoom, fit: resetView, label: label});
+  }
+
+  // What the zoom buttons act on: the combined graph when it is shown, otherwise graph A,
+  // which the sync carries over to B, and B as well when the sync is off.
+  function shownViews() {
+    var combinedToggle = document.getElementById("viewCombined");
+    if (combinedToggle && combinedToggle.checked) {
+      return combined !== null && combined.view ? [combined.view] : [];
+    }
+    var views = [];
+    ["a", "b"].forEach(function (graph_id) {
+      var entry = graph_zooms[graph_id];
+      if (entry && entry.view && (views.length === 0 || !isSyncEnabled)) {
+        views.push(entry.view);
+      }
+    });
+    return views;
   }
 
   // Put every graph back to the fit-to-pane it was rendered with. Needed because the
@@ -104,6 +140,8 @@ var FunctionCompare = (function () {
     // measures a zero-sized pane and ends up with a negative scale. So the switch
     // is offered only once both graphs are on screen.
     if (graph_zooms.a && graph_zooms.b) {
+      // the zoom buttons too: pressed before there is a graph, they would do nothing (#383)
+      d3.selectAll("#zoomIn, #zoomOut").property("disabled", false);
       var combinedToggle = document.getElementById("viewCombined");
       if (combinedToggle) {
         combinedToggle.disabled = false;
@@ -163,6 +201,7 @@ var FunctionCompare = (function () {
       applyTransform(other, otherTranslate, otherScale);
       isMirroring = false;
     });
+    entry.view = attachNavigation(entry, "Control flow graph of function " + graph_id.toUpperCase());
     installLinkedHighlighting(graph_id);
   }
 
@@ -349,12 +388,14 @@ var FunctionCompare = (function () {
     var bbox = svg.node().getBBox();
     var bounds = svg.node().getBoundingClientRect();
     var initialScale = Math.min((bounds.width - 16) / bbox.width, (bounds.height - 16) / bbox.height);
+    // bounded around the fitted scale, as main_duo.js bounds the two single graphs (#383)
     var zoom = d3.behavior.zoom().on("zoom", function () {
       inner.attr("transform", "translate(" + d3.event.translate + ")scale(" + d3.event.scale + ")");
-    });
+    }).scaleExtent([Math.min(initialScale, 1) / 20, Math.max(initialScale, 1) * 20]);
     svg.call(zoom).on("dblclick.zoom", null);
     zoom.scale(initialScale).event(svg);
     combined = {graph: graph, zoom: zoom, svg: svg, inner: inner, initialScale: initialScale};
+    combined.view = attachNavigation(combined, "Combined control flow graph");
 
     installCombinedTooltip(graph);
   }

@@ -64,6 +64,7 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
             {{ url_for('static', filename='trace_CFG/fnManip.js')|tojson }},
             {{ url_for('static', filename='trace_CFG/loopCollapser.js')|tojson }},
             {{ url_for('static', filename='trace_CFG/loopify_dagre.js')|tojson }},
+            {{ url_for('static', filename='trace_CFG/graph_navigation.js')|tojson }},
             {{ url_for('static', filename='function_compare.js')|tojson }}
         ];
         // Loading the viewer, and laying out and drawing the two graphs, holds the page's
@@ -118,7 +119,7 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
         var pressed = [];
         var controls = document.getElementById("xcfg_top");
         controls.addEventListener("click", function (event) {
-            if (pressed && event.target.matches('input[type="button"]')) {
+            if (pressed && event.target.matches('button[type="button"]')) {
                 pressed.push({type: "click", target: event.target});
             }
         }, true);
@@ -178,16 +179,20 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
     <div id="xcfg_top" style="min-height: 90px;">
         <span><h2 class="h3" id="function_xcfg">Function CFGs</h2></span>
         <span style="float:right"><a href="#top">go to top</a></span>
-        <div class="d-flex flex-wrap align-items-center" style="gap: 4px 12px;">
+        <div class="d-flex flex-wrap align-items-center cfg-graph-toolbar" style="gap: 4px 12px;" role="toolbar" aria-label="Graph view" aria-controls="graphContainer_a graphContainer_b graphContainer_c">
           <span>
             <label style="margin:3px; padding:3px;"><input type="radio" name="viewMode" value="side-by-side" id="viewSideBySide" checked> Side by side</label>
             <label style="margin:3px; padding:3px;"><input type="radio" name="viewMode" value="combined" id="viewCombined" disabled title="Available once both graphs are rendered"> Combined</label>
           </span>
           <label style="margin:3px; padding:3px;" title="Pan and zoom both graphs together"><input style="margin:3px;" type="checkbox" id="syncGraphs" checked> Sync graphs</label>
-          <input style="margin:3px;" type="button" id="resetView" value="Reset view" title="Fit each graph to its pane again, at its own scale. Both graphs are fitted independently, so panning and zooming preserves whatever offset they started with - this puts them back."/>
           <span>
-            <input style="margin:3px;" type="button" id="showCycles" value="Show Cycles"/>
-            <input style="margin:3px;" type="button" id="showLoops" value="Show Loops"/>
+            <button type="button" style="margin:3px;" id="zoomIn" title="Zoom in (+ on a graph)" disabled>Zoom in</button>
+            <button type="button" style="margin:3px;" id="zoomOut" title="Zoom out (- on a graph)" disabled>Zoom out</button>
+            <button type="button" style="margin:3px;" id="resetView" title="Fit each graph to its pane again, at its own scale (0 on a graph). Both graphs are fitted independently, so panning and zooming preserves whatever offset they started with - this puts them back.">Reset view</button>
+          </span>
+          <span>
+            <button type="button" style="margin:3px;" id="showCycles" aria-pressed="false">Show Cycles</button>
+            <button type="button" style="margin:3px;" id="showLoops" aria-pressed="false">Show Loops</button>
             <label style="margin:3px; background-color:var(--cfg-loop-label); padding:1px"><input style="margin:3px;" type="checkbox" id="loopBgFill" value="loopBgFill" checked>Show Loop Boundaries</label>
             <!-- <label style=" margin:3px; padding: 3px;"><input style=" margin: 3px;" type="checkbox" id="enableNodeDrag" value="enableNodeDrag">Enable Node Dragging</label> -->
             <label style="margin:3px; padding:3px;"><input style="margin:3px;" type="checkbox" id="enableTooltip" value="enableTooltip">Enable Tooltip</label>

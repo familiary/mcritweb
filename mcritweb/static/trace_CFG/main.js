@@ -1448,6 +1448,10 @@ function highlightUERs(UERtype){
   function graphNotDrawn(reason, error, refocus) {
     console.warn("control flow graph not drawn: " + reason, error);
     d3.select("#graphContainer g").selectAll("*").remove();
+    // mcritweb, issue #383: an empty pane is no tab stop and leaves the keys to the page
+    if (typeof GraphNavigation !== "undefined") {
+      GraphNavigation.detach(d3.select("#graphContainer"));
+    }
     if (!isCodeShownWithoutGraph) {
       isCodeShownWithoutGraph = true;
       getCodefromGraph();  // once per page: showGraph() may have built it before failing
@@ -1625,6 +1629,7 @@ function highlightUERs(UERtype){
     last_known_panel_height = 0;
 
     isCycleShown = false;
+    d3.select("#showCycles").attr("aria-pressed", "false");
     isTraceSupplied = true;
 
     dotFile = null;
@@ -2332,7 +2337,9 @@ function highlightUERs(UERtype){
     zoom = d3.behavior.zoom().on("zoom", function() {
       inner.attr("transform", "translate(" + d3.event.translate + ")" +
                                   "scale(" + d3.event.scale + ")");
-    });
+    // mcritweb, issue #383: from a twentieth of the fitted size to twenty times its own, so a
+    // held key cannot shrink the graph to nothing; the fitted scale is always inside
+    }).scaleExtent([Math.min(initialScale, 1) / 20, Math.max(initialScale, 1) * 20]);
     
     svg.call(zoom).on("dblclick.zoom", null);
        
@@ -2341,6 +2348,17 @@ function highlightUERs(UERtype){
       // .translate([0 , 20])
       .scale(initialScale)
       .event(svg);
+
+    // mcritweb, issue #383: the toolbar's zoom buttons and the keys on the focused graph
+    // drive the same zoom; graph_navigation.js, if it failed to load, leaves the mouse
+    if (typeof GraphNavigation !== "undefined") {
+      var view = GraphNavigation.attach({svg: svg, zoom: zoom, label: "Control flow graph", fit: function() {
+        zoom.scale(initialScale).translate([0, 0]).event(svg);
+      }});
+      d3.select("#zoomIn").on("click", function() { GraphNavigation.zoomIn(view); });
+      d3.select("#zoomOut").on("click", function() { GraphNavigation.zoomOut(view); });
+      d3.select("#zoomFit").on("click", function() { view.fit(); });
+    }
   
   var nodes = svg.selectAll("g.node.enter");
   var brush = svg.append("g")
@@ -2529,16 +2547,13 @@ function highlightUERs(UERtype){
     
     d3.select("#showCycles")
         .on("click", function(){
-        	if(!isCycleShown){
-          		showCycles();
-          		isCycleShown = true;
-          		d3.select(this).attr("value", "Hide Cycles");
-      		}	else {
-      			d3.selectAll("g.node.enter").select("rect").style("fill", "");
-      			d3.selectAll("g.node.enter").attr("fill", "");
-      			isCycleShown = false;
-            d3.select(this).attr("value", "Show Cycles");
-      		}
+          var turnOn = !isCycleShown;
+          clearCfgHighlights();
+          if(turnOn){
+            showCycles();
+            isCycleShown = true;
+            d3.select(this).attr("aria-pressed", "true");
+          }
         }
       );
 
@@ -3685,6 +3700,18 @@ function highlightUERs(UERtype){
         }
       }); 
 
+  }
+
+  // mcritweb, issue #383: Show Cycles and Show Loops paint the same blocks, so at most one
+  // of them is on: either one clears both, and the other's button, before it paints
+  function clearCfgHighlights(){
+    d3.selectAll("g.node.enter").select("rect").style("fill", "");
+    d3.selectAll("g.node.enter").attr("fill", "");
+    isCycleShown = false;
+    d3.select("#showCycles").attr("aria-pressed", "false");
+    if (typeof loopCollapser !== "undefined" && loopCollapser.clearShown) {
+      loopCollapser.clearShown();
+    }
   }
 
   // Shows cycle nodes in different colors

@@ -186,8 +186,8 @@ def test_using_a_control_above_the_graphs_draws_them(browser_page, live_server, 
     assert thrown == []
 
 
-@pytest.mark.parametrize("button,label", [("#showLoops", "Hide Loops"), ("#showCycles", "Hide Cycles")])
-def test_the_display_controls_used_before_the_graphs_are_drawn_hold_once_they_are(browser_page, live_server, thrown, button, label):
+@pytest.mark.parametrize("button", ["#showLoops", "#showCycles"])
+def test_the_display_controls_used_before_the_graphs_are_drawn_hold_once_they_are(browser_page, live_server, thrown, button):
     """Show Loops, Show Cycles and the two checkboxes were bound as the first graph was
     drawn: a click before then did nothing, or left a checkbox saying the opposite of
     what the graphs showed. Until the graphs come into view is now the whole time before
@@ -211,7 +211,7 @@ def test_the_display_controls_used_before_the_graphs_are_drawn_hold_once_they_ar
         route.continue_()
     browser_page.wait_for_function("() => document.querySelectorAll('g.bgFill').length == 2")
 
-    assert browser_page.get_attribute(button, "value") == label
+    assert browser_page.get_attribute(button, "aria-pressed") == "true"
     for panel in ("a", "b"):
         assert browser_page.locator(f'#graphContainer_{panel} g.node[fill="white"]').count(), (
             "panel " + panel + " has nothing highlighted"
@@ -269,7 +269,8 @@ def test_combined_pressed_before_the_graphs_are_drawn_is_shown_once_they_are(bro
 #: the scripts of the graph viewer, which the page loads only once the graphs are wanted
 VIEWER = ["trace_CFG/lib/d3.min.js", "trace_CFG/lib/graphlib.min.js", "trace_CFG/lib/graphlib-dot.min.js",
           "trace_CFG/lib/dagre-d3.min.js", "trace_CFG/lib/convexhull.js", "trace_CFG/main_duo.js",
-          "trace_CFG/fnManip.js", "trace_CFG/loopCollapser.js", "trace_CFG/loopify_dagre.js", "function_compare.js"]
+          "trace_CFG/fnManip.js", "trace_CFG/loopCollapser.js", "trace_CFG/loopify_dagre.js",
+          "trace_CFG/graph_navigation.js", "function_compare.js"]
 
 
 def viewer_requests(page):
@@ -314,8 +315,8 @@ def hold_the_viewer(page):
     return release
 
 
-@pytest.mark.parametrize("button,label", [("#showLoops", "Hide Loops"), ("#showCycles", "Hide Cycles")])
-def test_what_is_pressed_before_the_viewer_is_in_holds_once_it_is(browser_page, live_server, thrown, button, label):
+@pytest.mark.parametrize("button", ["#showLoops", "#showCycles"])
+def test_what_is_pressed_before_the_viewer_is_in_holds_once_it_is(browser_page, live_server, thrown, button):
     """The viewer arrives some time after the first press above the graphs asks for it. The
     buttons pressed meanwhile are replayed once it is in, and the checkboxes it reads."""
     browser_page.add_init_script(SILENT_OBSERVER)
@@ -331,7 +332,7 @@ def test_what_is_pressed_before_the_viewer_is_in_holds_once_it_is(browser_page, 
     release()
     browser_page.wait_for_function("() => document.querySelectorAll('g.bgFill').length == 2")
 
-    assert browser_page.get_attribute(button, "value") == label
+    assert browser_page.get_attribute(button, "aria-pressed") == "true"
     for panel in ("a", "b"):
         assert browser_page.locator(f'#graphContainer_{panel} g.node[fill="white"]').count(), (
             "panel " + panel + " has nothing highlighted"
