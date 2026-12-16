@@ -1,7 +1,9 @@
 import datetime
+import json
 import mimetypes
 import os
 import secrets
+from urllib.parse import urlsplit
 
 from flask import Flask, g, redirect, render_template, request, send_from_directory, url_for
 
@@ -115,6 +117,48 @@ def _result_cache_bound(name, configured, logger):
             name, configured, RESULT_CACHE_DEFAULTS[name])
         return RESULT_CACHE_DEFAULTS[name]
     return value
+
+
+#: Where a browser sends CSP violation reports, named by the `report-to csp` directive and the
+#: Reporting-Endpoints header. A template that forgets its nonce= shows up there instead of
+#: failing silently in the field.
+REPORT_POLICY = "report-to csp"
+
+#: Largest report body taken, and how many distinct reports are remembered to log each once.
+CSP_REPORT_MAX_BYTES = 16 * 1024
+CSP_REPORT_SEEN_MAX = 1024
+
+#: Request headers the Fetch Metadata check reads; responses vary on them.
+FETCH_METADATA_HEADERS = "Sec-Fetch-Site, Sec-Fetch-Mode, Sec-Fetch-Dest"
+
+
+def _report_url(value):
+    """A URL from a report without query string or fragment, bounded in length: what a page
+    was showing may have carried job ids or search terms."""
+    if not isinstance(value, str):
+        return ""
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return ""
+    return (parts._replace(query="", fragment="").geturl() if parts.scheme else value.split("?")[0])[:200]
+
+
+def _csp_violations(payload):
+    """The violation bodies of a Reporting API list (application/reports+json) or of one
+    legacy application/csp-report document, normalised to one dict each."""
+    if isinstance(payload, dict) and isinstance(payload.get("csp-report"), dict):
+        legacy = payload["csp-report"]
+        yield {
+            "documentURL": legacy.get("document-uri"),
+            "blockedURL": legacy.get("blocked-uri"),
+            "effectiveDirective": legacy.get("effective-directive") or legacy.get("violated-directive"),
+            "sample": legacy.get("script-sample"),
+        }
+        return
+    for report in payload if isinstance(payload, list) else []:
+        if isinstance(report, dict) and report.get("type") == "csp-violation" and isinstance(report.get("body"), dict):
+            yield report["body"]
 
 
 def create_app(test_config=None, instance_path=None):
@@ -341,6 +385,64 @@ def create_app(test_config=None, instance_path=None):
     # analyze.query could refuse one over the caller's cap. See mcritweb/csrf.py.
     csrf.header_only(analyze.query)
 
+    @app.before_request
+    def fetch_metadata():
+        # runs before the user is loaded (authentication's hook is registered after this one):
+        # a request another site made to us is refused before it can ride on the session.
+        # Headers a browser always sends; one that is missing is a client that is not a
+        # browser (the /api consumers, curl) or an old one, and those pass.
+        site = request.headers.get("Sec-Fetch-Site")
+        if site in (None, "same-origin", "none"):
+            return None
+        # browsers report with their own metadata; /api is token-authenticated, never by cookie
+        if request.endpoint == "csp_report" or request.blueprint == "api":
+            return None
+        if (request.method in ("GET", "HEAD") and request.headers.get("Sec-Fetch-Mode") == "navigate"
+                and request.headers.get("Sec-Fetch-Dest") not in ("object", "embed")):
+            return None
+        return "Cross-site requests are not accepted.", 403
+
+    @app.after_request
+    def vary_on_fetch_metadata(response):
+        # appended: a Vary a view set (Cookie, Accept-Encoding) must survive
+        response.vary.update(h.strip() for h in FETCH_METADATA_HEADERS.split(","))
+        return response
+
+    seen_reports = set()
+
+    @app.post("/csp-report")
+    def csp_report():
+        # no login and no database: a browser sends this while a page is already broken, and
+        # the body is the page's to write, so it is capped, trimmed and logged once
+        length = request.content_length
+        if length is not None and length > CSP_REPORT_MAX_BYTES:
+            return "", 413
+        body = request.stream.read(CSP_REPORT_MAX_BYTES + 1)
+        if len(body) > CSP_REPORT_MAX_BYTES:
+            return "", 413
+        try:
+            payload = json.loads(body)
+        except (ValueError, RecursionError):
+            # not JSON, or nested deeper than the parser recurses: either way not a report
+            return "", 204
+        for violation in _csp_violations(payload):
+            document = _report_url(violation.get("documentURL"))
+            blocked = _report_url(violation.get("blockedURL"))
+            directive = str(violation.get("effectiveDirective") or "")[:50]
+            key = (directive, blocked, urlsplit(document).path)
+            if key in seen_reports:
+                continue
+            if len(seen_reports) >= CSP_REPORT_SEEN_MAX:
+                seen_reports.clear()
+            seen_reports.add(key)
+            sample = violation.get("sample")
+            app.logger.warning(
+                "CSP violation: %s blocked %r on %r (sample: %r)",
+                directive, blocked, document, sample[:80] if isinstance(sample, str) else "")
+        return "", 204
+
+    csrf.exempt(csp_report)
+
     db.init_app(app)
     db.migrate(app)
     app.register_blueprint(explore.bp)
@@ -385,8 +487,16 @@ def create_app(test_config=None, instance_path=None):
         # CSP for browsers that read it and X-Frame-Options for those that do not. The CSP
         # carries SCRIPT_POLICY and the rest of RESOURCE_POLICY with it
         response.headers.setdefault(
-            "Content-Security-Policy", SCRIPT_POLICY.format(nonce=csp_nonce()) + "; " + RESOURCE_POLICY)
+            "Content-Security-Policy", SCRIPT_POLICY.format(nonce=csp_nonce()) + "; " + RESOURCE_POLICY + "; " + REPORT_POLICY)
+        response.headers.setdefault("Reporting-Endpoints", f'csp="{url_for("csp_report")}"')
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        return response
+
+    @app.after_request
+    def no_embedding_by_other_sites(response):
+        # nothing of ours is meant to be loaded by another site's page: an image, script or
+        # fetch from elsewhere gets no readable response
+        response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
         return response
 
     @app.after_request

@@ -14,6 +14,22 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Added
+
+- Content-Security-Policy violations are reported: the policy carries `report-to csp`, a
+  `Reporting-Endpoints` header names `/csp-report`, and that route (no login, no CSRF token, no
+  database, body capped at 16 KiB) logs each distinct violation once per process at WARNING, with
+  query strings and fragments removed from the URLs (#366). A template that forgets its `nonce=`
+  now shows up in the log instead of failing silently.
+
+### Security
+
+- Requests another site made to MCRITweb are refused before the user is loaded, by their
+  `Sec-Fetch-Site` header: only top-level `GET`/`HEAD` navigations (not into an `<object>` or
+  `<embed>`) pass from outside, as does anything without the header, `/api` and `/csp-report`.
+  Responses now carry `Vary: Sec-Fetch-Site, Sec-Fetch-Mode, Sec-Fetch-Dest` and
+  `Cross-Origin-Resource-Policy: same-origin` (#366).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
