@@ -1353,7 +1353,7 @@ function highlightUERs(UERtype){
             .header("X-CSRFToken", csrfToken())  // mcritweb: issue #83
             .header("Content-Type", "text/plain")
             .post(dotFile_a,
-              function(err, result){
+              async function(err, result){
                 // console.log("Response: ", result.responseText);
                 // mcritweb: issue #69 - each panel keeps its own loops, and the
                 // graph is drawn even when loop detection could not answer.
@@ -1367,7 +1367,10 @@ function highlightUERs(UERtype){
                 graph_to_display_a = graphlibDot.parse(modifiedDotFile_a);
                 cfgPanels.a.rendered = graph_to_display_a;  // mcritweb: issue #69
       
-      
+                // mcritweb, issue #384: the answer is read, the blocks measured, the graph
+                // drawn and its loop boundaries added each in a task of their own, so that
+                // a click or a key pressed meanwhile is answered between them
+                await yieldToMain();
                 // mcritweb: laid out in a worker, so the page keeps responding meanwhile
                 layOutGraph(cfgPanels.a.rendered, cfgPanels.a.container, function(laidOut) {
                   showGraph("a", node_colors, laidOut);
@@ -1375,9 +1378,11 @@ function highlightUERs(UERtype){
                   // highlight switched on while this one was still in flight has
                   // already painted the other and would never reach these nodes.
                   reapplyHighlight();
-                  renderLoopBoundaries("a");  // mcritweb: issue #69, was loopify_dagre.addBackground()
+                  yieldToMain().then(function() {
+                    renderLoopBoundaries("a");  // mcritweb: issue #69, was loopify_dagre.addBackground()
 
-                  fnManip.init();
+                    fnManip.init();
+                  });
                 }, function() {
                   graphNotLaidOut("a");
                 });
@@ -1403,7 +1408,7 @@ function highlightUERs(UERtype){
           .header("X-CSRFToken", csrfToken())  // mcritweb: issue #83
           .header("Content-Type", "text/plain")
           .post(dotFile_b,
-            function(err, result){
+            async function(err, result){
               // console.log("Response: ", result.responseText);
               // mcritweb: issue #69 - each panel keeps its own loops, and the
               // graph is drawn even when loop detection could not answer.
@@ -1417,15 +1422,18 @@ function highlightUERs(UERtype){
               graph_to_display_b = graphlibDot.parse(modifiedDotFile_b);
               cfgPanels.b.rendered = graph_to_display_b;  // mcritweb: issue #69
     
-    
+              // mcritweb, issue #384: see the "a" loader
+              await yieldToMain();
               // mcritweb: see the "a" loader
               layOutGraph(cfgPanels.b.rendered, cfgPanels.b.container, function(laidOut) {
                 showGraph("b", node_colors, laidOut);
                 // mcritweb: issue #69 - see the "a" loader.
                 reapplyHighlight();
-                renderLoopBoundaries("b");  // mcritweb: issue #69, see the "a" loader
+                yieldToMain().then(function() {
+                  renderLoopBoundaries("b");  // mcritweb: issue #69, see the "a" loader
 
-                fnManip.init();
+                  fnManip.init();
+                });
               }, function() {
                 graphNotLaidOut("b");
               });
@@ -1435,6 +1443,18 @@ function highlightUERs(UERtype){
 
 
     d3.select("#loading").classed("hidden", true);
+  }
+
+  // mcritweb, issue #384: ends the current task, so that the page can paint and answer input
+  // before the next part of a long piece of work. scheduler.yield() resumes ahead of other
+  // queued tasks; where it is missing, a timeout resumes behind them.
+  function yieldToMain() {
+    if (typeof scheduler !== "undefined" && typeof scheduler.yield === "function") {
+      return scheduler.yield();
+    }
+    return new Promise(function(resolve) {
+      setTimeout(resolve, 0);
+    });
   }
 
   // mcritweb: a panel whose graph could not be laid out says so where the graph would be
@@ -1470,7 +1490,7 @@ function highlightUERs(UERtype){
       laidOut(undefined);
       return;
     }
-    worker.onmessage = function(event) {
+    worker.onmessage = async function(event) {
       worker.terminate();
       if (event.data.error) {
         console.warn("the graph could not be laid out", event.data.error);
@@ -1480,6 +1500,8 @@ function highlightUERs(UERtype){
       var answer = event.data.graph;
       var layout = dagreD3.json.decode(answer.nodes, answer.edges, answer.type);
       layout.graph(answer.value);
+      // mcritweb, issue #384: the layout is read in one task and drawn in the next
+      await yieldToMain();
       laidOut(layout);
     };
     worker.onerror = function(event) {
@@ -3740,6 +3762,84 @@ function highlightUERs(UERtype){
 
   }
 
+  // mcritweb, issue #384: graphlib.min.js (155 KB, 38 KB gzipped) serves Show Cycles alone,
+  // so it is not part of the viewer the page loads; it is added the first time cycles are to
+  // be shown. The page's nonce goes with it, though the policy's 'strict-dynamic' would admit
+  // it without. One download serves every caller; a failed one is forgotten, so the next
+  // press tries again.
+  var graphlibLoading = null;
+  var isCycleWanted = false;
+  var isGraphlibErrorShown = false;
+
+  // Show Cycles was pressed and graphlib is not in yet; the button says it is busy meanwhile
+  function setCycleWanted(wanted) {
+    isCycleWanted = wanted;
+    var button = d3.select("#showCycles");
+    if (wanted) {
+      button.attr("aria-busy", "true");
+    } else {
+      button.attr("aria-busy", null);
+    }
+  }
+
+  // Every press waits on the one download; the first of them to settle shows the cycles, if
+  // they are still wanted then, or says that graphlib could not be loaded
+  function wantCycles() {
+    setCycleWanted(true);
+    loadGraphlib().then(function() {
+      if (!isCycleWanted) {
+        return;
+      }
+      setHighlightMode("cycles");
+      if (isGraphlibErrorShown) {
+        isGraphlibErrorShown = false;
+        document.getElementById("viewer_error").hidden = true;
+      }
+    }, function(error) {
+      if (!isCycleWanted) {
+        return;
+      }
+      setCycleWanted(false);
+      console.error("Show Cycles: graphlib could not be loaded", error);
+      // the page's note that part of the viewer did not load; the next press tries again
+      var note = document.getElementById("viewer_error");
+      if (note.hidden) {
+        isGraphlibErrorShown = true;
+        note.hidden = false;
+      }
+    });
+  }
+
+  function loadGraphlib() {
+    if (typeof graphlib !== "undefined") {
+      return Promise.resolve();
+    }
+    if (!graphlibLoading) {
+      graphlibLoading = new Promise(function(resolve, reject) {
+        var script = document.createElement("script");
+        script.src = d3.select("#showCycles").attr("data-graphlib");
+        script.nonce = (document.querySelector("script[nonce]") || {}).nonce || "";
+        function failed() {
+          script.remove();
+          graphlibLoading = null;
+          reject(new Error("graphlib.min.js could not be loaded"));
+        }
+        // a script that arrives but does not run, such as a page answered in its place,
+        // loads without defining graphlib
+        script.addEventListener("load", function() {
+          if (typeof graphlib === "undefined") {
+            failed();
+          } else {
+            resolve();
+          }
+        });
+        script.addEventListener("error", failed);
+        document.head.appendChild(script);
+      });
+    }
+    return graphlibLoading;
+  }
+
   // Shows cycle nodes in different colors
   // mcritweb: issue #69 - this used to run against the global g, which this page
   // never assigns, so every click threw. Each panel is coloured from its own graph.
@@ -3953,6 +4053,11 @@ function highlightUERs(UERtype){
 
     d3.select("#showCycles")
         .on("click", function(){
+          // mcritweb, issue #384: a press while graphlib is on its way takes the first back
+          if (isCycleWanted) {
+            setCycleWanted(false);
+            return;
+          }
           setHighlightMode(isCycleShown ? null : "cycles");
         }
       );
@@ -3968,6 +4073,14 @@ function highlightUERs(UERtype){
 
   // The two highlights paint the same rects, so at most one of them is on.
   function setHighlightMode(mode){
+    // mcritweb, issue #384: cycles need graphlib, which the first press loads. Until it is in,
+    // the press is a wish that the next press takes back, and the highlight on screen stays
+    // as it is, so a graphlib that does not load leaves it showing
+    if (mode == "cycles" && typeof graphlib === "undefined") {
+      wantCycles();
+      return;
+    }
+    setCycleWanted(false);
     resetNodeFills();
     isCycleShown = (mode == "cycles");
     isLoopShown = (mode == "loops");

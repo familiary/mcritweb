@@ -26,6 +26,17 @@ rather than reconstructing it from the commit log at release time.
   the toolbar grows when it wraps, at phone width or with larger text, instead of going under the
   graph (#375).
 
+### Changed
+
+- Drawing a function's graph no longer holds either function page in one long task (#384). Reading
+  the loop answer, measuring the blocks, reading the layout, drawing the graph and setting up what
+  works on it each run in a task of their own (`scheduler.yield()`, or a timeout where it is
+  missing), so a click meanwhile is answered sooner; the function page enables the graph's controls
+  once all of it is in place. The viewer no longer downloads graphlib (155 KB, 38 KB gzipped) for
+  Show Cycles alone: the button loads it on its first press, reads as busy while it loads and as
+  pressed once the cycles are painted; a second press meanwhile cancels, and a failed download says
+  so in the viewer's error note and leaves the loops shown.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
