@@ -495,7 +495,6 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 .d-flex{display:flex!important}
 .d-inline-flex{display:inline-flex!important}
 .d-none{display:none!important}
-.shadow{box-shadow:0 0.5rem 1rem rgba(0,0,0,0.15)!important}
 .shadow-none{box-shadow:none!important}
 .border{border:1px solid #dee2e6!important}
 .w-100{width:100%!important}
