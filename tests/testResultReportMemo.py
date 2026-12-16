@@ -48,7 +48,7 @@ def cached_files(app):
 
 
 def memoized_reports(app):
-    memo = app_memo(app, "matching_reports", data.MATCHING_REPORT_MEMO_ENTRIES)
+    memo = app_memo(app, "matching_reports", data.MATCHING_REPORT_MEMO_BYTES)
     return [value for value, _ in memo._entries.values()]
 
 
@@ -84,6 +84,23 @@ def test_the_diagram_is_drawn_from_the_report_the_page_parsed(client, as_role, p
     assert response.status_code == 200
     assert len(parses) == 1
 
+
+def test_the_memo_is_bounded_by_the_size_of_the_reports_it_holds(client, as_role, parses, app, monkeypatch):
+    """A parsed report takes about four times its file's size in memory, so the bound is
+    in bytes of cached JSON, not in reports: one over the whole bound is not kept."""
+    as_role("visitor")
+    page(client)
+    (path,) = cached_files(app)
+    monkeypatch.setattr(data, "MATCHING_REPORT_MEMO_MIN_BYTES", 1)
+    memo = app_memo(app, "matching_reports", data.MATCHING_REPORT_MEMO_BYTES)
+    assert memo._weight == os.path.getsize(path)
+    monkeypatch.setattr(memo, "_max_weight", os.path.getsize(path) - 1)
+    memo.clear()
+
+    page(client, "?funp=2")
+    page(client, "?funp=3")
+
+    assert len(parses) == 3, "a report heavier than the bound was kept"
 
 def test_a_report_written_again_is_read_again(client, as_role, parses, app):
     """The key is the cached file's identity, so a rewrite is never answered stale."""

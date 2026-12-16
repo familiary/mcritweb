@@ -31,8 +31,10 @@ class BoundedMemo:
             self._entries.move_to_end(key)
             return self._entries[key][0]
 
-    def store(self, key, value):
-        weight = self._weigh(value)
+    def store(self, key, value, weight=None):
+        """Keep `value` under `key`, weighing `weight` if given, else `weigh(value)`."""
+        if weight is None:
+            weight = self._weigh(value)
         with self._lock:
             if key in self._entries:
                 self._weight -= self._entries.pop(key)[1]

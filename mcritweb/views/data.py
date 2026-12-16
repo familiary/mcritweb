@@ -261,12 +261,16 @@ def cached_result_identity(app, job_id):
     return None
 
 
-#: How many parsed matching reports `matching_report` keeps per process - issue #441.
-#: Parsing is most of a result page: at 95,650 matches `json.load` and
-#: `MatchingResult.fromDict` took about half a second of every view, and every page of
-#: a table, every filter and every drill-down is one. An entry is a whole report in
-#: memory, so this is a handful: enough for the few jobs someone is clicking through.
-MATCHING_REPORT_MEMO_ENTRIES = 4
+#: How much parsed matching report `matching_report` keeps per process - issue #441,
+#: counted in bytes of the cached JSON it was parsed from. Parsing is most of a result
+#: page: at 95,650 matches `json.load` and `MatchingResult.fromDict` took about half a
+#: second of every view, and every page of a table, every filter and every drill-down is
+#: one. Parsed, a report takes about four times its file's size (22 MB for a 5.5 MB
+#: file), so this holds roughly 100 MB per process at most: a few large jobs someone is
+#: clicking through, or many small ones. A report over the bound is not kept.
+MATCHING_REPORT_MEMO_BYTES = 24 * 1024 * 1024
+#: What a small report counts as, so that the number of entries stays bounded too.
+MATCHING_REPORT_MEMO_MIN_BYTES = 64 * 1024
 
 #: A parsed matching report and the diagram size worked out from its JSON, which
 #: MatchingResult does not keep the instruction counts for.
@@ -301,7 +305,8 @@ def matching_report(app, job_id, result_json=None, identity=None):
     report = parse_matching_report(result_json)
     if identity is not None:
         prepare_for_sharing(report.matching_result)
-        _matching_report_memo(app).store((job_id,) + identity, report)
+        _matching_report_memo(app).store(
+            (job_id,) + identity, report, weight=max(identity[-1], MATCHING_REPORT_MEMO_MIN_BYTES))
     return report
 
 
@@ -316,7 +321,7 @@ def remembered_matching_report(app, job_id):
 
 
 def _matching_report_memo(app):
-    return app_memo(app, "matching_reports", MATCHING_REPORT_MEMO_ENTRIES)
+    return app_memo(app, "matching_reports", MATCHING_REPORT_MEMO_BYTES)
 
 
 def prepare_for_sharing(matching_result):
