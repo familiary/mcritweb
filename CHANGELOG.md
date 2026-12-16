@@ -14,6 +14,14 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- A job's overview polls its status while the job is unfinished, whether or not the URL has
+  `?refresh=`, which now only sets the interval (3 s by default, slowing to 10 s), and waits while
+  the tab is hidden. The failed-job page offers Rerun and Modify configuration where the overview
+  does. The jobs page names its category as the tabs do, and the empty Unique Blocks list also
+  points to Analyze > Unique Blocks (#432).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

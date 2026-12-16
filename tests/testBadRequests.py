@@ -266,7 +266,8 @@ class TestJobPageParameters:
         as_role("visitor")
         response = client.get(f"/data/jobs/{job_id_of('cross_compare')}{query}")
         assert response.status_code == 200
-        assert b'http-equiv="refresh"' not in response.data
+        # absent, so the default interval of an unfinished job applies (#432)
+        assert b'<meta http-equiv="refresh" content="3">' in response.data
 
     def test_a_number_still_sets_the_refresh(self, client, as_role):
         as_role("visitor")

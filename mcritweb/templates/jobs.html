@@ -145,7 +145,7 @@ Jobs
 
   {% if active %}
 <p>
-  Showing jobs for category: {{active}} <button aria-label="Delete these jobs" title="Delete these jobs" type="button" id="job_id_category_{{active}}" class="confirm-delete btn btn-outline-dark btn-sm"><i class="fa-solid fa-trash"></i></button>
+  Showing jobs for category: {{ active|job_name }} <button aria-label="Delete these jobs" title="Delete these jobs" type="button" id="job_id_category_{{active}}" class="confirm-delete btn btn-outline-dark btn-sm"><i class="fa-solid fa-trash"></i></button>
 </p>
 {% endif %}
 {% if state %}
@@ -185,7 +185,7 @@ Jobs
     "getMatchesForUnmappedBinary": ("No query jobs for an unmapped binary yet. Click here to run one", url_for("analyze.query")),
     "getMatchesForMappedBinary": ("No query jobs for a mapped binary yet. Click here to run one", url_for("analyze.query")),
     "getMatchesForSmdaReport":   ("No query jobs for an SMDA report yet. Click here to run one", url_for("analyze.query")),
-    "getUniqueBlocks":           ("No unique blocks jobs yet. They are started from a family or sample row.", None),
+    "getUniqueBlocks":           ("No unique blocks jobs yet. They are started from a family or sample row, or from Analyze > Unique Blocks.", None),
     "updateMinHashesForSample":  ("No MinHash updates for a single sample yet.", None),
     "updateMinHashes":           ("No MinHash updates yet. An admin can start one from the server page.", None),
     "rebuildIndex":              ("No index rebuilds yet. An admin can start one from the server page.", None),

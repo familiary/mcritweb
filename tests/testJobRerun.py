@@ -202,6 +202,34 @@ def test_a_failed_job_is_offered_a_rerun(client, as_role, fake_mcrit):
     assert rerun_button_for(page, job_id)
 
 
+def failed_job_page(client, fake_mcrit, job_id="aaaaaaaaaaaaaaaaaaaaaaa3"):
+    failed = altered_job("matches_for_sample", job_id)
+    failed["finished_at"] = None
+    failed["attempts_left"] = 0
+    failed["result"] = None
+    failed["last_error"] = "something went wrong"
+    job_id = inject_job(fake_mcrit, failed)
+    return job_id, client.get(f"/data/result/{job_id}").get_data(as_text=True)
+
+
+def test_the_failed_job_page_offers_rerun_and_modify_configuration(client, as_role, fake_mcrit):
+    """Issue #432: the page a failed job lands on had only "Back to Jobs"."""
+    as_role("contributor")
+    job_id, page = failed_job_page(client, fake_mcrit)
+
+    assert "did not finish" in page
+    assert rerun_button_for(page, job_id)
+    assert "Modify configuration" in page
+
+
+def test_the_failed_job_page_offers_neither_to_a_visitor(client, as_role, fake_mcrit):
+    as_role("visitor")
+    job_id, page = failed_job_page(client, fake_mcrit)
+
+    assert "did not finish" in page
+    assert not rerun_button_for(page, job_id)
+
+
 # --- what a rerun submits --------------------------------------------------------
 
 def test_rerunning_a_1vsn_job_repeats_its_request(client, as_role, fake_mcrit):

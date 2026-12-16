@@ -261,6 +261,36 @@ def test_a_running_job_polls_rather_than_reloading_on_every_tick(client, as_role
     assert body.count('http-equiv="refresh"') == 1, "a meta refresh outside <noscript> would still reload every tick"
 
 
+def test_a_running_job_polls_without_refresh_in_the_url(client, as_role, cross_compare_backend):
+    """Issue #432: opened from the jobs list, the page used to stay as it was."""
+    as_role("visitor")
+    body = client.get(f"/data/jobs/{PARENT_JOB_ID}").get_data(as_text=True)
+
+    assert f'"/data/jobs/{PARENT_JOB_ID}/status"' in body
+    assert "let interval = Math.min(3000," in body
+    assert 'visibilityState === "hidden"' in body
+
+
+def test_refresh_only_sets_the_interval(client, as_role, cross_compare_backend):
+    as_role("visitor")
+    body = client.get(f"/data/jobs/{PARENT_JOB_ID}?refresh=7").get_data(as_text=True)
+
+    assert "let interval = Math.min(7000," in body
+    assert "const backsOff = false;" in body
+
+
+@pytest.mark.parametrize("changes", [{"terminated": True}, {"attempts_left": 0}])
+def test_a_failed_or_terminated_job_is_not_polled(client, as_role, app, changes):
+    job = running(job_data(DONE_JOB_ID, 3, "getMatchesForSample", [], params='{"0": 7}'))
+    backend = CountingJobs(dict(job, **changes), [])
+    app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: backend
+    as_role("visitor")
+    body = client.get(f"/data/jobs/{DONE_JOB_ID}").get_data(as_text=True)
+
+    assert f"/data/jobs/{DONE_JOB_ID}/status" not in body
+    assert 'http-equiv="refresh"' not in body
+
+
 def test_the_page_compares_against_what_the_endpoint_answers(client, as_role, cross_compare_backend):
     """The page reloads when the endpoint's answer differs from the state it rendered,
     so the two have to agree on an unchanged job - or every tick reloads after all."""
