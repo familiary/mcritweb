@@ -14,6 +14,31 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- The browser keeps the static files from one page to the next instead of asking for each of them
+  again (#441, from #331). Their URLs carry a digest of the file (`?v=`), which changes when the
+  file does, and a URL with the current digest may be kept for a year: a second page in a session
+  sends 1 to 3 requests instead of 19 or 20. The files a stylesheet or the CFG layout worker names
+  themselves (the icon fonts, the CFG viewer's images and its dagre bundle) are kept for an hour.
+  Match diagrams and the manual's screenshots are still revalidated on every view. A compressible
+  file sent without gzip now says `Vary: Accept-Encoding` as well, so that a shared cache keeping it
+  does not hand that copy to clients that take gzip.
+- A browser revalidating a gzipped file gets its 304 before the file is read and gzipped, not after
+  (#441): each such answer gzipped the whole file only to drop it, 13 to 22 ms of server CPU per
+  page view while every static file was revalidated.
+
+## [1.8.0] - 2026-12-15
+
+**Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
+(#323), and the session cookie is renamed to `__Host-session` (#361). Two migrations run on the
+first start and need nothing from the operator: the `user` table gains `session_generation` and
+`theme`. MCRITweb now sends a Content Security Policy and, on secure requests, HSTS; behind a
+reverse proxy that already sends HSTS (docker-mcrit's nginx does), set
+`STRICT_TRANSPORT_SECURITY = None` in `instance/config.py` so the header is sent once, and keep
+`TRUSTED_PROXY_COUNT` set so MCRITweb knows the request came in over HTTPS. Graphs above 500 blocks
+are drawn only when asked, and reruns are offered to contributors and admins only.
+
 ### Added
 
 - A function's page has a "Referenced APIs" section listing the APIs the function references, each
@@ -140,17 +165,6 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
-- The browser keeps the static files from one page to the next instead of asking for each of them
-  again (#441, from #331). Their URLs carry a digest of the file (`?v=`), which changes when the
-  file does, and a URL with the current digest may be kept for a year: a second page in a session
-  sends 1 to 3 requests instead of 19 or 20. The files a stylesheet or the CFG layout worker names
-  themselves (the icon fonts, the CFG viewer's images and its dagre bundle) are kept for an hour.
-  Match diagrams and the manual's screenshots are still revalidated on every view. A compressible
-  file sent without gzip now says `Vary: Accept-Encoding` as well, so that a shared cache keeping it
-  does not hand that copy to clients that take gzip.
-- A browser revalidating a gzipped file gets its 304 before the file is read and gzipped, not after
-  (#441): each such answer gzipped the whole file only to drop it, 13 to 22 ms of server CPU per
-  page view while every static file was revalidated.
 
 ### Fixed
 
@@ -366,6 +380,8 @@ Recorded as they were written in the README at the time, newest first.
  * 2022-11-03 v0.9.1: Improved Unique Blocks Isolation and added YARA generation.
  * 2022-10-14 v0.9.0: Initial public beta release.
 
-[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/fkie-cad/mcritweb/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/fkie-cad/mcritweb/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/fkie-cad/mcritweb/compare/v1.4.8...v1.5.0
