@@ -1,10 +1,10 @@
 import json
 
-from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from mcritweb import db
-from mcritweb.compression import uncompressed
+from mcritweb.compression import no_store, uncompressed
 from mcritweb.db import THEMES, UserColumnSettings, UserFilters, generate_apitoken, is_legacy_apitoken
 from mcritweb.views.account_actions import AccountActionError
 from mcritweb.views.account_actions import change_password as set_password
@@ -12,9 +12,11 @@ from mcritweb.views.account_actions import rename as rename_account
 from mcritweb.views.admin_actions import clear_reset_state, kept_message, rotate_legacy_tokens, update_connection
 from mcritweb.views.authentication import (
     KNOWN_ROLES,
+    SHOW_APITOKEN_NOW,
     admin_required,
     login_required,
     multi_user,
+    visitor_required,
 )
 from mcritweb.views.client import backend_version, get_client
 from mcritweb.views.params import parse_checkbox_post_param, parse_integer_post_param
@@ -190,8 +192,27 @@ def regenerate_apitoken():
     user_info = g.user
     user_info.apitoken = generate_apitoken()
     user_info.saveToDb()
+    # the settings page this leads back to used to print the new token; it is not on the
+    # page any more, so the page asks for it as soon as it has loaded, this once
+    session[SHOW_APITOKEN_NOW] = True
     flash('A new API token was generated. Anything using the old one has to be updated.', category='success')
     return redirect(url_for('authentication.settings'))
+
+@bp.route('/show_apitoken', methods=('POST',))
+@visitor_required
+@uncompressed
+@no_store
+def show_apitoken():
+    """The caller's API token, for the settings page's "Show token" button.
+
+    The page used to print it, which kept the whole page uncompressed and out of every
+    cache for a value most visits never look at. Only this answer carries it now. POST
+    only, so it is never fetched by a link, an <img> or a prefetch, and it needs the CSRF
+    token, so another site cannot have a browser post here either. The user comes from
+    the session, so it only ever answers with the caller's own token. A visitor and up,
+    as the API is: a pending account has a token the API does not accept.
+    """
+    return jsonify(apitoken=g.user.apitoken)
 
 @bp.route('/regenerate_legacy_apitokens', methods=('POST',))
 @admin_required
@@ -221,9 +242,23 @@ def users(tab = None):
     # nothing used to tell anyone about them - issue #250. The template marks the rows
     # and offers a regenerate-all action for the ones nobody has moved on yet.
     legacy_token_user_ids = {user_info.user_id for user_info in g.all_users if is_legacy_apitoken(user_info.apitoken)}
-    if tab is None:
-        return render_template("users.html", active='all', legacy_token_user_ids=legacy_token_user_ids)
-    return render_template("users.html", active=tab, legacy_token_user_ids=legacy_token_user_ids)
+    # the menu leaves out the role changes and the delete that db.change_role and
+    # db.delete_user would refuse, and says why instead
+    kept = {}
+    for user_info in g.all_users:
+        role_kept = db.why_role_kept(user_info.user_id)
+        delete_kept = db.why_account_kept(user_info.user_id)
+        if role_kept or delete_kept:
+            kept[user_info.user_id] = (role_kept, delete_kept, KEPT_NOTES.get(delete_kept or role_kept))
+    return render_template("users.html", active=tab or 'all', legacy_token_user_ids=legacy_token_user_ids, kept=kept)
+
+
+#: What the users page says in place of the actions db.KEPT_* leaves out.
+KEPT_NOTES = {
+    db.KEPT_ROOT: "The first account registered keeps its role and cannot be deleted.",
+    db.KEPT_LAST_ADMIN: "The only administrator keeps its role and cannot be deleted.",
+    db.KEPT_LAST_ACCOUNT: "The only account left cannot be deleted.",
+}
 
 
 def get_users():
@@ -278,6 +313,7 @@ def delete_user(user_id, tab = None):
 @bp.route('/server')
 @admin_required
 @uncompressed
+@no_store
 def server():
     server_info = db.get_server_info()
     operation_mode_str = "Multi-User" if server_info.operation_mode == "multi" else "Single-User"
@@ -290,9 +326,18 @@ def server():
 @bp.route('/change_server' , methods=('POST',))
 @admin_required
 @uncompressed
+@no_store
 def change_server():
+    server_info = db.get_server_info()
     new_url = request.form.get('mcrit_server_url', '')
-    new_token = request.form.get('mcrit_server_token', '')
+    # the page never shows the token (AGENTS.md), so its field comes back empty unless a
+    # new one was typed: empty keeps the stored token, and removing it is a button of its own
+    if request.form.get('remove_server_token'):
+        new_token = ''
+    else:
+        new_token = request.form.get('mcrit_server_token', '') or server_info.server_token
+    # update_connection forgets the reachability probe on a change, so an operator who has
+    # just corrected the URL or token does not wait out its TTL (issue #89)
     if update_connection(new_url, new_token):
         flash('Server information successfully changed', category='success')
     else:
