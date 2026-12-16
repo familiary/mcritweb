@@ -112,7 +112,7 @@ Search
      category whose search failed has already flashed an error and is excluded here, so
      a partial failure no longer silences the answer for the ones that worked. #}
   {% if query and not rendered.anything and answered_types %}
-    <div class="alert alert-info mt-3" role="alert">
+    <div class="alert alert-info mt-3">
       Nothing matched <strong>{{ query }}</strong>
       {%- if search_failed %} in {{ answered_types|join(', ') }}{% else %} in the categories ticked above{% endif %}.
       Check the <a class="alert-link" href="{{ url_for('help') }}#search">search syntax</a>, or try a different term.

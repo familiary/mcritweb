@@ -208,13 +208,13 @@
         {% if category == 'error' %}
           <div class="alert alert-danger mt-3" role="alert">{{ message }}</div>
         {% elif category == 'warning' %}
-          <div class="alert alert-warning mt-3" role="alert">{{ message }}</div>
+          <div class="alert alert-warning mt-3" role="status">{{ message }}</div>
         {% elif category == 'success' %}
-          <div class="alert alert-success mt-3" role="alert">{{ message }}</div>
+          <div class="alert alert-success mt-3" role="status">{{ message }}</div>
         {% elif category == 'info' %}
-          <div class="alert alert-info mt-3" role="alert">{{ message }}</div>
+          <div class="alert alert-info mt-3" role="status">{{ message }}</div>
         {% else %}
-          <div class="alert alert-info mt-3" role="alert">{{ message }}</div>
+          <div class="alert alert-info mt-3" role="status">{{ message }}</div>
         {% endif %}
       {% endfor %}
 

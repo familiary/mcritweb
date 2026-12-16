@@ -162,6 +162,7 @@ Unique Blocks for {{ sample_ids|length }} Samples
     <p>
       Characteristic blocks are basic blocks only found in this collection of samples (versus rest of the whole data set), unique blocks are only found in the specific sample.
     </p>
+    <p class="visually-hidden" role="status" id="sort-status"></p>
     <table class="table table-hover sortable-table">
         <thead class="table-light">
           <tr>
@@ -330,6 +331,12 @@ Unique Blocks for {{ sample_ids|length }} Samples
           rows.forEach(function (row) {
             body.appendChild(row);
           });
+          // announce the new order politely, once per sort
+          var status = document.getElementById("sort-status");
+          if (status !== null) {
+            var label = header.querySelector("span").textContent.trim();
+            status.textContent = "Sorted by " + label + ", " + (isDescending ? "descending" : "ascending") + ", " + rows.length + " rows";
+          }
         });
       });
     }

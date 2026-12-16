@@ -88,7 +88,7 @@ Overview for Job: {{ job_info.job_id }}
 {# a shorter list on its own would misreport the job - a cross compare would look like
    it combined nothing - so say how many are gone rather than quietly leaving them out #}
 {% if missing_children %}
-<div class="alert alert-warning mt-3" role="alert">
+<div class="alert alert-warning mt-3">
   {{ missing_children }} of this job's {{ missing_children + child_jobs|length }} sub-jobs
   {{ 'is' if missing_children == 1 else 'are' }} no longer in the system and cannot be shown.
 </div>

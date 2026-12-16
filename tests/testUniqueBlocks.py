@@ -54,7 +54,8 @@ def flashed(response, category):
     an alert-scoped assertion has to name the category it means.
     """
     alert_class = FLASH_ALERT_CLASS[category]
-    pattern = rf'<div class="alert alert-{alert_class} mt-3" role="alert">(.*?)</div>'
+    role = "alert" if category == "error" else "status"
+    pattern = rf'<div class="alert alert-{alert_class} mt-3" role="{role}">(.*?)</div>'
     return re.findall(pattern, response.data.decode(), re.S)
 
 

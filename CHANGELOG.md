@@ -14,6 +14,12 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- Only an error flash is announced to screen readers as an alert; the other flash categories are
+  polite status messages, and static information pages no longer carry `role="alert"`. Sorting
+  the Unique Blocks statistics table now announces the new order (#371).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
