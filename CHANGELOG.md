@@ -140,6 +140,10 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
+- A matching report's page no longer reads and parses the cached report on every view (#441). The
+  parsed report of the last four jobs viewed is kept in memory, per server process, so paging,
+  filtering and drilling into a 95,650-match report takes about 70 ms a view instead of about
+  900 ms. A report written to the cache again is read again.
 
 ### Fixed
 
