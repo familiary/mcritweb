@@ -40,3 +40,41 @@ document.addEventListener("click", function (event) {
     event.preventDefault();
     postTo(trigger.getAttribute("data-post"));
 });
+
+// Stops a POST form being sent twice by a second click or Enter (a promote-to-sample
+// starts a backend job each time). One listener on document runs after the form's own
+// handlers, so a confirm() that cancelled has set defaultPrevented and the button stays
+// live. The button is disabled one tick later: a disabled submitter is left out of the
+// form data only when it is disabled before the data is built, and that happens after
+// this event, so name/value (the "Remove Token" button) still arrive. GET forms are
+// filters and repeating them is harmless. A form whose answer is a download
+// (data-keeps-page) leaves the page as it is, so its button has to stay usable.
+document.addEventListener("submit", function (event) {
+    var button = event.submitter;
+    var form = event.target;
+    if (event.defaultPrevented || !button || button.tagName !== "BUTTON") {
+        return;
+    }
+    if (form.hasAttribute("data-keeps-page")) {
+        return;
+    }
+    if (!form.method || form.method.toLowerCase() !== "post") {
+        return;
+    }
+    setTimeout(function () {
+        button.disabled = true;
+        button.setAttribute("data-submit-disabled", "");
+    }, 0);
+});
+
+// A page restored from the back/forward cache comes back with its buttons as they were
+// left, i.e. disabled.
+window.addEventListener("pageshow", function (event) {
+    if (!event.persisted) {
+        return;
+    }
+    document.querySelectorAll("button[data-submit-disabled]").forEach(function (button) {
+        button.disabled = false;
+        button.removeAttribute("data-submit-disabled");
+    });
+});
