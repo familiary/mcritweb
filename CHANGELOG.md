@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- A browser test now runs axe-core over the main pages (login, the explore lists and detail pages,
+  jobs, settings, help, two compare results and the admin users page) and fails on any WCAG 2.x A or
+  AA violation. axe 4.10.2 is vendored in `tests/vendor/` so the test needs no network, and like the
+  other browser tests it is skipped without Playwright (#389).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
