@@ -14,6 +14,29 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- A static file no longer reads the session or queries the database, so it carries no
+  `Vary: Cookie` and a shared cache can keep one copy of it for every user (#388). Pages still end a
+  stale session and refresh its mark.
+- Signed-in pages let Chromium prefetch a family, sample, function, job or result page while the
+  pointer rests on its link (#388). Only links without a query string are prefetched, and nothing
+  that downloads, deletes or starts a job.
+- The manual's other 22 screenshots are lossless WebPs of the same pixels, 684 KB instead of
+  1.95 MB, and the navbar logo and its dark variant are too, 10.8 KB instead of 18.6 KB (#388).
+- `navbar.css` is the end of `style.css`, one render-blocking request fewer on every page (#388).
+
+## [1.8.0] - 2026-12-15
+
+**Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
+(#323), and the session cookie is renamed to `__Host-session` (#361). Two migrations run on the
+first start and need nothing from the operator: the `user` table gains `session_generation` and
+`theme`. MCRITweb now sends a Content Security Policy and, on secure requests, HSTS; behind a
+reverse proxy that already sends HSTS (docker-mcrit's nginx does), set
+`STRICT_TRANSPORT_SECURITY = None` in `instance/config.py` so the header is sent once, and keep
+`TRUSTED_PROXY_COUNT` set so MCRITweb knows the request came in over HTTPS. Graphs above 500 blocks
+are drawn only when asked, and reruns are offered to contributors and admins only.
+
 ### Added
 
 - A function's page has a "Referenced APIs" section listing the APIs the function references, each
@@ -140,15 +163,6 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
-- A static file no longer reads the session or queries the database, so it carries no
-  `Vary: Cookie` and a shared cache can keep one copy of it for every user (#388). Pages still end a
-  stale session and refresh its mark.
-- Signed-in pages let Chromium prefetch a family, sample, function, job or result page while the
-  pointer rests on its link (#388). Only links without a query string are prefetched, and nothing
-  that downloads, deletes or starts a job.
-- The manual's other 22 screenshots are lossless WebPs of the same pixels, 684 KB instead of
-  1.95 MB, and the navbar logo and its dark variant are too, 10.8 KB instead of 18.6 KB (#388).
-- `navbar.css` is the end of `style.css`, one render-blocking request fewer on every page (#388).
 
 ### Fixed
 
@@ -364,6 +378,8 @@ Recorded as they were written in the README at the time, newest first.
  * 2022-11-03 v0.9.1: Improved Unique Blocks Isolation and added YARA generation.
  * 2022-10-14 v0.9.0: Initial public beta release.
 
-[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/fkie-cad/mcritweb/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/fkie-cad/mcritweb/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/fkie-cad/mcritweb/compare/v1.4.8...v1.5.0
