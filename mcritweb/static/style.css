@@ -558,3 +558,8 @@ span[data-hint]:not(.score-swatch) {
 .status-message .btn-close {
   margin: 0 0 0 auto;
 }
+
+/* #382: a queued upload's progress bar pulsed forever; :root outranks the vendored rule. */
+:root .dropzone .dz-preview:not(.dz-processing) .dz-progress {
+  animation: none;
+}

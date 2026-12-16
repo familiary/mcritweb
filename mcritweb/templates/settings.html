@@ -344,48 +344,50 @@ Settings
 
 
     <script nonce="{{ csp_nonce() }}" type="text/javascript">
+      {# Sortable's drag animation is skipped under prefers-reduced-motion (#382). #}
+      var sortAnimation = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 100;
       whenReady(function () {
         // Family Table
         var familyTableActive = document.getElementById('family_table_active');
         var familyTableAvailable = document.getElementById('family_table_available');
-        new Sortable(familyTableActive, {group: 'family_table_group', animation: 100});
-        new Sortable(familyTableAvailable, {group: 'family_table_group', animation: 100});
+        new Sortable(familyTableActive, {group: 'family_table_group', animation: sortAnimation});
+        new Sortable(familyTableAvailable, {group: 'family_table_group', animation: sortAnimation});
 
         // Samples Table
         var samplesTableActive = document.getElementById('samples_table_active');
         var samplesTableAvailable = document.getElementById('samples_table_available');
-        new Sortable(samplesTableActive, {group: 'samples_table_group', animation: 100});
-        new Sortable(samplesTableAvailable, {group: 'samples_table_group', animation: 100});
+        new Sortable(samplesTableActive, {group: 'samples_table_group', animation: sortAnimation});
+        new Sortable(samplesTableAvailable, {group: 'samples_table_group', animation: sortAnimation});
 
         // Functions Table
         var functionsTableActive = document.getElementById('functions_table_active');
         var functionsTableAvailable = document.getElementById('functions_table_available');
-        new Sortable(functionsTableActive, {group: 'functions_table_group', animation: 100});
-        new Sortable(functionsTableAvailable, {group: 'functions_table_group', animation: 100});
+        new Sortable(functionsTableActive, {group: 'functions_table_group', animation: sortAnimation});
+        new Sortable(functionsTableAvailable, {group: 'functions_table_group', animation: sortAnimation});
 
         // Result Family Table
         var resultFamilyTableActive = document.getElementById('result_family_table_active');
         var resultFamilyTableAvailable = document.getElementById('result_family_table_available');
-        new Sortable(resultFamilyTableActive, {group: 'result_family_table_group', animation: 100});
-        new Sortable(resultFamilyTableAvailable, {group: 'result_family_table_group', animation: 100});
+        new Sortable(resultFamilyTableActive, {group: 'result_family_table_group', animation: sortAnimation});
+        new Sortable(resultFamilyTableAvailable, {group: 'result_family_table_group', animation: sortAnimation});
 
         // Result Function Unfiltered Table
         var resultFunctionUnfilteredTableActive = document.getElementById('result_function_unfiltered_table_active');
         var resultFunctionUnfilteredTableAvailable = document.getElementById('result_function_unfiltered_table_available');
-        new Sortable(resultFunctionUnfilteredTableActive, {group: 'result_function_unfiltered_table_group', animation: 100});
-        new Sortable(resultFunctionUnfilteredTableAvailable, {group: 'result_function_unfiltered_table_group', animation: 100});
+        new Sortable(resultFunctionUnfilteredTableActive, {group: 'result_function_unfiltered_table_group', animation: sortAnimation});
+        new Sortable(resultFunctionUnfilteredTableAvailable, {group: 'result_function_unfiltered_table_group', animation: sortAnimation});
 
         // Result Function Sample Filtered Table
         var resultFunctionSampleFilteredTableActive = document.getElementById('result_function_sample_filtered_table_active');
         var resultFunctionSampleFilteredTableAvailable = document.getElementById('result_function_sample_filtered_table_available');
-        new Sortable(resultFunctionSampleFilteredTableActive, {group: 'result_function_sample_filtered_table_group', animation: 100});
-        new Sortable(resultFunctionSampleFilteredTableAvailable, {group: 'result_function_sample_filtered_table_group', animation: 100});
+        new Sortable(resultFunctionSampleFilteredTableActive, {group: 'result_function_sample_filtered_table_group', animation: sortAnimation});
+        new Sortable(resultFunctionSampleFilteredTableAvailable, {group: 'result_function_sample_filtered_table_group', animation: sortAnimation});
 
         // Result Function Function Filtered Table
         var resultFunctionFunctionFilteredTableActive = document.getElementById('result_function_function_filtered_table_active');
         var resultFunctionFunctionFilteredTableAvailable = document.getElementById('result_function_function_filtered_table_available');
-        new Sortable(resultFunctionFunctionFilteredTableActive, {group: 'result_function_function_filtered_table_group', animation: 100});
-        new Sortable(resultFunctionFunctionFilteredTableAvailable, {group: 'result_function_function_filtered_table_group', animation: 100});
+        new Sortable(resultFunctionFunctionFilteredTableActive, {group: 'result_function_function_filtered_table_group', animation: sortAnimation});
+        new Sortable(resultFunctionFunctionFilteredTableAvailable, {group: 'result_function_function_filtered_table_group', animation: sortAnimation});
       });
 
         function getElementsFromContainer(containerId) {

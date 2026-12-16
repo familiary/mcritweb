@@ -1,3 +1,7 @@
+function motionMs(ms) {
+  return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
+}
+
 //TODO: Make it the mainModule
 //expose public variables and functions inside this nameSpace
 // window.onload = function() {
@@ -2808,19 +2812,19 @@ function highlightUERs(UERtype){
           vt[1] = clickPt[1] + 30;
         }        
 
-        nodesAll[u].transition().duration(500)
+        nodesAll[u].transition().duration(motionMs(500))
         .ease("exp-out")
         .attr("transform", "translate(" + ut[0] + "," + ut[1] + ")");
         
-        nodesAll[u].transition().duration(250).delay(1000)
+        nodesAll[u].transition().duration(motionMs(250)).delay(1000)
         .ease("exp-in")
         .attr("transform", uTransform);
 
-        nodesAll[v].transition().duration(500)
+        nodesAll[v].transition().duration(motionMs(500))
         .ease("exp-out")
         .attr("transform", "translate(" + vt[0] + "," + vt[1] + ")");
         
-        nodesAll[v].transition().duration(250).delay(1000)
+        nodesAll[v].transition().duration(motionMs(250)).delay(1000)
         .ease("exp-in")
         .attr("transform", vTransform);
 
