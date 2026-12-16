@@ -143,6 +143,10 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- In the light theme the warning colour (`.text-warning`, which includes the key icon that marks a
+  legacy token) is now `#856404`, 5.5:1 on white instead of 1.6:1; a search match is a stronger
+  yellow with a 2px underline; the idle sort arrow is 30% black raised to 45% (3.3:1 instead of
+  2.1:1); and the MinHash slider track is `#8a8a8a` (3.5:1 instead of 1.3:1) (#378).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content

@@ -51,6 +51,9 @@
 
   --sort-idle: rgba(207, 215, 224, 0.45);
   --sort-active: var(--text-strong);
+  --text-warning: #f5c75a;
+  --mark-bg: rgba(224, 180, 74, 0.32);
+  --range-track: var(--border);
   --accordion-focus-ring: var(--focus-ring);
   /* a muted sage: the light theme's yellowgreen family, without its glare */
   --row-selected: #2c4a38;

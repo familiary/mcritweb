@@ -44,7 +44,13 @@
   --dropzone-border: black;
 
   /* states and indicators */
-  --sort-idle: rgba(0, 0, 0, 0.3);
+  --sort-idle: rgba(0, 0, 0, 0.45);
+  /* warning text and the legacy-token key icon (#378): Bootstrap's yellow is 1.6:1 on white */
+  --text-warning: #856404;
+  /* a search match: the fill alone is weak, so style.css underlines it too (#378) */
+  --mark-bg: #ffe680;
+  /* the track of the MinHash slider (#378) */
+  --range-track: #8a8a8a;
   --sort-active: rgba(0, 0, 0, 1);
   /* the ring an accordion header draws instead of Bootstrap's */
   --accordion-focus-ring: #FFF;
@@ -202,6 +208,23 @@ tr.row-pending { background-color: var(--row-pending); }
     background-color: var(--surface-chrome);
     border-color: var(--surface-chrome);
 }
+
+  .text-warning {
+    color: var(--text-warning) !important;
+  }
+
+  mark, .mark {
+    background-color: var(--mark-bg);
+    text-decoration: underline 2px;
+  }
+
+  .form-range::-webkit-slider-runnable-track {
+    background-color: var(--range-track);
+  }
+
+  .form-range::-moz-range-track {
+    background-color: var(--range-track);
+  }
 
   .fa-sort {
     color: var(--sort-idle);

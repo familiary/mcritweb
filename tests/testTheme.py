@@ -1137,7 +1137,12 @@ MASTER_LIGHT = {
     # submit_or_query_dropzone.html:6 and import.html:7 `2px dashed black`
     "--dropzone-border": "black",
     # .fa-sort (:206), .fa-sort-up, .fa-sort-down (:210)
-    "--sort-idle": "rgba(0, 0, 0, 0.3)",
+    # raised from master's rgba(0, 0, 0, 0.3) (2.09:1) to 3.28:1 on the chrome (#378)
+    "--sort-idle": "rgba(0, 0, 0, 0.45)",
+    # new in #378, contrast fixes: master painted #ffc107, #fcf8e3 and #dee2e6 (1.6, 1.07, 1.3:1)
+    "--text-warning": "#856404",
+    "--mark-bg": "#ffe680",
+    "--range-track": "#8a8a8a",
     "--sort-active": "rgba(0, 0, 0, 1)",
     # .accordion-button:focus (:189)
     "--accordion-focus-ring": "#FFF",
@@ -1511,12 +1516,29 @@ def test_the_idle_sort_arrow_is_at_least_as_visible_in_dark_as_it_was_on_master(
     drew it at 30% black on the grey head, 2.09:1. testThemeBrowser.py leaves it out of the 3:1 it
     asks of icons for that reason; this is what holds it to master's own bar."""
     master_head = rgb_of(PINNED_LIGHT, "--surface-chrome")
-    master_arrow = themeCss.composite(parse_colour(PINNED_LIGHT["--sort-idle"]), master_head)
+    master_arrow = themeCss.composite(parse_colour("rgba(0, 0, 0, 0.3)"), master_head)
     dark_head = rgb_of(dark_cascade(), "--surface-chrome")
     dark_arrow = themeCss.composite(parse_colour(dark_cascade()["--sort-idle"]), dark_head)
 
     assert contrast(dark_arrow, dark_head) >= contrast(master_arrow, master_head)
     assert contrast(master_arrow, master_head) < 2.1, "the figure in the docstring is master's"
+
+
+def test_the_light_colours_378_fixed_meet_their_bars_on_the_ground_they_sit_on():
+    """Warning text 4.5:1 on the page and on the grey chrome; the key icon, the idle sort arrow
+    and the slider track 3:1. A search match is the exception: its fill is a pale yellow by
+    design and the 2px underline carries it, so only the text on it is held to 4.5:1."""
+    light = light_properties()
+    page, chrome = rgb_of(light, "--surface-page"), rgb_of(light, "--surface-chrome")
+    warning = rgb_of(light, "--text-warning")
+    arrow = themeCss.composite(parse_colour(light["--sort-idle"]), chrome)
+    mark = rgb_of(light, "--mark-bg")
+
+    assert contrast(warning, page) >= 4.5 and contrast(warning, chrome) >= 4.5
+    assert contrast(arrow, chrome) >= 3
+    assert contrast(rgb_of(light, "--range-track"), page) >= 3
+    assert contrast(rgb_of(light, "--text-body"), mark) >= 4.5
+    assert contrast(mark, page) > 1.07, "no stronger than master's #fcf8e3"
 
 
 def test_the_dark_tooltip_is_readable():
