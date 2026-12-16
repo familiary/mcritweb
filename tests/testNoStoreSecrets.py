@@ -50,8 +50,10 @@ def test_a_page_without_a_secret_keeps_its_caching(client, as_role, path):
 
 def test_every_page_marked_as_showing_a_secret_is_not_stored(app):
     """The two lists are one: a view that is kept from compression for its secret is kept
-    from the caches for it too."""
-    assert compression._UNCOMPRESSED_VIEWS == {
+    from the caches for it too. The profile is the one exception: it prints no token and
+    is kept uncompressed only as the page the token is fetched onto (#347), so it has
+    nothing for the caches to keep."""
+    assert compression._UNCOMPRESSED_VIEWS - {"mcritweb.views.authentication.profile"} == {
         "mcritweb.views.administration.show_apitoken",
         "mcritweb.views.administration.server",
         "mcritweb.views.administration.change_server"}
