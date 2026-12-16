@@ -65,10 +65,10 @@ class Pagination:
         self.original_args = request_args_for_link_building(request)
         self.query_param = query_param
         self.limit_param = limit_param
-        # Sorting, named as CursorPagination names it, so that the sortable_header_col
-        # widget works with either pagination. The parameters are derived from
-        # query_param, because several tables share one result page and each sorts on
-        # its own (famp -> fampsort, fampasc). What sort_by means is up to the view;
+        # Sorting, named as CursorPagination names it, so that a sortable header works
+        # with either pagination. The parameters are derived from query_param, because
+        # several tables share one result page and each sorts on its own (famp ->
+        # fampsort, fampasc). What sort_by means is up to the view;
         # views/result_sorting.py ignores a value it has no key for.
         self.sort_param = query_param + "sort"
         self.ascending_param = query_param + "asc"
