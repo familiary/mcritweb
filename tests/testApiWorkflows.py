@@ -286,3 +286,13 @@ def test_retained_api_query_inputs_are_named_only_by_validated_job_ids(app, clie
     with app.test_request_context('/api/query/binary', method='POST', data=body):
         api_workflows.retain_query_input(response, 'requestMatchesForUnmappedBinary')
     assert not (Path(app.instance_path) / 'outside').exists()
+
+
+def test_deleting_a_selection_of_jobs_is_logged_with_who_did_it(client, make_user, fake_mcrit, monkeypatch, caplog):
+    make_user('contributor')
+    monkeypatch.setattr(fake_mcrit, 'deleteJob', lambda job_id: True, raising=False)
+    job = job_id_of('matches_for_sample')
+    with caplog.at_level('WARNING'):
+        response = client.post('/api/jobs/delete-selection', headers=token('contributor'), json={'job_ids': [job]})
+    assert response.status_code == 200, response.data
+    assert "api: POST 'jobs/delete-selection' by 'contributoruser'" in caplog.text

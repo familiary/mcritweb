@@ -498,6 +498,8 @@ class ApiRoute:
     local_handler: Callable | None = None
     binary_response: bool = False
     required_parameters: tuple = ()
+    # a POST that deletes, logged like a DELETE
+    deletes: bool = field(default=False, kw_only=True)
 
     def __post_init__(self):
         if self.role not in ROLE_PERMISSIONS or self.method not in ('GET', 'POST', 'PUT', 'DELETE'):
@@ -604,7 +606,7 @@ ROUTES = (
     ApiRoute(r"jobs/(?P<job_id>[a-fA-F0-9]{24})/cross", "GET", "", local_handler=api_workflows.cross_result, role="visitor"),
     ApiRoute(r"jobs/(?P<job_id>[a-fA-F0-9]{24})/diagram", "GET", "", local_handler=api_workflows.diagram, role="visitor"),
     ApiRoute(r"jobs/(?P<job_id>[a-fA-F0-9]{24})/promote", "POST", "", role="contributor", local_handler=api_workflows.promote_query),
-    ApiRoute(r"jobs/delete-selection", "POST", "", role="contributor", local_handler=api_workflows.delete_selection),
+    ApiRoute(r"jobs/delete-selection", "POST", "", role="contributor", local_handler=api_workflows.delete_selection, deletes=True),
     ApiRoute(r"functions/(?P<function_id>-?\d+)/graph", "GET", "", local_handler=api_workflows.dot, role="visitor"),
     ApiRoute(r"functions/(?P<function_id>-?\d+)/analyze", "POST", "", local_handler=api_workflows.function_analysis, role="visitor"),
     ApiRoute(r"functions/(?P<function_id>-?\d+)/diff/(?P<other_function_id>-?\d+)", "GET", "", local_handler=api_workflows.diff, role="visitor"),
@@ -734,7 +736,7 @@ def api_router(api_path):
             continue
         if g.api_user.role not in ROLE_PERMISSIONS[route.role] or g.api_management != (route.role == 'management'):
             abort(403)
-        if route.role in ('admin', 'management') or method == 'DELETE':
+        if route.role in ('admin', 'management') or method == 'DELETE' or route.deletes:
             # who did it, for the operator who finds the corpus or the accounts changed
             current_app.logger.warning("api: %s %r by %r", method, api_path, g.api_user.username)
         if route.local_handler is not None:

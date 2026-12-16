@@ -54,8 +54,8 @@ instead of the regular one, and the management token opens nothing else. An admi
 issues it on `/settings`, where it is shown once: only its SHA-256 is stored. It can
 be regenerated or revoked there, it is deleted when the account stops being admin or
 changes its password, and it expires `MCRITWEB_MANAGEMENT_TOKEN_DAYS` (default 90; 0 =
-never) after it is issued. Admin and destructive requests (`DELETE`) are logged with
-the account and the path. The root account (user 1) cannot be deleted or have its role
+never) after it is issued. Admin and destructive requests (`DELETE`, and
+`POST jobs/delete-selection`) are logged with the account and the path. The root account (user 1) cannot be deleted or have its role
 changed.
 
 Token-authenticated PUT requests accept a JSON object or form fields. Sample edits

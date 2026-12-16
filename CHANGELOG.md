@@ -21,15 +21,16 @@ rather than reconstructing it from the commit log at release time.
   results, LinkHunt, YARA, diagrams, function graphs and diffs, query promotion, import and export,
   and user and server administration. No operation needs a lower role than the page it stands for,
   tests fail when a new page or `McritClient` method has no API counterpart, and
-  `GET /api/capabilities` lists what the installed mcrit supports. `auth/token` and `auth/register`
-  take no token, so they accept only `application/json`. User and server administration and
-  `respawn` take an admin's separate management token instead of the regular one, issued on
-  `/settings` and shown once, since only its hash is stored; it expires after
-  `MCRITWEB_MANAGEMENT_TOKEN_DAYS` (default 90, 0 = never) and is deleted when the account stops
-  being admin or changes its password. Admin and `DELETE` requests are logged with the account. See
-  `docs/api.md`. **Upgrading:** the `user` table gains two columns for the management token, added
-  on first start; scripts calling `admin/*` or `respawn` with an admin's regular token get 403 until
-  they use one.
+  `GET /api/capabilities` lists what the installed mcrit supports. `GET /api/jobs/<id>/download`
+  serves the cached report like the web UI's download does, so the file is named
+  `mcrit_result_<id>.json` there too. `auth/token` and `auth/register` take no token, so they accept
+  only `application/json`. User and server administration and `respawn` take an admin's separate
+  management token instead of the regular one, issued on `/settings` and shown once, since only its
+  hash is stored; it expires after `MCRITWEB_MANAGEMENT_TOKEN_DAYS` (default 90, 0 = never) and is
+  deleted when the account stops being admin or changes its password. Admin requests and those that
+  delete, `POST jobs/delete-selection` included, are logged with the account. See `docs/api.md`.
+  **Upgrading:** the `user` table gains two columns for the management token, added on first start;
+  scripts calling `admin/*` or `respawn` with an admin's regular token get 403 until they use one.
 
 ## [1.8.0] - 2026-12-15
 

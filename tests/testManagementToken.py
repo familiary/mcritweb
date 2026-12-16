@@ -105,3 +105,13 @@ def test_a_password_change_revokes_it_with_the_api_token(app, client, make_user,
     client.post("/admin/change_password",
                 data={"inputPassword2": "password", "inputPassword3": "new-one", "inputPassword4": "new-one"})
     assert client.get("/api/admin/server", headers=management_headers()).status_code == 403
+
+
+def test_a_demotion_revokes_it_for_good(client, make_user, wire):
+    log_in_as(client, make_user("admin"))
+    other = make_user("admin", username="otheradmin")
+    assert client.get("/api/admin/server", headers=management_headers("otheradmin")).status_code == 200
+    client.post(f"/admin/change_user_role/{other}/contributor/all")
+    # promoted again, the account gets the role back but not the token it held before
+    client.post(f"/admin/change_user_role/{other}/admin/all")
+    assert client.get("/api/admin/server", headers=management_headers("otheradmin")).status_code == 403
