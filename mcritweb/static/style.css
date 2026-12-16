@@ -558,3 +558,14 @@ span[data-hint]:not(.score-swatch) {
 .status-message .btn-close {
   margin: 0 0 0 auto;
 }
+
+/* the cross compare's sample list: a row can be picked up (issue #426) */
+#sortable {
+  list-style: none;
+}
+#sortable li {
+  cursor: grab;
+}
+#sortable li.sortable-chosen {
+  cursor: grabbing;
+}

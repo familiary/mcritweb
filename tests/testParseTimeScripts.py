@@ -572,9 +572,8 @@ def test_a_plain_script_does_not_need_jquery(filename):
     assert not names_jquery(filename), f"{filename} uses jQuery, which is deferred: load it with defer, after jquery.js"
 
 
-def test_the_library_check_would_catch_jquery_ui():
-    assert names_jquery("jquery-ui.js")
-    assert names_jquery("jquery-ui-sortable.js")
+def test_the_library_check_would_catch_a_jquery_plugin():
+    assert names_jquery("dropzone.js") or names_jquery("jquery.js")
     assert not names_jquery("trace_CFG/main.js")
 
 

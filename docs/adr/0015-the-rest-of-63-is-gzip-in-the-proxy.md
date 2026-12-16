@@ -194,3 +194,9 @@ gain over gzip.
   every `onclick=` that names them.
 - Lazy-loading anything that defines a jQuery plugin changes which library owns the
   name. Assert it, do not assume it.
+
+---
+
+Update (issue #426): jQuery UI is gone. The cross compare's sample list is a SortableJS list,
+and `jquery-ui.js`, its cut-down `jquery-ui-sortable.js` and `jquery-ui.css` were deleted. What
+this record says about them describes the code as it was.

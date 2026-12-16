@@ -140,6 +140,11 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
+- The cross compare's sample list is dragged with SortableJS, which the settings page already
+  loads, instead of jQuery UI (#426). The order it posts back is the same, the rows show a grab
+  cursor, and a finger can now drag a row after a long press while a swipe still scrolls the page.
+  `jquery-ui.js`, `jquery-ui-sortable.js`, `jquery-ui.css` and `scripts/subset_jquery_ui.py` are
+  removed, so that page fetches 15 KB gzipped of SortableJS instead of 27 KB of jQuery UI.
 
 ### Fixed
 

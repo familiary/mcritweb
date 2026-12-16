@@ -34,7 +34,7 @@ COMPRESSIBLE_TYPES = ("text/", "application/json", "application/javascript", "ap
 #: the views marked @uncompressed, as "module.name" - see uncompressed()
 _UNCOMPRESSED_VIEWS = set()
 MIN_SIZE = 1024
-# the largest asset that is compressed, static/jquery-ui.js, is 529,062 bytes
+# the largest asset that is compressed was static/jquery-ui.js, 529,062 bytes, until #426
 MAX_SIZE = 1024 * 1024
 LEVEL = 6
 

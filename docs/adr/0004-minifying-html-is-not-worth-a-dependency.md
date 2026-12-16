@@ -82,3 +82,9 @@ about developer experience, not payload. It is not decided here.
 
 Recommend closing the minify and `{%- -%}` halves of #48 as measured-not-worth-doing, and
 opening the vendored-JS weight as its own issue if it is not already covered by #63.
+
+---
+
+Update (issue #426): jQuery UI is gone. The cross compare's sample list is a SortableJS list,
+and `jquery-ui.js`, its cut-down `jquery-ui-sortable.js` and `jquery-ui.css` were deleted. What
+this record says about them describes the code as it was.
