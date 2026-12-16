@@ -154,11 +154,11 @@ td > a:not(.btn) {
 .linkhunt-links a {
   display: inline-block;
   min-height: 24px;
-  line-height: 24px;
+  line-height: max(24px, 1.5em);
 }
 /* a summary keeps display: list-item, which is what draws its disclosure triangle */
 .linkhunt-links summary {
-  line-height: 24px;
+  line-height: max(24px, 1.5em);
 }
   
 hr {
@@ -557,4 +557,38 @@ span[data-hint]:not(.score-swatch) {
 }
 .status-message .btn-close {
   margin: 0 0 0 auto;
+}
+
+/* #375: keep the pager, toolbars and small widgets usable on phones and at large text */
+.pagination {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+.pagination .pagination-limit {
+  width: auto;
+}
+.jobs-category-bar {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+/* a 25px square at normal size that grows with the text */
+.cross-edit-sample {
+  padding: 1px;
+  min-width: 25px;
+  min-height: 25px;
+}
+/* the cross compare matrix only: sample-row is also every sample table's row */
+/* A job's facts: the 24-character job id, and a hash in a description, do not fit a phone
+   at a large text size in one piece, and would widen the whole page */
+.job-info td {
+  overflow-wrap: anywhere;
+}
+
+.cross-matrix .sample-row {
+  line-height: 1.2;
+}
+@media (forced-colors: active) {
+  .form-select {
+    appearance: auto;
+  }
 }

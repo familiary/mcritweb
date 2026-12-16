@@ -14,6 +14,15 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- The pager, the jobs category bar and a few small widgets keep working on a phone and at large
+  text (#375). The pager and the jobs category bar wrap instead of running off the screen, with the
+  first-page button reachable; "Rows per page" is a proper select with its border and arrow; the
+  cross-compare matrix rows have a line height that fits their text, the "Edit sample" button grows
+  with its icon, the link-hunt lines grow with the text, and a job id breaks across lines rather
+  than widening every result page. The CFG toolbar is left to its own change.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
