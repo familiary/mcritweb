@@ -14,6 +14,36 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- `?rematch=true` links no longer rematch (#369). Rematching is a POST with the CSRF token: the
+  1vsN, 1vs1 and cross compare pickers submit one when "Force rematch" is ticked, and
+  `analyze.compare_function` takes the same POST. A link that carries `rematch=true` only
+  pre-ticks the box on a picker page.
+
+### Fixed
+
+- A plain GET can no longer queue a fresh full match (#369). `analyze.compare_all`,
+  `analyze.compare_vs`, `analyze.compare_function` and `analyze.start_cross_compare` ignore
+  `rematch` on GET, so a `?rematch=true` link, a history replay, a prefetch or a link scanner
+  reuses the backend's cached job instead of recalculating. The URLs still work for cached
+  results and bookmarks.
+- The 1vsN, 1vs1, cross compare and unique blocks pickers build their job URLs from `url_for`
+  instead of hand-written `/analyze/...` strings, so they work under a URL prefix. The MinHash
+  slider has the name `minhashBandRange`, and the cross result's reorder reads the sample ids from
+  a `data-sample-id` attribute instead of splitting the text of each list item (#369).
+
+## [1.8.0] - 2026-12-15
+
+**Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
+(#323), and the session cookie is renamed to `__Host-session` (#361). Two migrations run on the
+first start and need nothing from the operator: the `user` table gains `session_generation` and
+`theme`. MCRITweb now sends a Content Security Policy and, on secure requests, HSTS; behind a
+reverse proxy that already sends HSTS (docker-mcrit's nginx does), set
+`STRICT_TRANSPORT_SECURITY = None` in `instance/config.py` so the header is sent once, and keep
+`TRUSTED_PROXY_COUNT` set so MCRITweb knows the request came in over HTTPS. Graphs above 500 blocks
+are drawn only when asked, and reruns are offered to contributors and admins only.
+
 ### Added
 
 - A function's page has a "Referenced APIs" section listing the APIs the function references, each
@@ -68,10 +98,6 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
-- `?rematch=true` links no longer rematch (#369). Rematching is a POST with the CSRF token: the
-  1vsN, 1vs1 and cross compare pickers submit one when "Force rematch" is ticked, and
-  `analyze.compare_function` takes the same POST. A link that carries `rematch=true` only
-  pre-ticks the box on a picker page.
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).
@@ -147,15 +173,6 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
-- A plain GET can no longer queue a fresh full match (#369). `analyze.compare_all`,
-  `analyze.compare_vs`, `analyze.compare_function` and `analyze.start_cross_compare` ignore
-  `rematch` on GET, so a `?rematch=true` link, a history replay, a prefetch or a link scanner
-  reuses the backend's cached job instead of recalculating. The URLs still work for cached
-  results and bookmarks.
-- The 1vsN, 1vs1, cross compare and unique blocks pickers build their job URLs from `url_for`
-  instead of hand-written `/analyze/...` strings, so they work under a URL prefix. The MinHash
-  slider has the name `minhashBandRange`, and the cross result's reorder reads the sample ids from
-  a `data-sample-id` attribute instead of splitting the text of each list item (#369).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
@@ -368,6 +385,8 @@ Recorded as they were written in the README at the time, newest first.
  * 2022-11-03 v0.9.1: Improved Unique Blocks Isolation and added YARA generation.
  * 2022-10-14 v0.9.0: Initial public beta release.
 
-[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/fkie-cad/mcritweb/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/fkie-cad/mcritweb/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/fkie-cad/mcritweb/compare/v1.4.8...v1.5.0
