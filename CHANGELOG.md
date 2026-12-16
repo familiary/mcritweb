@@ -14,8 +14,30 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- The scripts every page needs, jQuery and Bootstrap included, are fetched once the page has been
+  painted instead of alongside its stylesheets (#313, #63). A press on a menu, dialog or post
+  button before they are in is held and made again once they are.
+
+## [1.8.0] - 2026-12-15
+
+**Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
+(#323), and the session cookie is renamed to `__Host-session` (#361). Two migrations run on the
+first start and need nothing from the operator: the `user` table gains `session_generation` and
+`theme`. MCRITweb now sends a Content Security Policy and, on secure requests, HSTS; behind a
+reverse proxy that already sends HSTS (docker-mcrit's nginx does), set
+`STRICT_TRANSPORT_SECURITY = None` in `instance/config.py` so the header is sent once, and keep
+`TRUSTED_PROXY_COUNT` set so MCRITweb knows the request came in over HTTPS. Graphs above 500 blocks
+are drawn only when asked, and reruns are offered to contributors and admins only.
+
 ### Added
 
+- A function's page has a "Referenced APIs" section listing the APIs the function references, each
+  with the offset of the referencing instruction, its library and its name (#350). SMDA takes them
+  from a file's import table; for a memory dump the backend resolves them only when it has an
+  ApiScout WinAPI database (`MCRIT_API_COLLECTION_FILES`). Names come from the analysed binary and
+  are shown escaped.
 - Pushing a `vX.Y.Z` tag now cuts the release. The workflow refuses to continue unless the tag
   matches `pyproject.toml`, `CHANGELOG.md` has a section for it, the commit is on `master` and CI
   passed there; it then builds the sdist and wheel, checks their metadata, installs the wheel into a
@@ -28,12 +50,51 @@ rather than reconstructing it from the commit log at release time.
 - The jobs page names mcrit 1.17.0's orphaned sample binary sweep (`deleteOrphanedSampleBinaries`)
   and gives its tab an empty-state message, as for the other backend-only maintenance jobs; it was
   listed under its method name.
+- A finished or failed job's page has a **Rerun job** button, which queues the same request again
+  with a forced recalculation, and a link back to the form it was submitted from with its samples
+  and matching parameters filled in (#133, #55). With an MCRIT whose client has `requestJobRerun`
+  (familiary/mcrit#311) the backend reruns the job itself from what it stored, so the button covers
+  every analysis, queries, unique blocks and 1-vs-group comparisons included, and terminated jobs
+  too. With an older one it is offered on the 1vsN, 1vs1 and cross compare jobs it can rebuild
+  from their parameters. Only contributors and admins may rerun, as through the API: a rerun forces
+  a recalculation, and a cross compare queues one job per sample on top of its own. A role with a
+  query upload cap reruns only the queries it submitted itself, since a stored query may be larger
+  than that role could have uploaded. The link to the form stays open to visitors.
+- Every user can delete their own account under Settings (#328), "Delete account", by typing their password
+  again; until now only an admin could, from the users page. It removes what the admin's delete
+  removes - the account with its password, API token and preferences - signs it out in every
+  browser and lands on the login page. A wrong password counts against the same limit as a failed
+  login. The first account registered cannot delete itself, as an admin cannot delete it either: it
+  is the administrator the instance always keeps, and so is an admin when no other account holds the
+  role, in case that account was demoted or removed in the database. The admin users page no longer
+  deletes or demotes those accounts either, nor offers to in their menus, and says why there.
+  Samples, families and jobs stay on the backend.
+- A dark theme (#160, #70). Every user picks Light, Dark or Match my system under Settings, "Change
+  theme". New accounts, and the pages seen before signing in, follow the system; an account from
+  before the setting keeps Light until its user picks another. The server picks the stylesheet and
+  images, so nothing switches after the page has loaded. **Upgrading:** the `user` table gains a
+  `theme` column, added on first start by an idempotent migration that leaves existing rows NULL,
+  which reads as Light.
+- The sample page shows where a sample's sha256 comes from, in its SHA256 row (#321,
+  familiary/mcrit#270). A sample MCRIT disassembled from an uploaded binary is marked "verified
+  against the uploaded binary"; one indexed from a submitted report or an import carries a note that
+  its sha256 was taken from there and not checked against a binary. A sample stored before mcrit
+  recorded this shows nothing. Neither does any sample while the `mcrit` package installed with
+  MCRITweb predates the field, since MCRITweb reads samples through its `SampleEntry`: nothing
+  breaks, the marker appears once the package is upgraded.
 
 ### Changed
 
-- The scripts every page needs, jQuery and Bootstrap included, are fetched once the page has been
-  painted instead of alongside its stylesheets (#313, #63). A press on a menu, dialog or post
-  button before they are in is held and made again once they are.
+- The upload form's code and the family type-ahead's moved out of every page's HTML into
+  `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
+  once instead of with each page: about 10 KB per page (#314, #63).
+- The cross compare loads jQuery UI cut down to its sortable widget and what that is built on,
+  76 KB of the full build's 529 KB (#315, #63). `scripts/subset_jquery_ui.py` writes it from the
+  vendored build.
+- The query, submit and import pages, and the drop overlay on its first drag, load Dropzone
+  minified: `static/dropzone-patched.min.js`, which `scripts/minify_dropzone.py` writes from the
+  patched `static/dropzone.js`, at two thirds of its size (#324, #63). The `dev` extra installs
+  rjsmin for it.
 - Large functions no longer freeze the function page (#267, #268, #292, #312). Its graph viewer
   loads once the graph comes into view, the layout runs in a worker, and above 250 blocks the code
   is shown at once with the graph following; dagre had held the page for about 19 s on a 971-block
@@ -91,9 +152,18 @@ rather than reconstructing it from the commit log at release time.
   fails until then.
 - The help page's first screenshot is a 254-colour lossless WebP of 20,670 bytes instead of an
   88,783-byte PNG (#311).
+- A job with dependencies, such as a cross compare, shows how long it really took (#149, #46): the
+  job tables add "Total (since queued)" next to `Duration`, which for such a job timed only the
+  final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
+  run, updated by the status poll, instead of the parent's own counter. A running total is measured
+  from the backend's own timestamps, so it is never off by the backend's time zone.
 
 ### Fixed
 
+- The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
+  list with a note instead of failing with a server error (#321).
+- `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
+  it swaps in, now runs its callback; it waited for an event that had already fired.
 - Hovering a block in a function's graph scrolls the code panel to it again; it threw an error on
   every hover, looking for the comparison page's panel (#269). On the comparison page, a block's
   tooltip is as wide as its longest instruction and stays inside its pane and the window.
@@ -106,6 +176,116 @@ rather than reconstructing it from the commit log at release time.
 - WebP images and WOFF2 fonts are served with their types on Python images without
   `/etc/mime.types`, such as `python:3.12-slim`, where they went out as `application/octet-stream`
   and, under `nosniff`, were refused by the browser (#311).
+- The tooltips of scores and matrix squares wrap and stay inside the window (#334). They were one
+  line long, so on a phone or tablet they ran off the screen, and the matrix pane cut off the top of
+  those on its first rows at any width. Where the browser can anchor a box to another, a tooltip
+  opens above or below its element, whichever side has room; a phone without that shows it across
+  the foot of the window. A hidden tooltip is no longer laid out at all: it made the cross compare
+  pages 1120px wide in any narrower window, and the two hidden boxes behind every matrix square were
+  most of the time a large matrix took to draw.
+- What the tooltips say no longer needs a mouse (#334). The byte counts behind each score, a
+  sample's details in the sample pickers and the families an aggregated function matched follow
+  their cell as text a screen reader reads; "(whole job)" and a job's "Total (since queued)" take
+  the keyboard focus, show their tooltip there and are described by it. A tooltip's element is underlined with dots, Escape puts a
+  tooltip away, and the pointer can move onto one without it closing.
+- A copy says whether it worked in a message at the foot of the window, which screen readers
+  announce (#334). The YARA rule and the registration URL answered with an alert dialog, which took
+  the focus until it was dismissed, and the other copy buttons only with a "Copied!" tooltip, which
+  a screen reader was not told about. The message stays while it is under the pointer or its close
+  button has the focus, and closing it puts the focus back on the button that copied. On a page
+  served over plain HTTP, where browsers withhold the clipboard API, the copy buttons and the
+  registration URL now copy all the same; they threw there, silently. Where a copy cannot be made at
+  all, the text is left selected for Ctrl+C. The registration URL is copied by a button the keyboard
+  reaches, not by a bare icon.
+- A file let go beside the drop zone no longer replaces the page (#334). The overlay opens under the
+  pointer on the first drag, and a file dropped a little off the zone, on the overlay or the page,
+  was opened by the browser in place of the page (a `.smda` report as JSON) or downloaded. Only the
+  zone takes a dragged file now; elsewhere the pointer shows that it cannot be dropped. The query,
+  submit and import pages, where the zone is the page's own content, are covered the same way.
+
+### Security
+
+- **Logging out ends every session of the account, in every browser, and everyone has to log in
+  once more after upgrading** (#323, #284). The session is a signed cookie, so logging out cleared
+  only the browser's own copy, and a copy taken from it (a shared machine, a proxy log, a browser
+  profile) stayed valid for the 31 days Flask accepts it. Each account now has a session generation
+  that a logout moves on, folded into the mark sessions carry since #288, so every session issued
+  before the logout ends on its next request. Changing the password still ends the account's other
+  sessions. Logging out does not replace the API token, since every client using it would break on
+  each logout; the logout message points to `/settings` for issuing a new one. A session without a
+  mark is ended rather than given one, which closes the gap v1.6.0 noted. **Upgrading:** the
+  `user` table gains a `session_generation` column, added on first start by an idempotent
+  migration that starts every account at 0.
+- Logging out is a POST from the navbar (#323); `GET /logout` only shows a page asking to confirm,
+  so a link or an image on another page can no longer log a user out.
+- Every response carries `Referrer-Policy: same-origin` (#323, #284), so following a link from a
+  MCRITweb page to another site no longer tells that site where it came from: current browsers sent
+  it the instance's address, older ones the whole URL, with its job id, sample hash or search terms.
+  A reverse proxy that adds the header itself should stop doing so, or browsers receive it twice.
+- A visitor's query upload over the cap is refused before any of it is parsed, wherever its CSRF
+  token was put (#323, #284). `/analyze/query` takes its token from the `X-CSRFToken` or
+  `X-CSRF-Token` header only, which is how its upload dropzone sends it; a script posting the token
+  there as a form field gets a 400.
+- Two registrations or renames at the same moment can no longer take one name in two cases, such as
+  `Eve` and `eve` (#323, #284): the case-insensitive lookup and the write after it are one
+  transaction under SQLite's write lock. Pairs already stored are left alone.
+- Every response's `Content-Security-Policy` now says what a page may load and send, not only who
+  may frame it (#330): no plugin (`object-src 'none'`), no `<base>` (`base-uri 'none'`), forms
+  posted only back to MCRITweb (`form-action 'self'`), fetches, fonts, images, workers and manifests
+  from MCRITweb's own origin only, and no audio or video. Everything MCRITweb loads already comes
+  from its own origin, so no page changes; markup injected past autoescaping can no longer load an
+  object, re-point the page's relative links or post a form to another site. A reverse proxy that
+  adds a policy of its own should stop doing so: browsers enforce both.
+- Pages run only the scripts MCRITweb wrote (#330). The `Content-Security-Policy` now runs a script
+  element only when it carries the nonce drawn for that response, which every page writes on its
+  own scripts and injected markup cannot know, plus what those scripts load themselves
+  (`'strict-dynamic'`): the graph viewer and its worker, and Dropzone. A `<script>` that slipped
+  past autoescaping, as family names once could before #85, no longer runs, and neither does
+  `eval`. Handler attributes such as `onclick` still run for now
+  (`script-src-attr 'unsafe-inline'`), until they become listeners. Every page was walked in
+  Chromium as each role and signed out under the new policy, with uploads, live search, the
+  graphs, the comparison view, tabs, dialogs, sorting, the copy buttons and a running job's
+  polling exercised, without a violation.
+- Every response refuses the camera, the microphone, the location, payments and USB
+  (`Permissions-Policy`), none of which MCRITweb uses, so script injected into a page cannot ask
+  for them (#330). Served over HTTPS, responses also carry
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains`, so a browser that has reached
+  the instance once is not talked into plain HTTP again, and
+  `Cross-Origin-Opener-Policy: same-origin-allow-popups`, so a site that opens MCRITweb in a window
+  gets no handle on it. Neither is sent over plain HTTP. **Upgrading:** behind a proxy that
+  terminates TLS, MCRITweb knows a request was secure only with `TRUSTED_PROXY_COUNT` set.
+  MCRITweb's default leaves out `preload`. A reverse proxy that already sends HSTS, as
+  docker-mcrit's NGINX does (with `preload`), would make every response carry the header twice,
+  and a browser acts on the first, MCRITweb's: there, set `STRICT_TRANSPORT_SECURITY = None` in
+  `instance/config.py`, so the header is sent once. See "HTTPS" in `README.md`.
+- **The session cookie is now `__Host-session`, and everyone has to log in once more after
+  upgrading** (#330), as the session generation change above asks of them anyway. A browser takes
+  a cookie of that name only from the instance's own host, over HTTPS, so a sibling subdomain, or
+  someone in the middle of a plain-HTTP request before the user signs in, can no longer slip them a
+  validly signed session of the attacker's own account, or log them out. **Upgrading:** an instance
+  whose cookie cannot carry the prefix keeps the name `session`: one served over plain HTTP with
+  `SESSION_COOKIE_SECURE = False`, one sharing the cookie across subdomains through
+  `SESSION_COOKIE_DOMAIN`, one under a `SESSION_COOKIE_PATH` or `APPLICATION_ROOT` other than `/`,
+  and one that sets `SESSION_COOKIE_NAME` itself.
+- Every value a page writes into a script now goes through `|tojson`, and the lint that already
+  refused `|safe` there refuses a bare one too (#330). The admin server page's copied registration
+  link keeps a token with a quote or a trailing backslash intact instead of breaking the page's
+  script, a family name with `?`, `#` or a space links to that family on Malpedia rather than to a
+  query of its own, and a cross compare cell carries its link as data instead of a job id inside an
+  `onclick` script.
+- The admin server page no longer writes the backend server token into its form, where it sat in
+  clear in the page source, the browser's cache and on screen (#330). The field starts empty and the
+  page says whether a token is set: an empty field keeps the stored token, a typed one replaces it,
+  and the new "Remove Token" button removes it, which an empty field used to do.
+- The settings page no longer prints the API token (#330). "Show token" fetches it, with the CSRF
+  token, from a new `POST /admin/show_apitoken` that answers only the signed-in account's own token,
+  as JSON, uncompressed and with `Cache-Control: no-store`; a regenerated token is still shown at
+  once. With no secret left on it, the settings page is gzipped and may be cached like every other
+  page, which takes it from about 39 KB on the wire to about 8 KB, and the token is taken off it
+  when it is left, so Back does not bring it back from the back/forward cache.
+- The server page (registration token) is sent with `Cache-Control: no-store` (#330). Without it,
+  Back after logout restored the page from the browser's back/forward cache with the token on it,
+  without asking the server. Every other page keeps its caching.
 
 ## [1.7.0] - 2026-10-29
 
@@ -192,6 +372,8 @@ Recorded as they were written in the README at the time, newest first.
  * 2022-11-03 v0.9.1: Improved Unique Blocks Isolation and added YARA generation.
  * 2022-10-14 v0.9.0: Initial public beta release.
 
-[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/fkie-cad/mcritweb/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/fkie-cad/mcritweb/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/fkie-cad/mcritweb/compare/v1.4.8...v1.5.0

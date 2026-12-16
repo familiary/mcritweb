@@ -1,10 +1,14 @@
 {% from 'table/submit_or_query_dropzone.html' import submit_or_query_dropzone, submit_or_query_dropzone_js with context%}
 {% from 'table/links.html' import clipboard_btn, clipboard_js %}
+{% from 'table/themed_image.html' import themed_img with context %}
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# the colour theme (#70, mcritweb/theme.py). This tells the browser which scheme to
+     paint the canvas, scrollbars and form controls in before any stylesheet arrives #}
+  <meta name="color-scheme" content="{{ theme_color_scheme }}">
   <title>{% block title %}{% endblock %} - MCRIT Web</title>
   <meta name="description" content="{% block description %}MCRIT Web: explore, match and compare malware families, samples and functions by code similarity.{% endblock %}">
   {# how scripts reach the CSRF token - forms carry it as a hidden input instead #}
@@ -35,40 +39,42 @@
   <link rel="icon" type="image/png" href=" {{ url_for('static',filename='d20_mcrit_cabaret_small.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='navbar.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='hint.css') }}">
-  {# The scripts every page needs - jQuery, post_action.js, page_loading.js, the
-     type-ahead, a page's own jQuery plugins and Bootstrap - are fetched once the page has
-     been painted, not alongside the stylesheets it is painted with (issue #63, ADR-0021).
-     later(src) queues one, and the queue is loaded in the order of the calls once the
-     browser reports the page's first contentful paint. So while an inline script runs,
-     and while a DOMContentLoaded or load listener runs, `$` and the rest do not exist
-     yet, and whenReady(fn) takes the place of $(document).ready(fn) and $(fn): it hands
-     fn to jQuery's ready queue once every queued script has run, in the order the calls
-     were made, or at once if they already have. Only what a script does at once has to
-     go through it. A function declaration that uses `$` in its body stays where it is,
-     at the top level of its script, because the onclick= attributes call it by its global
-     name. A press on something only Bootstrap or post_action.js act on, before they are
-     there, is held and made again once they are. csrfToken() is defined here rather than
-     in post_action.js, because the CFG viewers ask for it from window.onload, which can
-     come first. This is the first script on the page, so that all of them can call it.
+  {# The scripts every page needs - jQuery, post_action.js, page_loading.js, the status
+     message, the type-ahead, a page's own jQuery plugins and Bootstrap - are fetched once
+     the page has been painted, not alongside the stylesheets it is painted with (issue
+     #63, ADR-0021). later(src) queues one, and the queue is loaded in the order of the
+     calls once the browser reports the page's first contentful paint. So while an inline
+     script runs, and while a DOMContentLoaded or load listener runs, `$` and the rest do
+     not exist yet, and whenReady(fn) takes the place of $(document).ready(fn) and $(fn):
+     it hands fn to jQuery's ready queue once every queued script has run, in the order the
+     calls were made, or at once if they already have (as for a script live_search.js
+     re-runs). Only what a script does at once has to go through it. A function
+     declaration that uses `$` in its body stays where it is, at the top level of its
+     script, because the onclick= attributes call it by its global name. A press on
+     something only Bootstrap or post_action.js act on, before they are there, is held and
+     made again once they are. csrfToken() is defined here rather than in post_action.js,
+     because the CFG viewers ask for it from window.onload, which can come first. This is
+     the first script on the page, so that all of them can call it. The queued scripts need
+     no nonce: 'strict-dynamic' admits what this script adds to the page.
      tests/testParseTimeScripts.py fails on a `$` that runs before the queue has. #}
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     var mcritScripts = {queued: [], waiting: [], pressed: []};
     function later(src) {
       mcritScripts.queued.push(src);
     }
-    // replaced, once the queue has run, by one that hands fn to jQuery at once
+    {# replaced, once the queue has run, by one that hands fn to jQuery at once #}
     function whenReady(fn) {
       mcritScripts.waiting.push(fn);
     }
-    // Reads the token the meta tag above carries. Without it a POST is indistinguishable
-    // from a forged one and the server rejects it with a 400. See mcritweb/csrf.py and
-    // issue #83.
+    {# Reads the token the meta tag above carries. Without it a POST is indistinguishable
+       from a forged one and the server rejects it with a 400. See mcritweb/csrf.py and
+       issue #83. #}
     function csrfToken() {
       var meta = document.querySelector('meta[name="csrf-token"]');
       return meta ? meta.getAttribute("content") : "";
     }
-    // A tooltip is shown on hover and focus, not on a press, so a press on an element
-    // that has one goes on to the element's own handler.
+    {# A tooltip is shown on hover and focus, not on a press, so a press on an element
+       that has one goes on to the element's own handler. #}
     function holdEarlyPress(event) {
       var target = event.target.closest && event.target.closest('[data-bs-toggle]:not([data-bs-toggle="tooltip"]), [data-bs-dismiss], [data-post]');
       if (target) {
@@ -94,7 +100,7 @@
         mcritScripts.queued.forEach(function (src) {
           var script = document.createElement("script");
           script.src = src;
-          // added by a script, they would run as each arrives; this runs them in order
+          {# added by a script, they would run as each arrives; this runs them in order #}
           script.async = false;
           script.onload = script.onerror = function () {
             left -= 1;
@@ -105,11 +111,11 @@
           document.head.appendChild(script);
         });
       }
-      // once the browser reports the first contentful paint: a frame is presented some
-      // time after the main thread has produced it, so a timer set from
-      // requestAnimationFrame, which is what a browser without paint timing gets, can come
-      // before it. A page that is not visible paints nothing and loads at once, and one
-      // that has painted nothing three seconds on loads anyway.
+      {# once the browser reports the first contentful paint: a frame is presented some
+         time after the main thread has produced it, so a timer set from
+         requestAnimationFrame, which is what a browser without paint timing gets, can come
+         before it. A page that is not visible paints nothing and loads at once, and one
+         that has painted nothing three seconds on loads anyway. #}
       var queueStarted = false;
       function startTheQueue() {
         if (!queueStarted) {
@@ -132,7 +138,7 @@
       setTimeout(startTheQueue, 3000);
     });
   </script>
-  <script>later({{ url_for('static', filename='jquery.js')|tojson }})</script>
+  <script nonce="{{ csp_nonce() }}">later({{ url_for('static', filename='jquery.js')|tojson }})</script>
   {# DataTables and jQuery UI used to be here: 623 KB of render-blocking JavaScript and
      41 KB of CSS, on every page, for two calls.
 
@@ -144,68 +150,52 @@
 
      The same ordering is why Bootstrap is queued below {% block style %} rather than
      here. Bootstrap 5.0.2 defines its jQuery plugins as it runs, once the document has
-     been parsed - which it has, by the time the queue runs - and jQuery UI has a
-     `.tooltip()` and a `.button()` of its own, so whichever of the two runs last owns
+     been parsed - which it has, by the time the queue runs - and a page's own plugin can
+     define the same names: the full jQuery UI build has a `.tooltip()` and a `.button()`
+     (the sortable cut the cross compare loads has neither), so whichever runs last owns
      those names. It has to be Bootstrap: copy_to_clipboard asks
      `bootstrap.Tooltip.getInstance()` for the tooltip that `.tooltip()` built. A library
      loaded on demand, after the queue has run, would run after Bootstrap whatever the
      order of the tags, and take the names. See ADR-0015. #}
   {# nothing below is called before the queue has run: post_action.js and page_loading.js
-     only listen for events, and every `new Autocomplete` waits in whenReady. #}
-  <script>later({{ url_for('static', filename='post_action.js')|tojson }})</script>
-  <script>later({{ url_for('static', filename='page_loading.js')|tojson }})</script>
-  <script>later({{ url_for('static', filename='autocomplete.js')|tojson }})</script>
+     only listen for events, status_message.js reaches jQuery and Bootstrap from whenReady,
+     and every `new Autocomplete` waits in whenReady. #}
+  <script nonce="{{ csp_nonce() }}">later({{ url_for('static', filename='post_action.js')|tojson }})</script>
+  <script nonce="{{ csp_nonce() }}">later({{ url_for('static', filename='page_loading.js')|tojson }})</script>
+  <script nonce="{{ csp_nonce() }}">later({{ url_for('static', filename='status_message.js')|tojson }})</script>
+  <script nonce="{{ csp_nonce() }}">later({{ url_for('static', filename='autocomplete.js')|tojson }})</script>
 
   {% if not suppress_dropzone_overlay and g.user and g.user.role != 'pending' %}
     {{ submit_or_query_dropzone_js(select_form_type=True, lazy=True) }}
-    <script>
-    whenReady(function(){
-      function showDropModal() {
-        $("#submitFileModal").modal("show");
-      }
-      function clearDropzone(e) {
-        if (!window.Dropzone) { return; }
-        const myDropzone = Dropzone.forElement("#myDropzone");
-        myDropzone.removeAllFiles();
-      }
-
-      $("#submitFileModal").on("hidden.bs.modal", function () {
-          clearDropzone();
-      });
-
-      // the drop overlay is on every page, but Dropzone itself (its script and
-      // stylesheet) is only fetched once a file is actually dragged in - issue #63
-      window.addEventListener('dragover', function(e) {
-        var dt = e.dataTransfer;
-        if (dt.effectAllowed == "copy" || dt.dropEffect == "copy"){
-          mcritLoadDropzone(showDropModal);
-        }
-      });
-    });
-    </script>
   {% endif %}
   {{ clipboard_js() }}
   {% block style %}{% endblock %}
   {# below the block, so that it runs after a page's own jQuery plugins - see above. Its
      declarative behaviour and its jQuery plugins are in place before any whenReady
      handler runs. #}
-  <script>later({{ url_for('static', filename='bootstrap-5.0.2-dist/js/bootstrap.bundle.min.js')|tojson }})</script>
+  <script nonce="{{ csp_nonce() }}">later({{ url_for('static', filename='bootstrap-5.0.2-dist/js/bootstrap.bundle.min.js')|tojson }})</script>
+  {# the dark palette and what it takes to bring the vendored widgets onto it. Linked last,
+     so it wins over every stylesheet above at equal specificity, and only when the theme
+     can be dark: under "system" its media query follows the browser's preference live #}
+  {% if theme_dark_media %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme-dark.css') }}" media="{{ theme_dark_media }}">
+  {% endif %}
 </head>
 <body style="font-family: sans-serif">
   <header>
     <noscript>Please enable JavaScript to use all features of this site. </noscript>
 <nav class="navbar navbar-expand-lg navbar-light">
   <a class="navbar-brand d-none d-md-block" href="{{ url_for('index') }}">
-    <img src="{{ url_for('static', filename='d20_mcrit_cabaret.png') }}" class="img-fluid" alt="MCRIT home" width="459" height="150" fetchpriority="high">
+    {{ themed_img(url_for('static', filename='d20_mcrit_cabaret.png'), url_for('static', filename='d20_mcrit_cabaret_dark.png'), class="img-fluid", alt="MCRIT home", width="459", height="150", fetchpriority="high") }}
   </a>
   <a class="navbar-brand d-md-none" href="{{ url_for('index') }}">
-    <img src="{{ url_for('static', filename='d20_mcrit_cabaret.png') }}" class="img-fluid" alt="MCRIT home" width="459" height="150">
+    {{ themed_img(url_for('static', filename='d20_mcrit_cabaret.png'), url_for('static', filename='d20_mcrit_cabaret_dark.png'), class="img-fluid", alt="MCRIT home", width="459", height="150") }}
   </a>
   <button class="navbar-toggler navbar-toggler-end float-end" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
     <span class="navbar-toggler-icon"></span>
   </button>
   <a class="right-logo d-none d-lg-block ms-lg-auto mb-lg-auto" href="https://www.fkie.fraunhofer.de/">
-    <img src="{{ url_for('static', filename='fkie_190x52.gif') }}" alt="Fraunhofer FKIE" width="187" height="52">
+    {{ themed_img(url_for('static', filename='fkie_190x52.gif'), url_for('static', filename='fkie_190x52_dark.png'), alt="Fraunhofer FKIE", width="187", height="52") }}
   </a>
 
 
@@ -267,7 +257,11 @@
         {% endif %}
         <a class="dropdown-item" href="{{ url_for('index') }}">View profile</a>
         <a class="dropdown-item" href="{{ url_for('authentication.settings') }}">Settings</a>
-        <a class="dropdown-item" href="{{ url_for('authentication.logout') }}">Logout</a>
+        {# a form, since logging out ends the account's sessions everywhere (#284) #}
+        <form method="post" action="{{ url_for('authentication.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="dropdown-item">Logout</button>
+        </form>
       </div>
       {% endif %}
     </li>
@@ -278,6 +272,11 @@
 </nav>
 
   </header>
+  {# The box of static/status_message.js, empty: it is filled in when that script has run. It is
+     here rather than added by the script because bootstrap's `legend + *` makes the browser
+     restyle the whole page for any element added to <body> or <main> after it loaded, which
+     on a 100 by 100 cross compare matrix took 300 ms. #}
+  <div class="status-message"></div>
   <main class="content">
       {% for category, message in get_flashed_messages(with_categories=true) %}
         {% if category == 'error' %}

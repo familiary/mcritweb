@@ -369,10 +369,10 @@ def walk(tokens, pairs, start, end, at_once):
 
 
 #: What the queued scripts define, under the names a page's own script reaches them by:
-#: jQuery, Bootstrap, SortableJS (settings), the type-ahead widget, post_action.js and
-#: page_loading.js. None of it exists yet while an inline script runs. csrfToken() is not
-#: among them: base.html defines it in its first script.
-DEFERRED_GLOBALS = ("$", "jQuery", "bootstrap", "Sortable", "Autocomplete", "postTo", "mcritwebPageLoading")
+#: jQuery, Bootstrap, SortableJS (settings), the type-ahead widget, post_action.js,
+#: page_loading.js and status_message.js. None of it exists yet while an inline script
+#: runs. csrfToken() is not among them: base.html defines it in its first script.
+DEFERRED_GLOBALS = ("$", "jQuery", "bootstrap", "Sortable", "Autocomplete", "postTo", "mcritwebPageLoading", "mcritStatus", "mcritCopied")
 
 
 def reaches(tokens, index, names=DEFERRED_GLOBALS, pairs=None):
@@ -550,8 +550,9 @@ def test_no_template_puts_a_blocking_script_in_head(path):
 #: `$.fn.dropzone` plugin if, and only if, jQuery is already there when it runs. On the
 #: upload pages, where it is a plain script, jQuery is not there yet and the plugin is
 #: not attached; everywhere else the drop overlay's loader inserts it after
-#: DOMContentLoaded, jQuery is there, and it is. Nothing calls it either way.
-NAMES_JQUERY_BUT_DOES_NOT_NEED_IT = {"dropzone.js": 'if (typeof jQuery !== "undefined" && jQuery !== null) {'}
+#: DOMContentLoaded, jQuery is there, and it is. Nothing calls it either way. The pages load
+#: the minified build, where the guard is one line.
+NAMES_JQUERY_BUT_DOES_NOT_NEED_IT = {"dropzone-patched.min.js": 'if(typeof jQuery!=="undefined"&&jQuery!==null){'}
 
 
 #: The function page and the function comparison can load their graph viewer - d3, dagre
@@ -591,7 +592,7 @@ def names_jquery(filename):
 
 def test_the_plain_scripts_are_the_expected_ones():
     """So that the check below cannot pass on an empty list."""
-    assert {"dropzone.js", "trace_CFG/main.js", "trace_CFG/main_duo.js", "trace_CFG/lib/d3.min.js"} <= set(plain_scripts())
+    assert {"dropzone-patched.min.js", "trace_CFG/main.js", "trace_CFG/main_duo.js", "trace_CFG/lib/d3.min.js"} <= set(plain_scripts())
 
 
 def test_a_viewer_list_counts_as_plain_scripts():
@@ -628,7 +629,7 @@ def test_a_plain_script_does_not_need_jquery(filename):
     if filename in NAMES_JQUERY_BUT_DOES_NOT_NEED_IT:
         source = (STATIC_ROOT / filename).read_text()
         start = source.index(NAMES_JQUERY_BUT_DOES_NOT_NEED_IT[filename])
-        end = source.index("\n}", start)
+        end = source.index("\n", start)
         outside = [token for token in js_tokens(source) if token.text == "jQuery" and not start <= token.position < end]
         assert outside == [], f"{filename} names jQuery outside its guard"
         callers = [path.name for path in templates() if ".dropzone(" in code_of(path)]
@@ -639,6 +640,7 @@ def test_a_plain_script_does_not_need_jquery(filename):
 
 def test_the_library_check_would_catch_jquery_ui():
     assert names_jquery("jquery-ui.js")
+    assert names_jquery("jquery-ui-sortable.js")
     assert not names_jquery("trace_CFG/main.js")
 
 
