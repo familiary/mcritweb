@@ -551,7 +551,13 @@ def test_the_plain_scripts_are_the_expected_ones():
     were the bulk of these until the function pages started loading them from
     window.onload, once the graph comes into view (#310, #312): by then the deferred
     jQuery has run, so they are out of this check's reach and need no place in it."""
-    assert {"dropzone-patched.min.js", "live_search.js"} <= set(plain_scripts())
+    assert "dropzone-patched.min.js" in plain_scripts()
+
+
+def test_live_search_does_not_hold_up_the_page():
+    """It sits above the jobs table on a sample's page, so as a plain script it held up the
+    rest of that page while it downloaded; it only reads the DOM, so it is deferred."""
+    assert "live_search.js" not in plain_scripts()
 
 
 @pytest.mark.parametrize("filename", plain_scripts())

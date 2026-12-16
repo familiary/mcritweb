@@ -14,6 +14,11 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- `live_search.js` is deferred on the family and sample pages, so it no longer holds up the rest of
+  the page, such as a sample's jobs table, while it downloads (#362).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
