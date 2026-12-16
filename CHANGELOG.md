@@ -143,6 +143,12 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- The pager, the jobs category bar and a few small widgets keep working on a phone and at large
+  text (#375). The pager and the jobs category bar wrap instead of running off the screen, with the
+  first-page button reachable; "Rows per page" is a proper select with its border and arrow; the
+  cross-compare matrix rows have a line height that fits their text, the "Edit sample" button grows
+  with its icon, and the link-hunt lines grow with the text. The CFG toolbar is left to its own
+  change.
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content

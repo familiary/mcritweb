@@ -151,6 +151,7 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 .form-select[multiple],.form-select[size]:not([size="1"]){padding-right:0.75rem;background-image:none}
 .form-select:disabled{background-color:#e9ecef}
 .form-select:-moz-focusring{color:transparent;text-shadow:0 0 0 #212529}
+.form-select-sm{padding-top:0.25rem;padding-bottom:0.25rem;padding-left:0.5rem;font-size:0.875rem}
 .form-check{display:block;min-height:1.5rem;padding-left:1.5em;margin-bottom:0.125rem}
 .form-check .form-check-input{float:left;margin-left:-1.5em}
 .form-check-input{width:1em;height:1em;margin-top:0.25em;vertical-align:top;background-color:#fff;background-repeat:no-repeat;background-position:center;background-size:contain;border:1px solid rgba(0,0,0,0.25);-webkit-appearance:none;-moz-appearance:none;appearance:none;-webkit-print-color-adjust:exact;color-adjust:exact}
