@@ -63,31 +63,33 @@
     document.addEventListener("DOMContentLoaded", function () {
       whenReady = function (fn) { jQuery(fn); };
     });
-    {# The page's controls, which used to carry onclick=, onchange=, oninput= and
-       onsubmit= attributes, which the policy no longer runs (issue #367). Each names what
+    {# The page's controls used to carry handler attributes (onclick, onchange, oninput
+       and onsubmit), which the policy no longer runs (issue #367). Each names what
        it wants in a data attribute and these listeners, on document and bound while the
        page parses, run it, so a control works as soon as it is drawn. A function is named
-       and looked up by name when it is needed: the page's own script defines it, perhaps
-       further down. data-click="fn" calls fn(element, event), or fn(data-click-arg) where
-       that is given; data-input="fn" calls fn(element.value); data-goto="url" goes there;
+       in an attribute and looked up in mcritActions when it is needed: only what a page's
+       script registers there (mcritActions.name = name, wherever in the script) can be named,
+       so that injected markup cannot call another global with a click.
+       data-click="fn" calls fn(element, event), or fn(data-click-arg) where that is given; data-input="fn" calls fn(element.value); data-goto="url" goes there;
        data-confirm-post="url" with data-confirm-message asks, then posts there with postTo();
        data-confirm-submit="question" on a form asks before it posts and then disables the
        form's submit button. The pagination widget's data-page-url, data-limit-url and
        data-sort-url are handed to pagination_js_helper, with the state the function named
        by data-page-state returns. A URL stays in its attribute, escaped as markup, and
        never becomes script. #}
+    var mcritActions = Object.create(null);
     (function () {
       function named(name) {
-        var fn = /^[A-Za-z_$][\w$]*$/.test(name || "") ? window[name] : null;
+        var fn = name ? mcritActions[name] : null;
         return typeof fn === "function" ? fn : null;
       }
       function state(el) {
         var fn = named(el.getAttribute("data-page-state"));
-        return fn ? fn() : null;
+        return (fn && fn()) || {};
       }
       function sortTo(th) {
         var url = th.getAttribute("data-sort-url");
-        if (th.hasAttribute("data-page-state")) {
+        if (th.hasAttribute("data-page-state") && typeof window.pagination_js_helper === "function") {
           window.pagination_js_helper(url, state(th));
         } else {
           window.location.href = url;
@@ -108,8 +110,11 @@
             postTo(el.getAttribute("data-confirm-post"));
           }
         } else if (el.hasAttribute("data-page-url")) {
-          event.preventDefault();
-          window.pagination_js_helper(el.getAttribute("data-page-url"), state(el));
+          {# without the helper the link is a plain one, and its href is followed #}
+          if (typeof window.pagination_js_helper === "function") {
+            event.preventDefault();
+            window.pagination_js_helper(el.getAttribute("data-page-url"), state(el));
+          }
         } else {
           sortTo(el);
         }
@@ -117,9 +122,13 @@
       document.addEventListener("change", function (event) {
         var el = event.target;
         if (!el.hasAttribute || !el.hasAttribute("data-limit-url")) { return; }
-        var args = state(el) || {};
+        var args = state(el);
         args[el.getAttribute("data-limit-param")] = el.value;
-        window.pagination_js_helper(el.getAttribute("data-limit-url"), args);
+        if (typeof window.pagination_js_helper === "function") {
+          window.pagination_js_helper(el.getAttribute("data-limit-url"), args);
+        } else {
+          window.location.href = el.getAttribute("data-limit-url");
+        }
      }, true);
       document.addEventListener("input", function (event) {
         var el = event.target;

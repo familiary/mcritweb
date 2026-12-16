@@ -194,11 +194,13 @@ rather than reconstructing it from the commit log at release time.
 - No page carries an inline event handler any more, so the Content-Security-Policy now refuses
   handler attributes (`script-src-attr 'none'`) and an injected `onerror=` or `onclick=` cannot run
   (#367). The 41 `on*=` attributes in 14 templates became `data-*` attributes (`data-click`,
-  `data-input`, `data-goto`, `data-confirm-submit`, and `data-page-url`, `data-limit-url` and
-  `data-sort-url` on the pagination widgets) that a few listeners on `document` in `base.html` act
-  on, so a control works as soon as it is drawn. The paging URLs sit in the attribute, escaped as
-  markup, instead of inside a script string. `tests/testInlineHandlers.py` fails on any `on*=`
-  attribute in a template.
+  `data-input`, `data-goto`, `data-confirm-submit`, `data-confirm-post`, and `data-page-url`,
+  `data-limit-url` and `data-sort-url` on the pagination widgets) that a few listeners on
+  `document` in `base.html` act on, so a control works as soon as it is drawn. A `data-click`
+  can only name a function its page registered in `mcritActions`, not any global. The paging URLs
+  sit in the attribute, escaped as markup, instead of inside a script string.
+  `tests/testInlineHandlers.py` fails on any `on*=` attribute in a template, a script under
+  `static/` or Python source.
 - **Logging out ends every session of the account, in every browser, and everyone has to log in
   once more after upgrading** (#323, #284). The session is a signed cookie, so logging out cleared
   only the browser's own copy, and a copy taken from it (a shared machine, a proxy log, a browser

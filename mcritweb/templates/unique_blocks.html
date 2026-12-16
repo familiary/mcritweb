@@ -62,6 +62,7 @@ Unique Blocks
       .filter(function(id) { return id.length > 0; })
       .join(",");
   }
+  mcritActions.setSelected = setSelected;
   function setSelected() {
     var params = fetchState();
     params.samples = joinSampleIds();
@@ -69,12 +70,14 @@ Unique Blocks
   }
   // reached from base.html's listener, which a click can reach before the deferred jQuery has run,
   // so it reads the page without it (ADR-0018)
+  mcritActions.deleteSample = deleteSample;
   function deleteSample(element) {
     var removed = element.closest("tr").querySelector("th.id").textContent.trim();
     var params = fetchState();
     params.samples = {{ selected_ids|tojson }}.filter(function(id) { return id.toString() !== removed; }).join(",");
     pagination_js_helper(window.location.href, params);
   }
+  mcritActions.createJob = createJob;
   function createJob() {
     // url_for, not a root-relative literal: mounted under a SCRIPT_NAME or a reverse
     // proxy prefix, "/analyze/..." leaves the application entirely. cross_compare.html
@@ -84,6 +87,7 @@ Unique Blocks
   }
   // nothing on this page is a job parameter - the sample set is the whole request - but
   // the pagination widgets expect a provider, and the search box has to survive paging
+  mcritActions.fetchState = fetchState;
   function fetchState() {
     return {};
   }

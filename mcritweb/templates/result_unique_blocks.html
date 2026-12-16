@@ -42,6 +42,7 @@ Unique Blocks for {{ sample_ids|length }} Samples
   // The rule is editable, so what has to reach the clipboard is what the textarea
   // currently holds. Copying a detached element filled from .innerHTML instead lost
   // every edit and handed back HTML entities for & < > - see issue #80.
+  mcritActions.copyTextAreaToClipboard = copyTextAreaToClipboard;
   function copyTextAreaToClipboard(selector) {
     var textarea = document.querySelector(selector);
     if (textarea === null) {

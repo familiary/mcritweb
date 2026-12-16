@@ -29,9 +29,17 @@ live_server = browser_harness.live_server
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mcritweb", "templates")
 
-#: An `on*=` attribute: preceded by whitespace or a quote (not the `.` of a property
-#: assignment such as `script.onload = settled`) and followed by a quoted value.
-HANDLER_ATTRIBUTE = re.compile(r"""(?<![.\w-])on[a-z]+\s*=\s*["']""")
+#: An `on*=` attribute: not the `.` of a property assignment such as `script.onload = settled`,
+#: and followed at once by a quoted or an unquoted value (`onclick=go()`), which keeps out a
+#: comment's "onclick= attributes".
+HANDLER_ATTRIBUTE = re.compile(r"""(?<![.\w-])on[a-z]+\s*=\s*["']|(?<![.\w-])on[a-z]+=[\w(]""")
+
+#: The same inside a tag that a script or Python source builds as a string.
+BUILT_HANDLER = re.compile(r"""<[a-zA-Z][^<>]*\son[a-z]+\s*=""")
+
+PACKAGE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mcritweb")
+#: Vendored files, whose markup is not ours to change (and which build none of the page's).
+VENDORED = ("jquery", "bootstrap", "dropzone", "sortablejs", "trace_CFG", "jquery-ui")
 
 #: Templates allowed to keep a handler attribute, each with the reason. None needs one.
 ALLOWED = {}
@@ -58,6 +66,37 @@ def test_no_template_writes_an_event_handler_attribute():
         "behaviour behind a data-* attribute and a listener (see base.html)")
 
 
+def first_party_sources():
+    for folder, _, names in os.walk(PACKAGE):
+        relative = os.path.relpath(folder, PACKAGE)
+        if relative.startswith("templates") or "__pycache__" in relative:
+            continue
+        for name in names:
+            path = os.path.join(folder, name)
+            if name.endswith(".py") or (name.endswith(".js") and relative.startswith("static")):
+                if relative.startswith("static") and name.startswith(VENDORED) or "trace_CFG" in relative \
+                        or any(part in VENDORED for part in relative.split(os.sep)):
+                    continue
+                yield path
+
+
+def test_no_script_or_python_source_builds_an_event_handler_attribute():
+    found = {}
+    for path in first_party_sources():
+        with open(path, encoding="utf-8") as source:
+            hits = [f"{number}: {line.strip()[:100]}" for number, line in enumerate(source, 1)
+                    if BUILT_HANDLER.search(line)]
+        if hits:
+            found[os.path.relpath(path, PACKAGE)] = hits
+    assert found == {}
+
+
+def test_the_source_scan_sees_a_built_handler():
+    assert BUILT_HANDLER.search("""el.innerHTML = '<button onclick="go()">x</button>'""")
+    assert not BUILT_HANDLER.search("script.onload = settled;")
+    assert HANDLER_ATTRIBUTE.search("<button onclick=go()>")
+
+
 def test_the_check_sees_a_handler_and_ignores_a_property_assignment():
     assert HANDLER_ATTRIBUTE.search('<button onclick="go()">')
     assert HANDLER_ATTRIBUTE.search("<input type='range' oninput='f(this.value)'>")
@@ -65,6 +104,7 @@ def test_the_check_sees_a_handler_and_ignores_a_property_assignment():
     assert not HANDLER_ATTRIBUTE.search("script.onload = settled;")
     assert not HANDLER_ATTRIBUTE.search("window.onload = function() {")
     assert not HANDLER_ATTRIBUTE.search("// called from onclick=, which")
+    assert not HANDLER_ATTRIBUTE.search("replaces onclick= attributes")
     assert not HANDLER_ATTRIBUTE.search('<button data-onclick="x" data-confirm-submit="Continue?">')
 
 
@@ -250,4 +290,77 @@ def test_a_maintenance_form_asks_first_and_then_posts_once(admin, live_server):
     with page.expect_request("**/admin/schedule_*"):
         button.click()
     assert len(posted) == 1 and len(asked) == 2
+    admin.assert_clean()
+
+
+def test_a_page_registers_the_functions_its_markup_names(client, as_role):
+    """A data-click can only reach what a page put in mcritActions."""
+    as_role("admin")
+    body = client.get("/analyze/compare?selected=0").get_data(as_text=True)
+    for name in re.findall(r'data-(?:click|input|page-state)="(\w+)"', body):
+        assert f"mcritActions.{name} = {name}" in body, name
+
+
+@pytest.mark.parametrize("name", ["postTo", "mcritLoadDropzone", "alert", "csrfToken"])
+def test_an_injected_data_click_cannot_call_an_unregistered_global(admin, live_server, name):
+    page = admin.page
+    admin.open(live_server + "/explore/samples")
+    page.evaluate("""(name) => {
+        window.calls = [];
+        for (const global of ["postTo", "mcritLoadDropzone", "alert", "csrfToken"]) {
+            window[global] = function () { window.calls.push(global); };
+        }
+        document.body.insertAdjacentHTML("beforeend",
+            '<button id="injected" data-click="' + name + '" data-click-arg="/admin/server">x</button>' +
+            '<select id="injected-input" data-input="' + name + '"><option>a</option></select>');
+        document.getElementById("injected-input").dispatchEvent(new Event("input", {bubbles: true}));
+    }""", name)
+    page.click("#injected")
+    assert page.evaluate("() => window.calls") == []
+    admin.assert_clean()
+
+
+def test_a_page_whose_state_function_is_missing_still_pages(admin, live_server):
+    """The link was dead: the helper threw after preventDefault. It is a plain link then."""
+    page = admin.page
+    admin.open(live_server + "/analyze/compare?selected=0")
+    page.evaluate("""() => document.querySelectorAll("[data-page-state]").forEach(
+        (el) => el.setAttribute("data-page-state", "missing"))""")
+    link = page.locator("ul.pagination li.active a.page-link")
+    with page.expect_navigation(wait_until="commit"):
+        link.click()
+    assert carried(page.url)["selected"] == "0"
+    admin.assert_clean()
+
+
+def test_a_confirmed_post_asks_first_and_posts_once(admin, live_server):
+    page = admin.page.context.new_page()
+    posted, answer = [], [False]
+
+    def reply(dialog):
+        dialog.accept() if answer[0] else dialog.dismiss()
+
+    page.on("dialog", reply)
+    page.route("**/admin/regenerate_legacy_apitokens", lambda route: (
+        posted.append(route.request.method), route.fulfill(status=200, content_type="text/html", body="<p>ok</p>")))
+    page.goto(live_server + "/admin/server")
+    page.evaluate("""() => document.body.insertAdjacentHTML("beforeend",
+        '<button id="legacy" data-confirm-post="/admin/regenerate_legacy_apitokens" data-confirm-message="Sure?">x</button>')""")
+    page.click("#legacy")
+    page.wait_for_timeout(300)
+    assert posted == []
+    answer[0] = True
+    with page.expect_request("**/admin/regenerate_legacy_apitokens"):
+        page.click("#legacy")
+    assert posted == ["POST"]
+
+
+def test_a_goto_button_navigates(admin, live_server):
+    page = admin.page
+    admin.open(live_server + f"/data/result/{job_id_of('cross_compare')}")
+    button = page.locator("button[data-goto*='order=']").first
+    target = button.get_attribute("data-goto")
+    with page.expect_navigation(wait_until="commit"):
+        button.click()
+    assert page.url.endswith(target), (page.url, target)
     admin.assert_clean()

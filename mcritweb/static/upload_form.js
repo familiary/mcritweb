@@ -2,8 +2,8 @@
 // carries (templates/table/submit_or_query_dropzone.html, templates/base.html). It was
 // inline, in every page's HTML; submit_or_query_dropzone_js() loads it deferred now, so a
 // browser fetches it once, and it runs after jQuery. What only the
-// template knows - the URLs, whether the form waits for Dropzone - it writes on the form
-// as data- attributes. The minhash slider's label is set from the template, so that it
+// template knows - where to ask about a file, whether the form waits for Dropzone - it writes on
+// the form as data- attributes, and where Dropzone is on this file's own <script> tag. The minhash slider's label is set from the template, so that it
 // follows the slider before this has run.
 //
 // A radio changed before this has run changes nothing at once: the ready handler below
@@ -131,6 +131,13 @@ function mcritInitDropzone() {
 
 // The overlay's form fetches Dropzone's stylesheet and library on the first drag instead of
 // with every page; the handlers above wait for it. Issue #63.
+//
+// Where it fetches them from is read here, as this file runs, from the attributes of its own
+// <script> tag - not from an element of the page, which markup injected into it could stand in for.
+var mcritDropzoneUrls = document.currentScript
+    ? {css: document.currentScript.dataset.dropzoneCss, js: document.currentScript.dataset.dropzoneJs}
+    : {};
+
 function mcritLoadDropzone(done) {
     if (window.mcritDropzoneReady) { done(); return; }
     if (window.mcritDropzoneLoading) {
@@ -138,20 +145,20 @@ function mcritLoadDropzone(done) {
         if (window.mcritDropzoneLoading.indexOf(done) < 0) { window.mcritDropzoneLoading.push(done); }
         return;
     }
-    const form = document.getElementById("dropzone-additional-fields-form");
+    if (!mcritDropzoneUrls.js) { return; }
     window.mcritDropzoneLoading = [done];
     if (!document.getElementById("mcrit-dropzone-css")) {
         var css = document.createElement("link");
         css.id = "mcrit-dropzone-css";
         css.rel = "stylesheet";
-        css.href = form.dataset.dropzoneCss;
+        css.href = mcritDropzoneUrls.css;
         // ahead of the page's own styles, where the eager pages link it: its `.dropzone` rule
         // is as specific as the zone's style and would win if it came last
         document.head.insertBefore(css, document.head.querySelector("link[rel=stylesheet], style"));
     }
     var script = document.createElement("script");
     // the project's patched build: it sends the head of the file the form is pre-filled from
-    script.src = form.dataset.dropzoneJs;
+    script.src = mcritDropzoneUrls.js;
     script.onerror = function () {
         // let the next drag try again
         window.mcritDropzoneLoading = null;

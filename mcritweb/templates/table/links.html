@@ -67,6 +67,7 @@
 
 {%- macro clipboard_js() -%}
 <script nonce="{{ csp_nonce() }}">
+mcritActions.copy_to_clipboard = copy_to_clipboard;
 function copy_to_clipboard(btn){
   var value = btn.getAttribute('data-clipboard-value') || "";
   {# what the copy says comes from status_message.js, which a click right after the page is

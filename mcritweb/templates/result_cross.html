@@ -93,6 +93,7 @@ Results for Job: {{ job_info.job_id }}
       window.location.href = cell.getAttribute("data-href");
     }
   });
+  mcritActions.changeorder = changeorder;
   function changeorder() {
     var array1 = document.getElementById('sortable').children;
     var array2 = []
@@ -202,6 +203,7 @@ Results for Job: {{ job_info.job_id }}
   </div>
 </div>
   <script nonce="{{ csp_nonce() }}">
+    mcritActions.toggle_delete_sample = toggle_delete_sample;
     function toggle_delete_sample(cb) {
     var deleteSampleButton = document.getElementById('button_delete_sample');
     if (cb.checked) {

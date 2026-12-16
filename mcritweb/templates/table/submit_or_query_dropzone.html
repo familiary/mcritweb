@@ -16,8 +16,12 @@
 {# the form's behaviour, and the drop overlay's: static/upload_form.js, deferred, so after
    jQuery. The slider's label stays here, so that it follows the slider before the file has
    run. #}
-<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='upload_form.js') }}"></script>
+{# Where Dropzone is fetched from on the first drag is read from this tag, which the file
+   captures as it runs (document.currentScript), and not from any element of the page, which
+   injected markup could stand in for. #}
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='upload_form.js') }}" data-dropzone-css="{{ url_for('static', filename='dropzone.min.css') }}" data-dropzone-js="{{ url_for('static', filename='dropzone-patched.min.js') }}"></script>
 <script nonce="{{ csp_nonce() }}">
+mcritActions.handleSliderChange_dropzone = handleSliderChange_dropzone;
 function handleSliderChange_dropzone(val) {
   const mapping = {{ minhash_slider_mapping|tojson }};
   document.getElementById("minhashBandRange-currentSelection_dropzone").innerHTML = "&nbsp;"+mapping[val];
@@ -50,9 +54,9 @@ function handleSliderChange_dropzone(val) {
   {{ dropzone.config(max_file_size=100000000, redirect_view=None, nonce=csp_nonce(), custom_options='autoProcessQueue: false') }}
 {% endif %}
   {# what static/upload_form.js needs from the template: where to ask about a dropped
-     file, and on the overlay, where Dropzone is fetched from on the first drag #}
+     file, and whether the handlers wait for Dropzone, which the overlay fetches on the first drag #}
   <form id="dropzone-additional-fields-form" data-filename-info="{{ url_for('data.request_filename_info') }}"
-    {%- if lazy %} data-lazy data-dropzone-css="{{ url_for('static', filename='dropzone.min.css') }}" data-dropzone-js="{{ url_for('static', filename='dropzone-patched.min.js') }}"{% endif %}>
+    {%- if lazy %} data-lazy{% endif %}>
   {% if select_form_type %}
     <div class="container-fluid">
       <div class="form-check form-check-inline col-xs-6" align="left">

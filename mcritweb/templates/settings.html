@@ -394,6 +394,7 @@ Settings
             return Array.from(items).map(item => item.textContent.trim());
         }
 
+        mcritActions.saveColumnSettings = saveColumnSettings;
         function saveColumnSettings() {
             const columnSettings = {
                 family_table: {
@@ -448,6 +449,7 @@ Settings
             form.submit();
         }
 
+        mcritActions.resetColumnSettings = resetColumnSettings;
         function resetColumnSettings() {
             if (confirm('Are you sure you want to reset all column settings to default? This will undo all your customizations.')) {
                 postTo("{{ url_for('admin.reset_column_settings') }}");

@@ -89,6 +89,7 @@ Sample: {{ entry.sample_id }}
   </div>
 </div>
   <script nonce="{{ csp_nonce() }}">
+    mcritActions.toggle_delete_sample = toggle_delete_sample;
     function toggle_delete_sample(cb) {
     var deleteSampleButton = document.getElementById('button_delete_sample');
     if (cb.checked) {

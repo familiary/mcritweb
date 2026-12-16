@@ -37,9 +37,9 @@ And the external scripts:
 
 What did not need touching: a function *declaration* whose body uses `$` - `fetchState`,
 `createJob`, `deleteSample`, `show_extended`, `fill_form`, `mcritInitDropzone`,
-`copy_to_clipboard` and the rest - runs when an `onclick=` or another script calls it,
-not while the page parses. These stay top-level declarations, which is what lets the
-`onclick=` attributes find them by name.
+`copy_to_clipboard` and the rest - runs when a `data-click` action (base.html's listeners, since #367; before it, an
+`onclick=` attribute) or another script calls it, not while the page parses. These stay
+top-level declarations, registered in `mcritActions` by name.
 
 ## The shape: `whenReady(fn)`
 
@@ -80,8 +80,8 @@ Considered and not taken:
   and is silently replaced when jQuery loads. More code than the edits it saves, and it
   hides a parse-time call instead of making it visible.
 - **`<script type="module">` for the inline blocks.** Modules are deferred, but they have
-  a scope of their own and run in strict mode, so every function declaration an
-  `onclick=` names would disappear from `window`.
+  a scope of their own and run in strict mode, so every function declaration a
+  `data-click` names would disappear from `window`.
 - **Wrapping whole blocks in a DOMContentLoaded listener.** The same problem, which
   ADR-0015 warned about: it turns the declarations into locals.
 - **Moving the blocks into deferred files.** The values they get from Jinja through
@@ -114,10 +114,10 @@ Bootstrap's, `$.fn.tooltip` is jQuery UI's. It has to be Bootstrap's, because
 
 - Code in an inline `<script>` that runs at once must not touch `$`/`jQuery` or anything a
   deferred script defines. Put it in `whenReady(function () {...})`. Function
-  declarations stay at the top level of the block, where `onclick=` can reach them.
+  declarations stay at the top level of the block, where the `mcritActions` registration can reach them.
 - `whenReady` is for scripts that run while the page parses. Called after
   DOMContentLoaded it would wait for an event that has already fired.
-- A function an `onclick=` calls can run before jQuery has, from the first paint on.
+- A function a `data-click` action calls can run before jQuery has, from the first paint on.
   Where jQuery is incidental in it - reading a checkbox, finding a row - read the page
   without it, as `fetchState` does; and do not leave state behind for a handler that is
   only bound from `whenReady` (the Analyze flag, under "What it costs"). A control a
@@ -148,7 +148,7 @@ time was spent on a blank page instead. What a click in that window does:
   bound to `document` while the page parses instead, filtered on the form's id since the
   form is not there yet, and read the page without jQuery. After load they do what they
   did; they are bound there only, not from `whenReady` as well.
-- A function an `onclick=` calls throws if it reaches `$`. Where `$` was incidental, it
+- A function a `data-click` action calls throws if it reaches `$`. Where `$` was incidental, it
   no longer does: `fetchState` on compare, compare_versus and cross_compare reads its
   checkboxes with `document.getElementById(...).checked`, so the pagination links, sort
   headers, "Add" and "Compare" keep the selection and the settings; `deleteSample` on
@@ -165,11 +165,11 @@ time was spent on a blank page instead. What a click in that window does:
 - A clipboard button still copies - `navigator.clipboard.writeText` comes first - and
   only the "Copied!" tooltip after it throws, as it did on the old page before its ready
   handler had built the tooltips.
-- On the sample listings, the Analyze button's `onclick=` sets a flag for the row's click
+- On the sample listings, the Analyze button's click handler sets a flag for the row's click
   handler to take back. Clicked before that handler existed, the flag stayed set and the
   next row click after load opened a menu instead of the sample; the ready handler starts
   from a cleared flag now. single_sample.html has the same flag, but there the handler is
-  bound to the Analyze button itself, whose own `onclick=` sets it before every click
+  bound to the Analyze button itself, whose own click handler sets it before every click
   reaches the handler, so a stale value changes nothing.
 
 `tests/testDeferredJqueryBrowser.py` holds jquery.js back and checks the pagination, the
@@ -225,3 +225,8 @@ What the mobile score still loses, on the pages above, is not a script:
   does.
 - What is left between Lighthouse and 100 is in the table above, and none of it is a
   script.
+
+Since #367 the inline `onclick=`, `onchange=`, `oninput=` and `onsubmit=` attributes are gone:
+the policy refuses them (`script-src-attr 'none'`) and `data-*` attributes plus listeners on
+`document` in base.html do their job. Everything above about what a click can reach before
+jQuery has run holds for those listeners as it did for the attributes.

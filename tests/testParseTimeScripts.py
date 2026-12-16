@@ -7,8 +7,8 @@ there and then - `$(document).ready(...)` and `$(fn)` are such calls, and so is 
 binding like `$("#x").on(...)` at the top level of a block - stops with "$ is not
 defined", and with it everything after it in the same block. Those scripts hand their
 work to `whenReady(fn)` instead, which base.html defines above every other script.
-A function declaration that uses `$` in its body is fine where it is: it runs when an
-onclick= or another script calls it, by which time jQuery is there. The same holds for
+A function declaration that uses `$` in its body is fine where it is: it runs when a
+`data-click` action or another script calls it, by which time jQuery is there. The same holds for
 everything else a deferred script defines - Bootstrap, SortableJS, the type-ahead,
 `csrfToken()` - so the scan looks for all of those, not only for `$`.
 

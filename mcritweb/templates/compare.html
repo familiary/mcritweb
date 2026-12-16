@@ -64,6 +64,7 @@ document.addEventListener("submit", function(eventObj) {
   });
 });
 
+mcritActions.createJob = createJob;
 function createJob() {
   var params = fetchState();
   window.location.href="/analyze/compare/"+params.selected+"?rematch="+params.rematch+"&minhashBandRange="+params.minhashBandRange;
@@ -71,6 +72,7 @@ function createJob() {
 
 // the pagination and sort links call this from base.html's listener, which a click can reach before
 // the deferred jQuery has run, so it reads the page without it (ADR-0018)
+mcritActions.fetchState = fetchState;
 function fetchState() {
   var checkedValue = document.getElementById("force_rematch").checked;
   var minhashBandRange = document.getElementById('minhashBandRange').value;
@@ -81,6 +83,7 @@ function fetchState() {
   }
 }
 
+mcritActions.handleSliderChange = handleSliderChange;
 function handleSliderChange(val) {
   const mapping = {{ minhash_slider_mapping|tojson }};
   document.getElementById("minhashBandRange-currentSelection").innerHTML = "&nbsp;"+mapping[val];
