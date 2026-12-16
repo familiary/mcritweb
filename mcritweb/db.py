@@ -908,6 +908,8 @@ def init_db():
         db.executescript(f.read().decode('utf8'))
     with current_app.open_resource('sql' + os.sep + 'create_table_passkey.sql') as f:
         db.executescript(f.read().decode('utf8'))
+    with current_app.open_resource('sql' + os.sep + 'create_table_webauthn_challenge.sql') as f:
+        db.executescript(f.read().decode('utf8'))
 
 @click.command('init-db')
 @with_appcontext
@@ -1058,6 +1060,14 @@ def migrate(app_context):
             with app_context.open_resource('sql' + os.sep + 'create_table_passkey.sql') as f:
                 db.executescript(f.read().decode('utf8'))
             print("EXECUTED MIGRATION: CREATED TABLE PASSKEY")
+        # and for the challenges a passkey answer is checked against, kept here rather than
+        # only in the session cookie, so that a copy of the cookie cannot answer one twice
+        try:
+            db.execute('SELECT * FROM webauthn_challenge').fetchone()
+        except sqlite3.OperationalError:
+            with app_context.open_resource('sql' + os.sep + 'create_table_webauthn_challenge.sql') as f:
+                db.executescript(f.read().decode('utf8'))
+            print("EXECUTED MIGRATION: CREATED TABLE WEBAUTHN_CHALLENGE")
 
         db.commit()
     finally:
@@ -1293,3 +1303,32 @@ def remove_passkey(user_id, passkey_id):
     cursor = db.execute("DELETE FROM passkey WHERE id = ? AND user_id = ?;", (passkey_id, user_id))
     db.commit()
     return cursor.rowcount == 1
+
+
+def add_webauthn_challenge(challenge, purpose, user_id, expires_at, now):
+    """Keep a passkey challenge until `expires_at` (Unix seconds), and prune the ones that
+    expired before `now`."""
+    db = get_db()
+    db.execute("DELETE FROM webauthn_challenge WHERE expires_at < ?;", (now,))
+    db.execute("INSERT INTO webauthn_challenge (challenge, purpose, user_id, expires_at) VALUES (?, ?, ?, ?);",
+               (challenge, purpose, user_id, expires_at))
+    db.commit()
+
+
+def take_webauthn_challenge(challenge, purpose, user_id, now):
+    """Delete a challenge kept for `purpose` and `user_id` (None for no account) that has not
+    expired by `now`, and say whether there was one. A single DELETE, so of two requests
+    answering the same challenge at once only one gets True."""
+    db = get_db()
+    cursor = db.execute(
+        "DELETE FROM webauthn_challenge WHERE challenge = ? AND purpose = ? AND user_id IS ? AND expires_at >= ?;",
+        (challenge, purpose, user_id, now))
+    db.commit()
+    return cursor.rowcount == 1
+
+
+def drop_webauthn_challenges(challenges):
+    """Forget challenges no answer will be taken for any more."""
+    db = get_db()
+    db.executemany("DELETE FROM webauthn_challenge WHERE challenge = ?;", [(challenge,) for challenge in challenges])
+    db.commit()

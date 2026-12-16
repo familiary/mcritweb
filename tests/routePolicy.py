@@ -114,7 +114,7 @@ ROUTE_POLICY = {
     "authentication.register": (PUBLIC, WRITES_ON_POST),
     # passkey sign-in (#391), POST only and 404 while PASSKEY_ORIGIN is unset. The options
     # only put a challenge in the session; the sign-in records a failure or a login
-    "passkeys.sign_in_options": (PUBLIC, READ_ONLY),
+    "passkeys.sign_in_options": (PUBLIC, WRITES_ON_POST),
     "passkeys.sign_in": (PUBLIC, WRITES_ON_POST),
     "static": (PUBLIC, READ_ONLY),
     "dropzone.static": (PUBLIC, READ_ONLY),

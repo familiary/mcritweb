@@ -6,14 +6,19 @@ login does (`authentication.start_session`) and "sign out everywhere" and a pass
 end its sessions too. The `webauthn` library checks the browser's answers; this module keeps
 the challenges and the stored keys.
 
-Each ceremony is two POSTs. The first answers the options for `navigator.credentials` and
-puts their challenge in the session; the second takes the browser's answer, removes the
-challenge from the session before looking at the answer, so that it is used once whatever
-the outcome, and has it checked against that challenge, PASSKEY_ORIGIN and the relying party
-id taken from it. User verification (a PIN or a fingerprint, not only a touch) is required
-both times. The session is a signed cookie, so a copy taken before the second POST still
-holds the challenge; a challenge is therefore also refused once CHALLENGE_LIFETIME has
-passed, and a counting authenticator's sign count has to go up.
+Each ceremony is two POSTs. The first answers the options for `navigator.credentials`, and
+keeps their challenge in the database, with its purpose, its account and when it expires,
+and names it in the session, so that only this browser can answer it. The second takes the
+challenge the browser's answer signed out of both before looking any further, so that it is
+used once whatever the outcome, and has the answer checked against it, PASSKEY_ORIGIN and the
+relying party id taken from it. The database is the authority: the session is a signed
+cookie, and a copy of it still names the challenge, but the row is gone, taken by a single
+DELETE. User verification (a PIN or a fingerprint, not only a touch) is required both times,
+and a counting authenticator's sign count has to go up.
+
+A browser can hold a few sign-in challenges at once: the login page asks for one to offer
+passkeys in the username field's autofill, and another when a button is pressed. Each is
+answered or expires on its own.
 
 A passkey on a phone works from any computer: the browser shows a QR code, the phone scans
 it and answers over Bluetooth (WebAuthn's "hybrid" transport). Nothing here draws the code;
@@ -61,6 +66,10 @@ SIGN_IN_CHALLENGE = 'passkey_sign_in'
 #: Seconds a challenge is good for, and what the browser is told to wait at most.
 CHALLENGE_LIFETIME = 120
 
+#: The most challenges a browser holds for one ceremony: the login page's autofill request
+#: and a button's, and one to spare. Handing out another ends the oldest.
+PENDING_CHALLENGES = 3
+
 #: What a failed passkey sign-in is told, whatever failed: like LOGIN_FAILED, it names no
 #: account and says nothing about whether the passkey is known here.
 SIGN_IN_FAILED = 'Signing in with this passkey did not work. Sign in with your password instead.'
@@ -77,18 +86,61 @@ def _relying_party():
     return origin, urlsplit(origin).hostname
 
 
-def _keep_challenge(key, challenge, **bound):
-    session[key] = dict(bound, challenge=bytes_to_base64url(challenge), issued=int(time.time()))
+def _pending(key):
+    """The challenges, in base64url, this browser holds for the ceremony under `key`."""
+    pending = session.get(key)
+    return [challenge for challenge in pending if isinstance(challenge, str)] if isinstance(pending, list) else []
 
 
-def _take_challenge(key):
-    """Remove the challenge kept under `key` from the session, and return it, or None if
-    there is none or it has expired. Taken before the answer is looked at, so it is gone
-    however the check of the answer goes."""
-    pending = session.pop(key, None)
-    if not isinstance(pending, dict) or not 0 <= time.time() - pending.get('issued', 0) <= CHALLENGE_LIFETIME:
+def _keep_challenge(key, challenge, user_id=None):
+    """Hand out `challenge` for the ceremony under `key`, to this browser and, for a
+    registration, `user_id`."""
+    now = int(time.time())
+    challenge = bytes_to_base64url(challenge)
+    db.add_webauthn_challenge(challenge, key, user_id, now + CHALLENGE_LIFETIME, now)
+    pending = _pending(key) + [challenge]
+    if len(pending) > PENDING_CHALLENGES:
+        db.drop_webauthn_challenges(pending[:-PENDING_CHALLENGES])
+        pending = pending[-PENDING_CHALLENGES:]
+    session[key] = pending
+
+
+def _drop_challenges(key):
+    """End every challenge this browser holds for the ceremony under `key`."""
+    pending = _pending(key)
+    session.pop(key, None)
+    if pending:
+        db.drop_webauthn_challenges(pending)
+
+
+def _signed_challenge(credential):
+    """The challenge the browser's answer signed, in base64url, from its client data."""
+    try:
+        challenge = json.loads(base64url_to_bytes(credential['response']['clientDataJSON']))['challenge']
+    # the answer is the browser's to write; one that names no challenge answers none
+    except Exception:
         return None
-    return pending
+    return challenge if isinstance(challenge, str) else None
+
+
+def _take_challenge(key, credential, user_id=None):
+    """Take the challenge `credential` answers out of the session and the database, and
+    return it, as bytes, or None if this browser was not given it, it has expired or it
+    was answered already. Taken before the answer is checked, so it is gone however the
+    check goes; an answer that names none of this browser's challenges ends them all."""
+    pending = _pending(key)
+    challenge = _signed_challenge(credential) if credential else None
+    if challenge not in pending:
+        _drop_challenges(key)
+        return None
+    pending.remove(challenge)
+    if pending:
+        session[key] = pending
+    else:
+        session.pop(key, None)
+    if not db.take_webauthn_challenge(challenge, key, user_id, int(time.time())):
+        return None
+    return base64url_to_bytes(challenge)
 
 
 def _options(options):
@@ -159,7 +211,7 @@ def registration_options():
     of its own that outlives a password change."""
     _origin, rp_id = _relying_party()
     user_info = g.user
-    session.pop(REGISTRATION_CHALLENGE, None)
+    _drop_challenges(REGISTRATION_CHALLENGE)
     if _throttled(user_info.username):
         return _refused(TOO_MANY_ATTEMPTS, 429)
     password = request.form.get('password', '')
@@ -185,7 +237,7 @@ def registration_options():
         # no supported_pub_key_algs, here or in register(): the library's defaults are the
         # algorithms it can verify, newer ones first, so a new one is offered once it can
     )
-    _keep_challenge(REGISTRATION_CHALLENGE, options.challenge, user_id=user_info.user_id)
+    _keep_challenge(REGISTRATION_CHALLENGE, options.challenge, user_info.user_id)
     return _options(options)
 
 
@@ -193,14 +245,14 @@ def registration_options():
 @login_required
 def register():
     origin, rp_id = _relying_party()
-    pending = _take_challenge(REGISTRATION_CHALLENGE)
-    if pending is None or pending.get('user_id') != g.user.user_id:
-        return _refused(CHALLENGE_EXPIRED)
     credential, body = _answer()
+    challenge = _take_challenge(REGISTRATION_CHALLENGE, credential, g.user.user_id)
+    if challenge is None:
+        return _refused(CHALLENGE_EXPIRED if credential else NOT_ADDED)
     try:
         verified = verify_registration_response(
             credential=credential,
-            expected_challenge=base64url_to_bytes(pending['challenge']),
+            expected_challenge=challenge,
             expected_rp_id=rp_id,
             expected_origin=origin,
             require_user_verification=True,
@@ -240,18 +292,18 @@ def sign_in():
     """Sign in with a passkey, the way login() signs in with a password: the same throttle,
     the same failures recorded, and the same session at the end."""
     origin, rp_id = _relying_party()
-    pending = _take_challenge(SIGN_IN_CHALLENGE)
+    credential, _body = _answer()
+    challenge = _take_challenge(SIGN_IN_CHALLENGE, credential)
     if session.get('user_id') is not None and not g.first_user:
         flash('You are logged in.', category='info')
         return jsonify(redirect=url_for('index'))
     if _throttled():
         return _refused(TOO_MANY_ATTEMPTS, 429)
-    credential, _body = _answer()
     stored = db.get_passkey_by_credential_id(credential['id']) if credential else None
     user_info = UserInfo.fromDb(user_id=stored['user_id']) if stored else None
     verified = None
-    if pending is None:
-        reason = "no challenge, or an expired one"
+    if challenge is None:
+        reason = "no challenge, or an expired or used one"
     elif user_info is None:
         reason = "unknown credential"
     else:
@@ -262,7 +314,7 @@ def sign_in():
                 raise ValueError("the user handle is not the credential owner's")
             verified = verify_authentication_response(
                 credential=credential,
-                expected_challenge=base64url_to_bytes(pending['challenge']),
+                expected_challenge=challenge,
                 expected_rp_id=rp_id,
                 expected_origin=origin,
                 credential_public_key=stored['public_key'],

@@ -8,6 +8,11 @@
 // them. Their binary fields travel as base64url, converted here by hand. On success the
 // answer names the page to go to, where a flash says what happened.
 //
+// On the login page it also offers passkeys in the username field's autofill (conditional
+// mediation), where the browser can: a request that waits, with its own options, until a
+// passkey is picked there. A browser runs one WebAuthn request at a time, so a button aborts
+// it before starting its own, and it starts again if the button's does not sign in.
+//
 // Deferred from the two pages' style blocks, so it runs after post_action.js (csrfToken()),
 // which base.html defers above that block. It needs neither jQuery nor Bootstrap.
 
@@ -121,27 +126,84 @@
         });
     }
 
+    // a sign-in: the options, the browser's request with them added to `request`, and the
+    // answer posted back. `seen` is told the options first
+    function getPasskey(container, data, request, seen) {
+        return post(container.getAttribute("data-options"), data).then(function (options) {
+            if (seen) {
+                seen(options);
+            }
+            options.challenge = toBuffer(options.challenge);
+            descriptors(options.allowCredentials);
+            request.publicKey = options;
+            return navigator.credentials.get(request);
+        }).then(function (credential) {
+            return post(container.getAttribute("data-verify"), {credential: assertion(credential)});
+        }).then(function (answer) {
+            window.location.assign(answer.redirect);
+        });
+    }
+
     function signIn(container) {
         var buttons = Array.prototype.slice.call(container.querySelectorAll("button"));
         var status = container.querySelector("[role=status]");
+        var autofill = autofillSignIn(container, status);
         buttons.forEach(function (button) {
             button.addEventListener("click", function () {
+                autofill.stop();
                 setDisabled(buttons, true);
                 status.textContent = "";
-                post(container.getAttribute("data-options"), withHint(new FormData(), button)).then(function (options) {
-                    options.challenge = toBuffer(options.challenge);
-                    descriptors(options.allowCredentials);
-                    return navigator.credentials.get({publicKey: options});
-                }).then(function (credential) {
-                    return post(container.getAttribute("data-verify"), {credential: assertion(credential)});
-                }).then(function (answer) {
-                    window.location.assign(answer.redirect);
-                }).catch(function (error) {
+                getPasskey(container, withHint(new FormData(), button), {}).catch(function (error) {
                     say(status, error);
                     setDisabled(buttons, false);
+                    autofill.start();
                 });
             });
         });
+        autofill.start();
+    }
+
+    // passkeys in the autofill of the username field (autocomplete="username webauthn"), where
+    // the browser offers that. The request has a challenge of its own, which a button's does
+    // not replace, and one left waiting starts afresh before its challenge expires. Being
+    // aborted, or no passkey being picked, is no news; anything else is said, and the buttons
+    // stay
+    function autofillSignIn(container, status) {
+        var controller = null;
+        var renew = null;
+        var autofill = {
+            stop: function () {
+                clearTimeout(renew);
+                if (controller) {
+                    controller.abort();
+                    controller = null;
+                }
+            },
+            start: function () {
+                autofill.stop();
+                if (typeof PublicKeyCredential.isConditionalMediationAvailable !== "function") {
+                    return;
+                }
+                var mine = controller = new AbortController();
+                PublicKeyCredential.isConditionalMediationAvailable().then(function (available) {
+                    if (!available || mine.signal.aborted) {
+                        return;
+                    }
+                    return getPasskey(container, new FormData(), {mediation: "conditional", signal: mine.signal},
+                        function (options) {
+                            if (!mine.signal.aborted) {
+                                renew = setTimeout(autofill.start, Math.max(10000, (options.timeout || 120000) - 10000));
+                            }
+                        });
+                }).catch(function (error) {
+                    if (error && (error.name === "AbortError" || error.name === "NotAllowedError")) {
+                        return;
+                    }
+                    say(status, error);
+                });
+            }
+        };
+        return autofill;
     }
 
     function add(form) {

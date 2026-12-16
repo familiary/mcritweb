@@ -416,6 +416,113 @@ def test_a_copied_challenge_expires(app, client, alice, registered, monkeypatch)
     assert session_user(client) is None
 
 
+def saved_session(client):
+    with client.session_transaction(base_url=BASE_URL) as test_session:
+        return dict(test_session)
+
+
+def restore_session(client, saved):
+    """Put back a copy of the session cookie taken earlier, as someone holding one would."""
+    with client.session_transaction(base_url=BASE_URL) as test_session:
+        test_session.clear()
+        test_session.update(saved)
+
+
+def challenges(app):
+    with app.app_context():
+        return db.get_db().execute(
+            "SELECT challenge, purpose, user_id, expires_at FROM webauthn_challenge ORDER BY expires_at;").fetchall()
+
+
+def test_a_copied_cookie_cannot_answer_a_sign_in_challenge_twice(app, client, alice):
+    """An authenticator that counts nothing cannot be caught by its sign count: the copy of
+    the cookie still names the challenge, but the database no longer holds it."""
+    sign_in_as(client, alice)
+    authenticator = SoftAuthenticator(str(alice).encode(), counting=False)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    assert post(client, "/passkeys/register", json={"credential": authenticator.create(options)}).status_code == 200
+    sign_out(client)
+    options = sign_in_options(client)
+    copied = saved_session(client)
+    answer = authenticator.get(options)
+    assert post(client, "/passkeys/sign_in", json={"credential": answer}).status_code == 200
+    sign_out(client)
+    restore_session(client, copied)
+    replayed = post(client, "/passkeys/sign_in", json={"credential": answer})
+    assert replayed.status_code == 400
+    assert replayed.get_json()["error"] == passkeys.SIGN_IN_FAILED
+    assert session_user(client) is None
+    assert failures(app) == 1
+
+
+def test_a_copied_cookie_cannot_answer_a_registration_challenge_twice(app, client, alice):
+    sign_in_as(client, alice)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    copied = saved_session(client)
+    answer = SoftAuthenticator(str(alice).encode()).create(options)
+    assert post(client, "/passkeys/register", json={"credential": answer}).status_code == 200
+    # gone, so that only the challenge could stop the same answer adding it again
+    with app.app_context():
+        db.remove_passkey(alice, stored_passkeys(app, alice)[0]["id"])
+    restore_session(client, copied)
+    replayed = post(client, "/passkeys/register", json={"credential": answer})
+    assert replayed.status_code == 400
+    assert replayed.get_json()["error"] == passkeys.CHALLENGE_EXPIRED
+    assert stored_passkeys(app, alice) == []
+
+
+def test_a_challenge_is_kept_in_the_database_and_pruned_once_expired(app, client, alice, monkeypatch):
+    options = sign_in_options(client)
+    [(challenge, purpose, user_id, expires_at)] = challenges(app)
+    assert (challenge, purpose, user_id) == (options["challenge"], passkeys.SIGN_IN_CHALLENGE, None)
+    assert 0 < expires_at - passkeys.time.time() <= passkeys.CHALLENGE_LIFETIME
+    sign_in_as(client, alice)
+    post(client, "/passkeys/register/options", data={"password": PASSWORD})
+    assert [row[2] for row in challenges(app)] == [None, alice]
+    real_time = passkeys.time.time
+    monkeypatch.setattr(passkeys.time, "time", lambda: real_time() + passkeys.CHALLENGE_LIFETIME + 1)
+    later = sign_in_options(client)
+    assert [row[0] for row in challenges(app)] == [later["challenge"]]
+
+
+@pytest.mark.parametrize("answered", [0, 1], ids=["autofill's", "the button's"])
+def test_the_autofill_and_button_challenges_do_not_replace_each_other(app, client, alice, registered, answered):
+    """The login page's autofill request asks for options when the page loads, and a button
+    asks again when pressed: either can be the one the person ends up answering."""
+    issued = [sign_in_options(client), sign_in_options(client)]
+    assert len(challenges(app)) == 2
+    response = post(client, "/passkeys/sign_in", json={"credential": registered.get(issued[answered])})
+    assert response.status_code == 200
+    assert session_user(client) == alice
+
+
+def test_a_failed_button_sign_in_leaves_the_autofill_challenge_answerable(app, client, alice, registered):
+    autofill, button = sign_in_options(client), sign_in_options(client)
+    failed = post(client, "/passkeys/sign_in", json={"credential": registered.get(button, origin="https://evil.example.org")})
+    assert failed.status_code == 400
+    assert post(client, "/passkeys/sign_in", json={"credential": registered.get(autofill)}).status_code == 200
+    assert session_user(client) == alice
+
+
+def test_a_browser_holds_only_a_few_challenges(app, client):
+    issued = [sign_in_options(client)["challenge"] for _ in range(passkeys.PENDING_CHALLENGES + 1)]
+    with client.session_transaction(base_url=BASE_URL) as test_session:
+        assert test_session[passkeys.SIGN_IN_CHALLENGE] == issued[1:]
+    assert sorted(row[0] for row in challenges(app)) == sorted(issued[1:])
+
+
+def test_an_answer_to_no_challenge_of_this_browser_ends_them_all(app, client, alice, registered, make_user):
+    elsewhere = app.test_client()
+    foreign = post(elsewhere, "/passkeys/sign_in/options").get_json()
+    sign_in_options(client)
+    response = post(client, "/passkeys/sign_in", json={"credential": registered.get(foreign)})
+    assert response.status_code == 400
+    with client.session_transaction(base_url=BASE_URL) as test_session:
+        assert passkeys.SIGN_IN_CHALLENGE not in test_session
+    # the other browser's own challenge is untouched
+    assert [row[0] for row in challenges(app)] == [foreign["challenge"]]
+
+
 @pytest.mark.parametrize("get_kwargs", [
     {"origin": "https://evil.example.org"},
     {"rp_id": "evil.example.org"},
