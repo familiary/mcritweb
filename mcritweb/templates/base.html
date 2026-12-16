@@ -128,43 +128,42 @@
   <div class="collapse navbar-collapse mt-md-auto flex-column ms-lg-auto" id="navbarSupportedContent">
   <ul class="navbar-nav ms-lg-auto mt-lg-auto">
     {% if g.user %}
-    <li><hr class="dropdown-divider"></li>
     <li class="nav-item dropdown">
-      <a class="nav-link" href="#" id="navbarDropdownExplore" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" {% if g.user.role == 'pending' %} disabled{% endif %}>Explore</a>
+      <a class="nav-link{% if request.blueprint == 'explore' %} active{% endif %}" href="#" id="navbarDropdownExplore" role="button" data-bs-toggle="dropdown" aria-expanded="false" {% if g.user.role == 'pending' %} disabled{% endif %}>Explore</a>
       <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdownExplore">
-        <a class="dropdown-item" href="{{ url_for('explore.search') }}"><i class="fa-solid fa-search "></i>&nbsp;Search</a>
+        <a class="dropdown-item" href="{{ url_for('explore.search') }}"{% if request.endpoint == 'explore.search' %} aria-current="page"{% endif %}><i class="fa-solid fa-search "></i>&nbsp;Search</a>
         <div class="dropdown-divider"></div>
-        <a class="dropdown-item" href="{{ url_for('explore.families') }}"><i class="fa-solid fa-bug "></i>&nbsp;Families</a>
-        <a class="dropdown-item" href="{{ url_for('explore.samples') }}"><i class="fa-solid fa-virus "></i>&nbsp;Samples</a>
-        <a class="dropdown-item" href="{{ url_for('explore.functions') }}"><i class="fa-solid fa-project-diagram "></i>&nbsp;Functions</a>
-        <a class="dropdown-item" href="{{ url_for('explore.statistics') }}"><i class="fa-solid fa-chart-line "></i>&nbsp;Statistics</a>
+        <a class="dropdown-item" href="{{ url_for('explore.families') }}"{% if request.endpoint == 'explore.families' %} aria-current="page"{% endif %}><i class="fa-solid fa-bug "></i>&nbsp;Families</a>
+        <a class="dropdown-item" href="{{ url_for('explore.samples') }}"{% if request.endpoint == 'explore.samples' %} aria-current="page"{% endif %}><i class="fa-solid fa-virus "></i>&nbsp;Samples</a>
+        <a class="dropdown-item" href="{{ url_for('explore.functions') }}"{% if request.endpoint == 'explore.functions' %} aria-current="page"{% endif %}><i class="fa-solid fa-project-diagram "></i>&nbsp;Functions</a>
+        <a class="dropdown-item" href="{{ url_for('explore.statistics') }}"{% if request.endpoint == 'explore.statistics' %} aria-current="page"{% endif %}><i class="fa-solid fa-chart-line "></i>&nbsp;Statistics</a>
       </div>
     </li>
     <li class="nav-item dropdown">
-      <a class="nav-link" href="{% if not g.user %}{{ url_for('authentication.login') }}{% else %}#{% endif %}" id="navbarDropdownAnalyze" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" {% if g.user.role == 'pending' %} disabled{% endif %}>
+      <a class="nav-link{% if request.blueprint == 'analyze' %} active{% endif %}" href="{% if not g.user %}{{ url_for('authentication.login') }}{% else %}#{% endif %}" id="navbarDropdownAnalyze" role="button" data-bs-toggle="dropdown" aria-expanded="false" {% if g.user.role == 'pending' %} disabled{% endif %}>
         Analyze
       </a>
       <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdownAnalyze">
-        <a class="dropdown-item" href="{{ url_for('analyze.compare') }}" >Compare 1vsN</a>
-        <a class="dropdown-item" href="{{ url_for('analyze.compare_versus') }}" >Compare 1vs1</a>
-        <a class="dropdown-item" href="{{ url_for('analyze.cross_compare') }}">Cross-Compare</a>
-        <a class="dropdown-item" href="{{ url_for('analyze.unique_blocks') }}">Unique Blocks</a>
+        <a class="dropdown-item" href="{{ url_for('analyze.compare') }}" {% if request.endpoint == 'analyze.compare' %} aria-current="page"{% endif %}>Compare 1vsN</a>
+        <a class="dropdown-item" href="{{ url_for('analyze.compare_versus') }}" {% if request.endpoint == 'analyze.compare_versus' %} aria-current="page"{% endif %}>Compare 1vs1</a>
+        <a class="dropdown-item" href="{{ url_for('analyze.cross_compare') }}"{% if request.endpoint == 'analyze.cross_compare' %} aria-current="page"{% endif %}>Cross-Compare</a>
+        <a class="dropdown-item" href="{{ url_for('analyze.unique_blocks') }}"{% if request.endpoint == 'analyze.unique_blocks' %} aria-current="page"{% endif %}>Unique Blocks</a>
         <div class="dropdown-divider"></div>
-        <a class="dropdown-item" href="{{ url_for('analyze.query') }}">Query</a>
+        <a class="dropdown-item" href="{{ url_for('analyze.query') }}"{% if request.endpoint == 'analyze.query' %} aria-current="page"{% endif %}>Query</a>
       </div>
     </li>
     <li class="nav-item dropdown">
-      <a class="nav-link" href="{% if not g.user %}{{ url_for('authentication.login') }}{% else %}#{% endif %}" id="navbarDropdownData" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" {% if g.user.role == 'pending' %} disabled{% endif %}>
+      <a class="nav-link{% if request.blueprint == 'data' %} active{% endif %}" href="{% if not g.user %}{{ url_for('authentication.login') }}{% else %}#{% endif %}" id="navbarDropdownData" role="button" data-bs-toggle="dropdown" aria-expanded="false" {% if g.user.role == 'pending' %} disabled{% endif %}>
         Data
       </a>
       <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdownData">
         {% if g.user.role == 'admin' or g.user.role == 'contributor' %}
-        <a class="dropdown-item" href="{{ url_for('data.import_view') }}">Import</a>
-        <a class="dropdown-item" href="{{ url_for('data.export_view') }}">Export</a>
-        <a class="dropdown-item" href="{{ url_for('data.submit') }}">Submit Binary</a>
+        <a class="dropdown-item" href="{{ url_for('data.import_view') }}"{% if request.endpoint == 'data.import_view' %} aria-current="page"{% endif %}>Import</a>
+        <a class="dropdown-item" href="{{ url_for('data.export_view') }}"{% if request.endpoint == 'data.export_view' %} aria-current="page"{% endif %}>Export</a>
+        <a class="dropdown-item" href="{{ url_for('data.submit') }}"{% if request.endpoint == 'data.submit' %} aria-current="page"{% endif %}>Submit Binary</a>
         <div class="dropdown-divider"></div>
         {% endif %}
-        <a class="dropdown-item" href="{{ url_for('data.jobs') }}">Jobs/Results</a>
+        <a class="dropdown-item" href="{{ url_for('data.jobs') }}"{% if request.endpoint == 'data.jobs' %} aria-current="page"{% endif %}>Jobs/Results</a>
       </div>
     </li>
     {% endif %}
@@ -172,7 +171,7 @@
       {% if not g.user %}
       <a class="nav-link" href="{{ url_for('authentication.login') }}">Login</a>
       {% else %}
-      <a class="nav-link"  href="#" id="navbarDropdownUser" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">{{g.user.username}}</a>
+      <a class="nav-link"  href="#" id="navbarDropdownUser" role="button" data-bs-toggle="dropdown" aria-expanded="false">{{g.user.username}}</a>
       <div class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdownUser">
         {% if g.user.role == 'admin'%}
           <a class="dropdown-item" href="{{ url_for('admin.server') }}">Server</a>

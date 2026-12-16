@@ -14,6 +14,18 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- The main navigation marks the current page: its menu entry carries `aria-current="page"` and the
+  section's trigger is shown active. A function's page has a family > sample > function breadcrumb
+  (#372).
+
+### Fixed
+
+- Screen readers no longer announce a menu on the navbar, jobs, user-action and Analyze triggers,
+  which open no `role="menu"`: `aria-haspopup="true"` is gone. The separator that sat directly in
+  the main navigation list is gone too (#372).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

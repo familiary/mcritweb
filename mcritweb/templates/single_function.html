@@ -87,13 +87,22 @@ Function: {{ function_id }}
 </script>
 
 <div class="container-fluid">
+  <nav aria-label="Function navigation breadcrumb" class="my-2" id="function_breadcrumb">
+    <ol class="breadcrumb mb-0">
+      {% if sample_entry.family_id is not none %}
+      <li class="breadcrumb-item"><a href="{{ url_for('explore.family_by_id', family_id=sample_entry.family_id) }}">Family: {{ sample_entry.family }}</a></li>
+      {% endif %}
+      <li class="breadcrumb-item"><a href="{{ url_for('explore.sample_by_id', sample_id=entry.sample_id) }}">Sample: {{ entry.sample_id }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Function: {{ function_id }}</li>
+    </ol>
+  </nav>
   <div class="row">
     <div class="col">
       <h1>Function: {{ function_id }}</h1>
     </div>
     <div align="right" class="col">
       <div class="btn-group dropdown">
-        <button type="button" class="btn btn-outline-dark btn-sm dropdown-toggle" id="button_function_analyze" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Analyze">
+        <button type="button" class="btn btn-outline-dark btn-sm dropdown-toggle" id="button_function_analyze" data-bs-toggle="dropdown" aria-expanded="false" title="Analyze">
           <i class="fa-solid fa-flask"></i>
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
