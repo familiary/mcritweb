@@ -1,5 +1,5 @@
 {% from 'table/pagination_widget.html' import sortable_header_col %}
-{% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id, mark, hint_copy %}
+{% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id, mark, hint_copy, filename_text %}
 {% from 'table/row_decoration.html' import row_tint, badge_column_header, badge_column_cell %}
 
 {% macro sample_row_std_js() %}
@@ -125,7 +125,7 @@
       {% elif column_type == "version" and not compact_view %}
         <td valign="middle">{{ mark(sample.version, highlight_terms, "version") }}</td>
       {% elif column_type == "filename" and not compact_view %}
-        <td valign="middle">{{ mark(sample.getShortFilename(), highlight_terms, "filename") }}</td>
+        <td valign="middle"><span class="filename-trunc" title="{{ sample.filename or '' }}">{{ mark(sample.filename, highlight_terms, "filename") }}</span></td>
       {% elif column_type == "bitness" and not compact_view %}
         <td align="right" valign="middle">{{ "%d"|format(sample.bitness) }}</td>
       {% elif column_type == "num_functions" %}
@@ -211,6 +211,6 @@
     <td align="right" valign="middle" class="font-monospace">{{ sample.getShortSha256() }}</td>
     <td valign="middle">{{ format_family_name(sample.family, sample.family_id) }}</td>
     <td valign="middle">{{ sample.version }}</td>
-    <td valign="middle">{{ sample.getShortFilename() }}</td>
+    <td valign="middle">{{ filename_text(sample.filename) }}</td>
   </tr>
 {% endmacro %}

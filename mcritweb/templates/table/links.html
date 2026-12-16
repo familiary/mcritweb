@@ -21,6 +21,12 @@
   <span class="visually-hidden"> ({{ hint }})</span>
 {%- endmacro -%}
 
+{#- A filename is written whole and cut short by CSS (issue #376): find-in-page, copy and screen
+  readers get all of it, where mcrit's getShortFilename() dropped the middle in the markup. -#}
+{%- macro filename_text(name) -%}
+  <span class="filename-trunc" title="{{ name or '' }}">{{ name or "-" }}</span>
+{%- endmacro -%}
+
 {%- macro format_monospace(content) -%}
   <span class="font-monospace">{{ content }}</span>
 {%- endmacro -%}

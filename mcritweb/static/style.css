@@ -558,3 +558,13 @@ span[data-hint]:not(.score-swatch) {
 .status-message .btn-close {
   margin: 0 0 0 auto;
 }
+
+/* Filenames are in the markup whole; a long one is cut short by the box, not by the text (#376). */
+.filename-trunc {
+  display: inline-block;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}

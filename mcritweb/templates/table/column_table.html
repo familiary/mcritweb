@@ -1,4 +1,4 @@
-{% from 'table/links.html' import format_pichash, format_function_id, format_family_name, format_family_id, format_sample_id, format_sha_short_clipboard, sha256_provenance, clipboard_btn %}
+{% from 'table/links.html' import format_pichash, format_function_id, format_family_name, format_family_id, format_sample_id, format_sha_short_clipboard, sha256_provenance, clipboard_btn, filename_text %}
 
 {% macro sample_column_table()%}
   {# `show_sha256_provenance=true` adds where each sample's sha256 comes from to its SHA256 cell
@@ -53,7 +53,7 @@
       <tr>
         <td valign="middle">SHA256 | Filename: </td>
         {% for name_and_sample in varargs %}
-          <td valign="middle">{{ format_sha_short_clipboard(name_and_sample[1].sha256) }} | {{ name_and_sample[1].getShortFilename() or "-" }} {{ clipboard_btn(name_and_sample[1].filename) }}{% if kwargs.show_sha256_provenance %}{{ sha256_provenance(name_and_sample[1]|getattr("sha256_verified", none)) }}{% endif %}</td>
+          <td valign="middle">{{ format_sha_short_clipboard(name_and_sample[1].sha256) }} | {{ filename_text(name_and_sample[1].filename) }} {{ clipboard_btn(name_and_sample[1].filename) }}{% if kwargs.show_sha256_provenance %}{{ sha256_provenance(name_and_sample[1]|getattr("sha256_verified", none)) }}{% endif %}</td>
         {% endfor %}
       </tr>
       <tr>
@@ -111,7 +111,7 @@
       <tr>
         <td valign="middle">SHA256 | Filename: </td>
         {% for name_fe_se_ph in varargs %}
-          <td valign="middle">{{ format_sha_short_clipboard(name_fe_se_ph[2].sha256) }} | {{ name_fe_se_ph[2].getShortFilename(16) }} {{ clipboard_btn(name_fe_se_ph[2].filename) }}</td>
+          <td valign="middle">{{ format_sha_short_clipboard(name_fe_se_ph[2].sha256) }} | {{ filename_text(name_fe_se_ph[2].filename) }} {{ clipboard_btn(name_fe_se_ph[2].filename) }}</td>
         {% endfor %}
       </tr>
       <tr>

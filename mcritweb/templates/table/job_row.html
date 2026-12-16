@@ -1,4 +1,4 @@
-{% from 'table/links.html' import format_family_name, format_family_id, format_sample_id, format_monospace %}
+{% from 'table/links.html' import format_family_name, format_family_id, format_sample_id, format_monospace, filename_text %}
 
 {% macro job_row_std_js() %}
 <script nonce="{{ csp_nonce() }}">
@@ -31,7 +31,7 @@
   {{ job.method|job_name }} | 
   {% if sample_entry %}
     <i class="fa-solid fa-bug " title="Family ID"></i> {{ format_family_name(samples_by_id[job.sample_id].family, samples_by_id[job.sample_id].family_id) }} | <i class="fa-solid fa-virus " title="Sample ID"></i> {{ format_sample_id(job.sample_id) }}<br />
-    {{ format_monospace(samples_by_id[job.sample_id].sha256[:8]) }} | {{ samples_by_id[job.sample_id].getShortFilename() or "-" }}
+    {{ format_monospace(samples_by_id[job.sample_id].sha256[:8]) }} | {{ filename_text(samples_by_id[job.sample_id].filename) }}
   {% else %}
     <i class="fa-solid fa-virus " title="Sample ID"></i> {{ job.sample_id }} (deleted)<br />
     - | - 
@@ -53,13 +53,13 @@
   {% endif %}
   <br />
   {% if sample_entry_a %}
-    A: {{ format_monospace(samples_by_id[job.sample_id].sha256[:8]) }} | {{ samples_by_id[job.sample_id].getShortFilename() or "-" }}
+    A: {{ format_monospace(samples_by_id[job.sample_id].sha256[:8]) }} | {{ filename_text(samples_by_id[job.sample_id].filename) }}
   {% else %}
     A: - | -
   {% endif %}
   <br />
   {% if sample_entry_b %}
-    B: {{ format_monospace(samples_by_id[job.other_sample_id].sha256[:8]) }} | {{ samples_by_id[job.other_sample_id].getShortFilename() or "-" }}
+    B: {{ format_monospace(samples_by_id[job.other_sample_id].sha256[:8]) }} | {{ filename_text(samples_by_id[job.other_sample_id].filename) }}
   {% else %}
     B: - | -
   {% endif %}

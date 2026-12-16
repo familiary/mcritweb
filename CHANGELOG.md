@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Sample filenames are written whole in the page and cut short by CSS (`text-overflow: ellipsis`)
+  instead of having their middle replaced with "..." in the markup, so find-in-page, copy and
+  screen readers get the full name. The function page's code panel shows scrollbars only when it
+  needs them (`overflow: auto`) (#376).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

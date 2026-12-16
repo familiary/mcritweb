@@ -64,7 +64,7 @@
 }
 
 #xcfg_text_right {
-	overflow: scroll;
+	overflow: auto;
 	float:left;
   /*background-color: #FDF3E7;*/
   background-color: #FFFFFF;
