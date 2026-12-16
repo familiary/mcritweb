@@ -237,6 +237,15 @@
       {% endif %}
   </main>
 
+  {# the one confirmation every [data-confirm] control opens - see post_action.js #}
+  <dialog id="confirm-dialog" aria-labelledby="confirm-dialog-message" class="border rounded p-3">
+    <p id="confirm-dialog-message" class="mb-3"></p>
+    <div class="d-flex justify-content-end gap-2">
+      <button type="button" id="confirm-dialog-cancel" class="btn btn-secondary" autofocus>Cancel</button>
+      <button type="button" id="confirm-dialog-ok" class="btn btn-danger">Confirm</button>
+    </div>
+  </dialog>
+
 
 </body>
 

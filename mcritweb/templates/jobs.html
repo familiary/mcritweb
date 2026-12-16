@@ -233,11 +233,11 @@ Jobs
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p>Please confirm deletion.</p>
+                <p id="jobDeleteModalMessage">Please confirm deletion.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button id="btnDelete" class="btn btn-danger">Delete</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" autofocus>Cancel</button>
+                <button id="btnDelete" type="button" class="btn btn-danger">Delete</button>
             </div>
         </div>
     </div>
@@ -251,8 +251,22 @@ Jobs
         // get the current image/form id
         var id = $(this).attr("id");
 
+        {# say what the delete will remove #}
+        var what = "this job";
+        if (id.indexOf("job_id_category_") === 0) {
+            what = "all jobs in category " + id.replace("job_id_category_", "");
+        } else if (id.indexOf("job_id_state_") === 0) {
+            what = "all jobs in state " + id.replace("job_id_state_", "");
+        }
+        $('#jobDeleteModalMessage').text("Delete " + what + "? This cannot be undone.");
+
         // assign the current id to the modal
         $('#jobDeleteModal').data('id', id).modal('show');
+    });
+
+    {# Bootstrap moves the focus to the modal itself; put it on Cancel #}
+    $('#jobDeleteModal').on('shown.bs.modal', function() {
+        $('#jobDeleteModal [data-bs-dismiss="modal"].btn-secondary').trigger('focus');
     });
 
     $('#btnDelete').click(function() {

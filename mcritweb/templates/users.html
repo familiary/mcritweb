@@ -25,10 +25,9 @@ Users
 <div class="alert alert-warning" role="alert">
   <i class="fa-solid fa-key" aria-hidden="true"></i>
   {{ legacy_token_user_ids|length }} account{{ 's' if legacy_token_user_ids|length != 1 }} still hold{{ 's' if legacy_token_user_ids|length == 1 }} a pre-1.5.0 (32-character) API token - marked with the key icon below. These would have stayed valid forever had nobody regenerated (issue #250).
-  {# a write behind a confirmation, so postTo() runs from the confirm handler rather
-     than data-post firing unconditionally - see post_action.js #}
   <button type="button" class="btn btn-outline-danger btn-sm"
-          onclick="if (confirm('Regenerate the API token of every account still holding a pre-1.5.0 (32-character) token? Anything using those tokens stops working.')) postTo('{{ url_for('admin.regenerate_legacy_apitokens') }}')">
+          data-post="{{ url_for('admin.regenerate_legacy_apitokens') }}"
+          data-confirm="Regenerate the API token of every account still holding a pre-1.5.0 (32-character) token? Anything using those tokens stops working.">
     Regenerate all legacy tokens
   </button>
 </div>
@@ -60,12 +59,12 @@ Users
           <div class="dropdown-menu">
             {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
             {% if not role_kept %}
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='pending') }}">Change role to admin</button>
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='pending') }}">Change role to contributor</button>
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='pending') }}">Change role to visitor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='pending') }}" data-confirm="Change the role of {{ user.username }} to admin?">Change role to admin</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='pending') }}" data-confirm="Change the role of {{ user.username }} to contributor?">Change role to contributor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='pending') }}" data-confirm="Change the role of {{ user.username }} to visitor?">Change role to visitor</button>
             {% endif %}
             {% if not delete_kept %}
-            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='pending') }}">Delete User</button>
+            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='pending') }}" data-confirm="Delete the user {{ user.username }}? This cannot be undone.">Delete User</button>
             {% endif %}
             {% if kept_note %}
             <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
@@ -103,11 +102,11 @@ Users
           <div class="dropdown-menu">
             {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
             {% if not role_kept %}
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='contributors') }}">Change role to admin</button>
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='contributors') }}">Change role to visitor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='contributors') }}" data-confirm="Change the role of {{ user.username }} to admin?">Change role to admin</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='contributors') }}" data-confirm="Change the role of {{ user.username }} to visitor?">Change role to visitor</button>
             {% endif %}
             {% if not delete_kept %}
-            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='contributors') }}">Delete User</button>
+            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='contributors') }}" data-confirm="Delete the user {{ user.username }}? This cannot be undone.">Delete User</button>
             {% endif %}
             {% if kept_note %}
             <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
@@ -145,11 +144,11 @@ Users
           <div class="dropdown-menu">
             {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
             {% if not role_kept %}
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='admins') }}">Change role to contributor</button>
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='admins') }}">Change role to visitor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='admins') }}" data-confirm="Change the role of {{ user.username }} to contributor?">Change role to contributor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='admins') }}" data-confirm="Change the role of {{ user.username }} to visitor?">Change role to visitor</button>
             {% endif %}
             {% if not delete_kept %}
-            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='admins') }}">Delete User</button>
+            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='admins') }}" data-confirm="Delete the user {{ user.username }}? This cannot be undone.">Delete User</button>
             {% endif %}
             {% if kept_note %}
             <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
@@ -188,25 +187,25 @@ Users
             {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
             {% if not role_kept %}
             {% if user.role == 'pending' %}
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='all') }}">Change role to visitor</button>
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='all') }}">Change role to contributor</button>
-            <button type="button" class="dropdown-item" data-post="{{url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='all')}}">Change role to admin</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='all') }}" data-confirm="Change the role of {{ user.username }} to visitor?">Change role to visitor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='all') }}" data-confirm="Change the role of {{ user.username }} to contributor?">Change role to contributor</button>
+            <button type="button" class="dropdown-item" data-post="{{url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='all')}}" data-confirm="Change the role of {{ user.username }} to admin?">Change role to admin</button>
             {% endif %}
             {% if user.role == 'admin' %}
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='all') }}">Change role to visitor</button>
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='all') }}">Change role to contributor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='all') }}" data-confirm="Change the role of {{ user.username }} to visitor?">Change role to visitor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='all') }}" data-confirm="Change the role of {{ user.username }} to contributor?">Change role to contributor</button>
             {% endif %}
             {% if user.role == 'contributor' %}
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='all') }}">Change role to visitor</button>
-            <button type="button" class="dropdown-item" data-post="{{url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='all')}}">Change role to admin</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='visitor', user_id=user.user_id, tab='all') }}" data-confirm="Change the role of {{ user.username }} to visitor?">Change role to visitor</button>
+            <button type="button" class="dropdown-item" data-post="{{url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='all')}}" data-confirm="Change the role of {{ user.username }} to admin?">Change role to admin</button>
             {% endif %}
             {% if user.role == 'visitor' %}
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='all') }}">Change role to contributor</button>
-            <button type="button" class="dropdown-item" data-post="{{url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='all')}}">Change role to admin</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='all') }}" data-confirm="Change the role of {{ user.username }} to contributor?">Change role to contributor</button>
+            <button type="button" class="dropdown-item" data-post="{{url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='all')}}" data-confirm="Change the role of {{ user.username }} to admin?">Change role to admin</button>
             {% endif %}
             {% endif %}
             {% if not delete_kept %}
-            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='all') }}">Delete User</button>
+            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='all') }}" data-confirm="Delete the user {{ user.username }}? This cannot be undone.">Delete User</button>
             {% endif %}
             {% if kept_note %}
             <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>
@@ -244,11 +243,11 @@ Users
           <div class="dropdown-menu">
             {% set role_kept, delete_kept, kept_note = kept.get(user.user_id, (None, None, None)) %}
             {% if not role_kept %}
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='visitors') }}">Change role to admin</button>
-            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='visitors') }}">Change role to contributor</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='admin', user_id=user.user_id, tab='visitors') }}" data-confirm="Change the role of {{ user.username }} to admin?">Change role to admin</button>
+            <button type="button" class="dropdown-item" data-post="{{ url_for('admin.change_user_role', role='contributor', user_id=user.user_id, tab='visitors') }}" data-confirm="Change the role of {{ user.username }} to contributor?">Change role to contributor</button>
             {% endif %}
             {% if not delete_kept %}
-            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='visitors') }}">Delete User</button>
+            <button type="button" class="dropdown-item text-danger" data-post="{{ url_for('admin.delete_user', user_id=user.user_id, tab='visitors') }}" data-confirm="Delete the user {{ user.username }}? This cannot be undone.">Delete User</button>
             {% endif %}
             {% if kept_note %}
             <span class="dropdown-item-text small text-muted">{{ kept_note }}</span>

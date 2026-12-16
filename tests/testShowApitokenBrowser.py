@@ -109,8 +109,9 @@ def test_a_regenerated_token_is_shown_at_once(app, signed_in, live_server):
     page, old_token, user_id = signed_in
     page.goto(f"{live_server}/settings")
     page.wait_for_function("() => window.bootstrap !== undefined")
+    page.click("button[data-post$='/regenerate_apitoken']")
     with page.expect_navigation():
-        page.click("button[data-post$='/regenerate_apitoken']")
+        page.click("#confirm-dialog-ok")
     with app.app_context():
         new_token = UserInfo.fromDb(user_id=user_id).apitoken
     assert new_token != old_token

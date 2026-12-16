@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Deleting a user, changing a role and issuing a new API token now ask first, in one shared
+  confirmation dialog that starts on Cancel; so do "Regenerate all legacy tokens" and "Reset to
+  Default" for column settings, which used to use the browser's `confirm()`. The jobs delete dialog
+  says whether it deletes one job or every job in a category or state (#363).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
