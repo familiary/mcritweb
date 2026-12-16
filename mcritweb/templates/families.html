@@ -32,6 +32,6 @@ Families
 {{ pagination_widget(pagination) }}
 {% endif %}
   </div>
-<script src="{{ url_for('static', filename='live_search.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='live_search.js') }}"></script>
 {% include 'js/ac_family_names.html' %}
 {% endblock %}

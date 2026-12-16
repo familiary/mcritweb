@@ -110,7 +110,7 @@ def test_a_listing_page_does_not_download_dropzone(client, as_role):
     """The overlay's markup is on the page; the library is not, until a drag."""
     as_role("visitor")
     page = client.get("/explore/samples").get_data(as_text=True)
-    assert re.search(r'<script src="[^"]*dropzone[^"]*"', page) is None, "Dropzone is loaded up front"
+    assert re.search(r'<script[^>]*src="[^"]*dropzone[^"]*"', page) is None, "Dropzone is loaded up front"
     assert re.search(r'<link[^>]*dropzone\.min\.css', page) is None, "Dropzone's stylesheet is loaded up front"
     assert '/static/upload_form.js' in page, "the page does not queue the upload form's script, which holds the loader"
     assert 'data-dropzone-js="/static/dropzone-patched.min.js"' in page, "the loader is not told where Dropzone is"

@@ -17,7 +17,7 @@ Sample: {{ entry.sample_id }}
 
 {% block content %}
 
-<script>
+<script nonce="{{ csp_nonce() }}">
   whenReady(function(){
     var editSampleModal = document.getElementById('editSampleModal');
     editSampleModal.addEventListener('show.bs.modal', function (event) {
@@ -101,7 +101,7 @@ Sample: {{ entry.sample_id }}
     </div>
   </div>
 </div>
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     function toggle_delete_sample(cb) {
     var deleteSampleButton = document.getElementById('button_delete_sample');
     if (cb.checked) {
@@ -154,7 +154,7 @@ Sample: {{ entry.sample_id }}
 </div>
 <p></p>
 <div>
-  {{ sample_column_table(("Sample Info", entry)) }}
+  {{ sample_column_table(("Sample Info", entry), show_sha256_provenance=true) }}
   {% if job_collection.count %}
       <p>
         Sample has <a href="#jobs">{{ job_collection.count }} {% if job_collection.count == 1 %}Job{% else %}Jobs{% endif %}</a>.
@@ -175,7 +175,7 @@ Sample: {{ entry.sample_id }}
 {{ pagination_widget(pagination) }}
 {% endif %}
   </div>
-<script src="{{ url_for('static', filename='live_search.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='live_search.js') }}"></script>
 {% if job_collection.count %}
 <h2 class="h3" id="jobs">Jobs</h2>
 {{ job_table(job_collection.getJobs(), samples_by_id=samples) }}
