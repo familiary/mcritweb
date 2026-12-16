@@ -2,45 +2,127 @@
 {% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id, mark, hint_copy %}
 {% from 'table/row_decoration.html' import row_tint, badge_column_header, badge_column_cell %}
 
-{% macro sample_row_std_js() %}
-<script nonce="{{ csp_nonce() }}">
-  var button_clicked = false;
-  
-  whenReady(function(){
-    // delegated, so the listener holds whichever modal the page has, including one a
-    // live search (live_search.js) brings in; Bootstrap's modal events bubble
-    document.addEventListener('show.bs.modal', function (event) {
-    var editSampleModal = event.target;
-    if (editSampleModal.id !== 'editSampleModal') {
-      return;
-    }
-    // Button that triggered the modal
-    var button = event.relatedTarget;
-    // Extract info from data-bs-* attributes
-    var family_name = button.getAttribute('data-bs-familyname');
-    var sample_id = button.getAttribute('data-bs-sampleid');
-    var version = button.getAttribute('data-bs-version');
-    var is_library = button.getAttribute('data-bs-islibrary');
-    // Update the modal's content.
-    var modalTitle = editSampleModal.querySelector('.modal-title');
-    var modalBodyFamilyName = editSampleModal.querySelector('.modal-body #sample_family_name');
-    var modalBodyVersion = editSampleModal.querySelector('.modal-body #sample_version');
-    var modalBodySampleId = editSampleModal.querySelector('.modal-body #sample_id');
-    var modalBodyLibrary = editSampleModal.querySelector('.modal-body #sample_is_library');
-  
-    modalTitle.textContent = 'Change Data for Sample ' + sample_id;
-    modalBodyFamilyName.value = family_name;
-    modalBodyVersion.value = version;
-    modalBodySampleId.value = sample_id;
-    if (is_library == "True") {
-      modalBodyLibrary.checked = true;
-    }
-    else {
-      modalBodyLibrary.checked = false;
-    }
-    })
+{#
+  The sample edit dialog, once for every page that has one (it used to be copied into
+  table.html, single_sample.html and result_cross.html). It only saves: deleting a sample
+  is its own button and dialog (sample_delete_modal) since #452. `redirection_job_id` is
+  for a page that came from a job and wants to go back to it after the edit.
+#}
+{% macro sample_edit_modal(redirection_job_id=None) %}
+<div class="modal fade" id="editSampleModal" tabindex="-1" aria-labelledby="editSampleModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="editSampleModalLabel">Modify Sample</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form action="{{ url_for('explore.modifySample') }}" method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="text" class="form-control" name="sample_id" id="sample_id" hidden value="">
+          {% if redirection_job_id %}
+          <input type="text" class="form-control" name="redirection_job_id" id="redirection_job_id" hidden value="{{ redirection_job_id }}">
+          {% endif %}
+          <div class="form-group mb-3">
+            <label for="sample_family_name" class="col-form-label">Family Name:</label>
+            <input type="text" class="form-control" name="sample_family_name" id="sample_family_name" maxlength="64">
+          </div>
+          <div class="form-group mb-3">
+            <label for="sample_version" class="col-form-label">Version:</label>
+            <input class="form-control" name="sample_version" id="sample_version" maxlength="64">
+          </div>
+          <div class="form-group mb-3">
+            <label for="sample_component" class="col-form-label">Component:</label>
+            <input class="form-control" name="sample_component" id="sample_component" maxlength="64">
+          </div>
+          <div class="form-group mb-3">
+            <input type="checkbox" value="" name="sample_is_library" id="sample_is_library">
+            &nbsp;&nbsp;
+            <label for="sample_is_library" class="col-form-label">Sample is Library?</label>
+          </div>
+          <div>
+            <button type="button" class="btn btn-secondary mb-3" data-bs-dismiss="modal">Close</button>
+            <button type="submit" class="btn btn-primary mb-3">Submit Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}
 
-    // delegated, so rows a live search swaps in follow too
+{# The confirmation before a sample goes. It is a Bootstrap modal like the edit and the job
+   delete dialogs, so a row a live search swaps in opens it without further wiring. #}
+{% macro sample_delete_modal() %}
+<div class="modal fade" id="deleteSampleModal" tabindex="-1" aria-labelledby="deleteSampleModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form action="{{ url_for('explore.delete_sample') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="sample_id" id="delete_sample_id" value="">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="deleteSampleModalLabel">Delete Sample</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p>This deletes the sample and its functions from MCRIT. It cannot be undone.</p>
+          <dl class="row mb-0">
+            <dt class="col-sm-3">Sample</dt><dd class="col-sm-9" id="delete_sample_label"></dd>
+            <dt class="col-sm-3">Family</dt><dd class="col-sm-9" id="delete_sample_family"></dd>
+            <dt class="col-sm-3">Version</dt><dd class="col-sm-9" id="delete_sample_version"></dd>
+            <dt class="col-sm-3">SHA256</dt><dd class="col-sm-9" id="delete_sample_sha256"></dd>
+          </dl>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="delete_sample_cancel" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger" id="button_delete_sample">Delete Sample</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{# Fills the two sample dialogs from the button that opens them. Delegated, so the listener
+   holds whichever modal the page has, including one a live search (live_search.js) brings
+   in; Bootstrap's modal events bubble. #}
+{% macro sample_dialogs_js() %}
+<script nonce="{{ csp_nonce() }}">
+  whenReady(function(){
+    document.addEventListener('show.bs.modal', function (event) {
+      var modal = event.target;
+      // Button that triggered the modal; its data-bs-* attributes carry the sample
+      var button = event.relatedTarget;
+      if (modal.id === 'editSampleModal') {
+        modal.querySelector('.modal-title').textContent = 'Change Data for Sample ' + button.getAttribute('data-bs-sampleid');
+        modal.querySelector('.modal-body #sample_family_name').value = button.getAttribute('data-bs-familyname');
+        modal.querySelector('.modal-body #sample_version').value = button.getAttribute('data-bs-version');
+        modal.querySelector('.modal-body #sample_component').value = button.getAttribute('data-bs-component');
+        modal.querySelector('.modal-body #sample_id').value = button.getAttribute('data-bs-sampleid');
+        modal.querySelector('.modal-body #sample_is_library').checked = button.getAttribute('data-bs-islibrary') == "True";
+      } else if (modal.id === 'deleteSampleModal') {
+        modal.querySelector('#delete_sample_id').value = button.getAttribute('data-bs-sampleid');
+        modal.querySelector('#delete_sample_label').textContent = button.getAttribute('data-bs-sampleid');
+        modal.querySelector('#delete_sample_family').textContent = button.getAttribute('data-bs-familyname') || '-';
+        modal.querySelector('#delete_sample_version').textContent = button.getAttribute('data-bs-version') || '-';
+        modal.querySelector('#delete_sample_sha256').textContent = button.getAttribute('data-bs-sha256');
+      }
+    });
+    // a deletion cannot be undone, so Cancel is where the keyboard starts
+    document.addEventListener('shown.bs.modal', function (event) {
+      if (event.target.id === 'deleteSampleModal') {
+        event.target.querySelector('#delete_sample_cancel').focus();
+      }
+    });
+  });
+</script>
+{% endmacro %}
+
+{% macro sample_row_std_js() %}
+{{ sample_dialogs_js() }}
+<script nonce="{{ csp_nonce() }}">
+  whenReady(function(){
+    {# delegated, so rows a live search swaps in follow too #}
     $(document).on("click", "tr.sample-row", function(e){
       if ($(e.target).closest(".buttons").length) {
         return;
@@ -169,7 +251,10 @@
           <a title="Export" class="btn btn-outline-dark btn-sm" id="sample_{{ sample.sample_id }}_export" href="{{ url_for('data.specific_export', type='samples', item_id=sample.sample_id) }}" role="button" target="_self" aria-label="Export sample {{ sample.sample_id }}"><i class="fa-solid fa-file-export"></i></a>
         {% endif %}
         {% if show_edit %}
-          <a title="Edit sample" class="btn btn-outline-dark btn-sm" id="sample_{{ sample.sample_id }}_edit" role="button" data-bs-toggle="modal" data-bs-target="#editSampleModal" data-bs-islibrary="{{ sample.is_library }}"  data-bs-version="{{ sample.version }}"  data-bs-sampleid="{{ sample.sample_id }}" data-bs-familyname="{{ sample.family }}" aria-label="Edit sample {{ sample.sample_id }}"><i class="fa-solid fa-pen-to-square"></i></a>
+          <a title="Edit sample" class="btn btn-outline-dark btn-sm" id="sample_{{ sample.sample_id }}_edit" role="button" data-bs-toggle="modal" data-bs-target="#editSampleModal" data-bs-islibrary="{{ sample.is_library }}"  data-bs-version="{{ sample.version }}" data-bs-component="{{ sample.component or '' }}" data-bs-sampleid="{{ sample.sample_id }}" data-bs-familyname="{{ sample.family }}" aria-label="Edit sample {{ sample.sample_id }}"><i class="fa-solid fa-pen-to-square"></i></a>
+          {% if g.user.role in ('admin', 'contributor') %}
+          <a title="Delete sample" class="btn btn-outline-dark btn-sm" id="sample_{{ sample.sample_id }}_delete" role="button" data-bs-toggle="modal" data-bs-target="#deleteSampleModal" data-bs-version="{{ sample.version }}" data-bs-sampleid="{{ sample.sample_id }}" data-bs-familyname="{{ sample.family }}" data-bs-sha256="{{ (sample.sha256 or "")[:12] }}" aria-label="Delete sample {{ sample.sample_id }}"><i class="fa-solid fa-trash"></i></a>
+          {% endif %}
         {% endif %}
       </td>
     {% endif %}

@@ -1,5 +1,6 @@
 {% from 'table/table.html' import sample_table %}
 {% from 'table/sample_row.html' import sample_row_std_js %}
+{% from 'table/family_row.html' import family_delete_modal, family_dialogs_js %}
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
 {% extends 'base.html' %}
 
@@ -14,6 +15,17 @@ Family: {{ family.family }}
 
 {% block content %}
 <h1>Family: {{ family.family }}</h1>
+{% if g.user.role in ('admin', 'contributor') and family.family_id != 0 %}
+{{ family_delete_modal() }}
+{{ family_dialogs_js() }}
+<div class="container">
+  <div class="row">
+    <div align="right" class="col">
+      <a aria-label="Delete family" title="Delete family" class="btn btn-outline-dark btn-sm" id="family_{{ family.family_id }}_delete" role="button" data-bs-toggle="modal" data-bs-target="#deleteFamilyModal" data-bs-familyid="{{ family.family_id }}" data-bs-familyname="{{ family.family_name }}" data-bs-numsamples="{{ family.num_samples }}"><i class="fa-solid fa-trash"></i></a>
+    </div>
+  </div>
+</div>
+{% endif %}
 
   <form style="width:100%" method="GET" required action="#" data-live-search="family-samples">
     <input type="text" class="form-control shadow-none" name="query" value="{{ query or '' }}" id="query" placeholder="Search" aria-label="Search this family's samples" aria-controls="family-samples" autofocus autocomplete="on">

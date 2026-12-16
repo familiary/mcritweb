@@ -1,10 +1,8 @@
 #!/usr/bin/python
-"""The family and sample edit dialogs open disarmed, in a browser.
+"""The delete dialogs open filled and safe, in a browser.
 
-Each page has one dialog per kind, filled from the button that opens it. Its Delete box was
-never reset: ticked and the dialog closed, it came back ticked for the next family or sample,
-and the plain "Submit Changes" sent `family_delete` (or `sample_delete`), which
-explore.modifyFamily and explore.modifySample act on by its presence alone.
+Deleting is its own button and dialog since #452. Each opening fills the dialog from the button
+that opened it, starts with the samples of a family kept, and puts the focus on Cancel.
 
 `playwright` is not a dependency of this project and CI does not install it, so this module
 skips there rather than failing.
@@ -14,17 +12,16 @@ import threading
 
 import pytest
 from conftest import session_cookie_for
-from fixtureData import job_id_of
 from werkzeug.serving import make_server
 
 sync_api = pytest.importorskip("playwright.sync_api", reason="playwright is not installed")
 
-#: page -> (dialog, its Delete box, the button that confirms a delete)
+#: page -> (dialog, the button that opens it)
 PAGES = {
-    "/explore/families": ("#editFamilyModal", "#family_delete", "#button_delete_family"),
-    "/explore/samples": ("#editSampleModal", "#sample_delete", "#button_delete_sample"),
-    "/explore/samples/0": ("#editSampleModal", "#sample_delete", "#button_delete_sample"),
-    "cross_compare": ("#editSampleModal", "#sample_delete", "#button_delete_sample"),
+    "/explore/families": "#deleteFamilyModal",
+    "/explore/families/1": "#deleteFamilyModal",
+    "/explore/samples": "#deleteSampleModal",
+    "/explore/samples/0": "#deleteSampleModal",
 }
 
 
@@ -59,9 +56,8 @@ def open_and_wait_until_shown(page, dialog, opener):
 
 
 @pytest.mark.parametrize("path", sorted(PAGES))
-def test_a_delete_ticked_and_cancelled_is_not_ticked_when_the_dialog_opens_again(app, live_server, make_user, path):
-    dialog, delete_box, delete_button = PAGES[path]
-    url = live_server + (f"/data/result/{job_id_of('cross_compare')}" if path == "cross_compare" else path)
+def test_a_delete_dialog_opens_filled_with_the_focus_on_cancel_and_the_samples_kept(app, live_server, make_user, path):
+    dialog = PAGES[path]
     user_id = make_user(role="contributor")
     cookie = session_cookie_for(app, user_id)
     with sync_api.sync_playwright() as playwright:
@@ -73,25 +69,24 @@ def test_a_delete_ticked_and_cancelled_is_not_ticked_when_the_dialog_opens_again
             context = browser.new_context()
             context.add_cookies([{"name": app.config["SESSION_COOKIE_NAME"], "value": cookie, "domain": "127.0.0.1", "path": "/"}])
             page = context.new_page()
-            page.goto(url)
+            page.goto(live_server + path)
             page.wait_for_function("() => window.bootstrap !== undefined")
             openers = page.locator(f"[data-bs-target='{dialog}']")
             assert openers.count() >= 1, f"{path} has no button opening {dialog}"
 
+            if dialog == "#deleteFamilyModal":
+                # untick it once, to see that the next opening ticks it again
+                open_and_wait_until_shown(page, dialog, openers.nth(0))
+                page.uncheck("#family_keeping_samples")
+                page.keyboard.press("Escape")
+                page.wait_for_function(f"() => !document.querySelector('{dialog}').classList.contains('show') && !document.body.classList.contains('modal-open')")
             open_and_wait_until_shown(page, dialog, openers.nth(0))
-            page.check(delete_box)
-            assert page.is_visible(delete_button)
-            page.keyboard.press("Escape")
-            page.wait_for_selector(f"{dialog}.show", state="detached")
-            page.wait_for_function(f"() => !document.querySelector('{dialog}').classList.contains('show') && !document.body.classList.contains('modal-open')")
-
-            open_and_wait_until_shown(page, dialog, openers.nth(1 if openers.count() > 1 else 0))
-            armed = page.is_checked(delete_box)
-            confirm_shown = page.is_visible(delete_button)
-            keeps_samples = page.is_checked("#family_keeping_samples") if dialog == "#editFamilyModal" else True
+            focused = page.evaluate("() => document.activeElement.textContent.trim()")
+            keeps_samples = page.is_checked("#family_keeping_samples") if dialog == "#deleteFamilyModal" else True
+            target_id = page.input_value("#delete_family_id" if dialog == "#deleteFamilyModal" else "#delete_sample_id")
         finally:
             browser.close()
 
-    assert not armed, f"the Delete box on {path} is still ticked"
-    assert not confirm_shown, f"the delete button on {path} is still shown"
+    assert focused == "Cancel"
     assert keeps_samples, "keeping the family's samples is no longer the default"
+    assert target_id != ""

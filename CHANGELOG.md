@@ -14,6 +14,12 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Deleting a sample or a family has its own trash button and confirmation, and the edit dialogs
+  only save (#452). The sample edit dialog is one macro instead of three copies and has a Component
+  field (#453).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

@@ -114,7 +114,8 @@ On the far right, there are four operations available to interact with the famil
 * Matching: create a new matching job, and preselect this family
 * Blocks: Run a Blocks analysis over the family, isolating all basic blocks unique to this family and trying to derive a YARA rule for the family
 * Export: export all samples and their functions
-* Edit: allows to change the family name, decide whether the family is a library or not, or delete the family
+* Edit: allows to change the family name and decide whether the family is a library or not
+* Delete: asks for confirmation, then deletes the family, optionally keeping its samples (they move to the unknown family)
 
 #### Samples
 
@@ -127,7 +128,8 @@ The same operations as for families are available here as well:
 
 * Matching: create a new matching job, and preselect this sample
 * Blocks: Run a Blocks analysis over this sample, isolating all basic blocks unique to this sample and trying to derive a YARA rule for it
-* Edit: allows to change the family name and version, decide whether the sample is a library or not, or delete the sample
+* Edit: allows to change the family name, version and component, and decide whether the sample is a library or not
+* Delete: asks for confirmation, then deletes the sample
 
 #### Functions
 

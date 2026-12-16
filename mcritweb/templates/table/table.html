@@ -1,7 +1,7 @@
 {% from 'table/job_row.html' import job_row, job_header, minijob_row, minijob_header %}
-{% from 'table/family_row.html' import family_row, family_header %}
+{% from 'table/family_row.html' import family_row, family_header, family_delete_modal %}
 {% from 'table/function_row.html' import function_row, function_header %}
-{% from 'table/sample_row.html' import sample_row, sample_header, minisample_row, minisample_header %}
+{% from 'table/sample_row.html' import sample_row, sample_header, minisample_row, minisample_header, sample_edit_modal, sample_delete_modal %}
 
 {#
   The "this table has no rows" state, in one place. Every table used to hard-code the
@@ -97,46 +97,16 @@
             &nbsp;&nbsp;
             <label for="family_is_library" class="col-form-label">Family is Library?</label>
           </div>
-          <div class="form-group mb-3">
-            <input type="checkbox" value="" name="family_delete" id="family_delete" onclick='toggle_delete_family(this);'>
-            &nbsp;&nbsp;
-            <label for="family_delete" class="col-form-label">Delete Family</label>
-          </div>
-          <div id="div_family_keeping_samples" class="form-group mb-3" hidden>
-            <input type="checkbox" value="" name="family_keeping_samples" id="family_keeping_samples" checked>
-            &nbsp;&nbsp;
-            <label for="family_keeping_samples" class="col-form-label">Keep samples (put under unlabeled family)</label>
-          </div>
           <div>
             <button type="button" class="btn btn-secondary mb-3" data-bs-dismiss="modal">Close</button>
             <button type="submit" class="btn btn-primary mb-3">Submit Changes</button>
-            <button type="submit" id="button_delete_family" class="btn btn-danger mb-3" hidden>Delete Family</button>
           </div>
         </form>
       </div>
     </div>
   </div>
 </div>
-  <script nonce="{{ csp_nonce() }}">
-    function toggle_delete_family(cb) {
-    var deleteFamilyButton = document.getElementById('button_delete_family');
-    var keepSamplesForFamilyDiv = document.getElementById('div_family_keeping_samples');
-    if (cb.checked) {
-      deleteFamilyButton.hidden = false;
-      keepSamplesForFamilyDiv.hidden = false;
-    } else {
-      deleteFamilyButton.hidden = true;
-      keepSamplesForFamilyDiv.hidden = true;
-    }
-  }
-    // every opening starts disarmed, as the sample dialog's does
-    document.getElementById('editFamilyModal').addEventListener('show.bs.modal', function () {
-      var deleteBox = document.getElementById('family_delete');
-      deleteBox.checked = false;
-      document.getElementById('family_keeping_samples').checked = true;
-      toggle_delete_family(deleteBox);
-    });
-  </script>
+  {{ family_delete_modal() }}
   {{ _table_base(families, family_header, family_row, table_id=table_id, **kwargs) }}
   {% else %}
   {{ empty_state(empty_message or "No families available. Click here to upload your first sample", empty_link if empty_message else url_for("data.submit")) }}
@@ -153,63 +123,8 @@
 
 {% macro sample_table(samples, table_id="sample-table", empty_message=None, empty_link=None) %}
   {% if samples %}
-<!-- Modal -->
-<div class="modal fade" id="editSampleModal" tabindex="-1" aria-labelledby="editSampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="editSampleModalLabel">Modify Sample</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-          <form action="{{ url_for('explore.modifySample') }}" method="POST" style="width: 80%">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="text" class="form-control" name="sample_id" id="sample_id" hidden value="">
-          <div class="form-group mb-3">
-            <label for="sample_family_name" class="col-form-label">Family Name:</label>
-            <input type="text" class="form-control" name="sample_family_name" id="sample_family_name" maxlength="64">
-          </div>
-          <div class="form-group mb-3">
-            <label for="sample_version" class="col-form-label">Version:</label>
-            <input class="form-control" name="sample_version" id="sample_version" maxlength="64">
-          </div>
-          <div class="form-group mb-3">
-            <input type="checkbox" value="" name="sample_is_library" id="sample_is_library">
-            &nbsp;&nbsp;
-            <label for="sample_is_library" class="col-form-label">Sample is Library?</label>
-          </div>
-          <div class="form-group mb-3">
-            <input type="checkbox" value="" name="sample_delete" id="sample_delete" onclick='toggle_delete_sample(this);'>
-            &nbsp;&nbsp;
-            <label for="sample_delete" class="col-form-label">Delete Sample</label>
-          </div>
-          <div>
-            <button type="button" class="btn btn-secondary mb-3" data-bs-dismiss="modal">Close</button>
-            <button type="submit" class="btn btn-primary mb-3">Submit Changes</button>
-            <button type="submit" id="button_delete_sample" class="btn btn-danger mb-3" hidden>Delete Sample</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
-  <script nonce="{{ csp_nonce() }}">
-    function toggle_delete_sample(cb) {
-    var deleteSampleButton = document.getElementById('button_delete_sample');
-    if (cb.checked) {
-      deleteSampleButton.hidden = false;
-    } else {
-      deleteSampleButton.hidden = true;
-    }
-  }
-    // every opening starts disarmed: Delete ticked and the dialog closed would otherwise
-    // come back ticked for the next sample, and its plain Submit would delete that one
-    document.getElementById('editSampleModal').addEventListener('show.bs.modal', function () {
-      var deleteBox = document.getElementById('sample_delete');
-      deleteBox.checked = false;
-      toggle_delete_sample(deleteBox);
-    });
-  </script>
+  {{ sample_edit_modal() }}
+  {{ sample_delete_modal() }}
   {{ _table_base(samples, sample_header, sample_row, table_id=table_id, **kwargs) }}
   {% else %}
   {{ empty_state(empty_message or "No samples available. Click here to upload your first sample", empty_link if empty_message else url_for("data.submit")) }}
