@@ -103,7 +103,7 @@ Jobs
         {% if entry['available'] %}
           {% if 'submenu' in entry %}
             <li class="nav-item dropdown  px-2">
-              <a class="nav-link dropdown-toggle {% if entry['active'] %}active{% endif %}" href="#" id="navbarDropdown-{{entry['group']}}" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+              <a class="nav-link dropdown-toggle {% if entry['active'] %}active{% endif %}" href="#" id="navbarDropdown-{{entry['group']}}" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                 {{ entry["title"] }}
               </a>
               <div class="dropdown-menu" aria-labelledby="navbarDropdown-{{entry['group']}}">

@@ -68,6 +68,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- The main navigation marks the current page: its menu entry carries `aria-current="page"` and the
+  section's trigger is shown active. A function's page has a family > sample > function breadcrumb
+  (#372).
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).
@@ -143,6 +146,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- Screen readers no longer announce a menu on the navbar, jobs, user-action and Analyze triggers,
+  which open no `role="menu"`: `aria-haspopup="true"` is gone. The separator that sat directly in
+  the main navigation list is gone too (#372).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
