@@ -140,6 +140,15 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
+- A static file no longer reads the session or queries the database, so it carries no
+  `Vary: Cookie` and a shared cache can keep one copy of it for every user (#388). Pages still end a
+  stale session and refresh its mark.
+- Signed-in pages let Chromium prefetch a family, sample, function, job or result page while the
+  pointer rests on its link (#388). Only links without a query string are prefetched, and nothing
+  that downloads, deletes or starts a job.
+- The manual's other 22 screenshots are lossless WebPs of the same pixels, 684 KB instead of
+  1.95 MB, and the navbar logo and its dark variant are too, 10.8 KB instead of 18.6 KB (#388).
+- `navbar.css` is the end of `style.css`, one render-blocking request fewer on every page (#388).
 
 ### Fixed
 

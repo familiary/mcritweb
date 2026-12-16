@@ -124,7 +124,7 @@ def create_app(test_config=None, instance_path=None):
     # import - including a test that only wants a pure-python helper. See issue #88.
     from flask_dropzone import Dropzone
 
-    from . import backend_errors, compression, db, manual
+    from . import backend_errors, compression, db, manual, speculation
     from .csrf import CsrfProtect
     from .jobnames import folded_sample_ids, job_method_name, job_task, unique_blocks_samples
     from .search_highlighting import get_highlight_terms, split_search_matches
@@ -376,6 +376,9 @@ def create_app(test_config=None, instance_path=None):
         if "csp_nonce" not in g:
             g.csp_nonce = secrets.token_urlsafe(16)
         return g.csp_nonce
+
+    # the detail pages a signed-in browser may prefetch on hover, see mcritweb/speculation.py
+    app.add_template_global(speculation.rules, "speculation_rules")
 
     @app.after_request
     def no_framing_by_other_sites(response):

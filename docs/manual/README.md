@@ -107,7 +107,7 @@ By default, there will be always a family with `family_id=0`, which is reserved 
 The list of families gives a quick overview on how many samples there are for a given family and if the family is considered a library.
 The search bar allows using the syntax described above to filter the list.
 
-![An example row of the family table](images/family_table.png "An example row of the family table")
+![An example row of the family table](images/family_table.webp "An example row of the family table")
 
 On the far right, there are four operations available to interact with the families:
 
@@ -121,7 +121,7 @@ On the far right, there are four operations available to interact with the famil
 Similar to the families view, the samples view allows to inspect all samples in the MCRIT database.
 The search bar allows using the syntax described above to filter the list.
 
-![An example row of the sample table](images/sample_table.png "An example row of the sample table")
+![An example row of the sample table](images/sample_table.webp "An example row of the sample table")
 
 The same operations as for families are available here as well:
 
@@ -134,14 +134,14 @@ The same operations as for families are available here as well:
 Finally, the functions view provides a list of all functions.
 The search bar allows using the syntax described above to filter the list.
 
-![An example row of the function table](images/function_table.png "An example row of the function table")
+![An example row of the function table](images/function_table.webp "An example row of the function table")
 
 From this view, you can create matching jobs for the function's sample.
 
 When selecting a function shown in the table, you can open the function details.
 This sub view provides more information about the function, including a rendering of its control flow graph and occurrency of its basic blocks across the database:
 
-![An example row for function details](images/function_details.png "An example row for function details")
+![An example row for function details](images/function_details.webp "An example row for function details")
 
 The page is organized in collapsible sections:
 
@@ -151,21 +151,21 @@ The page is organized in collapsible sections:
 * **Referenced APIs**: the APIs the function references, each with the offset of the referencing instruction, its library and its name. SMDA takes them from the import table of a file; for a memory dump the MCRIT backend resolves them only when it has been given an ApiScout WinAPI database (`MCRIT_API_COLLECTION_FILES`). A function whose disassembly the backend did not keep has none to show.
 * **Control Flow Graph**: the CFG, with the occurrence of every basic block across the database listed next to it. Above 250 blocks the code is shown first and the graph follows; above 500 blocks it is drawn only when you press *Draw the graph*, since at that size it shows the function's shape more than its detail and takes a while to lay out.
 
-![The MinHash and basic block sections](images/function_sections.png "The MinHash and basic block sections")
+![The MinHash and basic block sections](images/function_sections.webp "The MinHash and basic block sections")
 
 The buttons in the top right corner open the analyze menu, lead to the function's sample and family, rename the function, show the API usage and jump to the CFG.
 
 Contributors can rename a function; the MCRIT backend records every name as a label by the user who set it, so the *Function Labels* row keeps who named the function when (this needs an MCRIT backend of version 1.10.0 or newer, which MCRITweb checks through the backend's version, otherwise the button is disabled).
 The same operation is available to API tokens with the contributor role as `PUT /api/functions/<function_id>` with a `function_name` field:
 
-![Renaming a function](images/function_rename.png "Renaming a function")
+![Renaming a function](images/function_rename.webp "Renaming a function")
 The analyze menu starts a 1vsN, 1vs1 or cross compare job for the sample, searches for all functions sharing the PicHash, or compares this function with any other stored function by its function_id:
 
-![The analyze menu of a function](images/function_analyze_menu.png "The analyze menu of a function")
+![The analyze menu of a function](images/function_analyze_menu.webp "The analyze menu of a function")
 
 The API usage lists the requests that fetch the same data through the API passthrough, ready to paste with your own API token (see [User Settings](#user-settings)):
 
-![The API usage of a function](images/function_api_usage.png "The API usage of a function")
+![The API usage of a function](images/function_api_usage.webp "The API usage of a function")
 
 
 #### Statistics
@@ -190,7 +190,7 @@ There are four different methods available.
 This mode allows you to create a matching job for a sample existing in the database, which will then be compared to all other samples.
 Naturally, only one input sample can be selected and the search syntax described in the Explore section applies again:
 
-![An example for creating a 1vN matching job](images/compare_1vN.png "An example for creating a 1vN matching job")
+![An example for creating a 1vN matching job](images/compare_1vN.webp "An example for creating a 1vN matching job")
 
 
 For further options, you can
@@ -215,7 +215,7 @@ This matrix is automatically ordered using hierarchical clustering and its indiv
 The ordering buttons switch between that clustered order, ascending sample ID and family name, and the sample list can also be rearranged per drag and drop; whichever order is chosen applies to all six matrices.
 The view looks like this:
 
-![An example for a cross matching matrix](images/cross_matrix.png "An example for a cross matching matrix")
+![An example for a cross matching matrix](images/cross_matrix.webp "An example for a cross matching matrix")
 
 The coloring scheme indicating the matching score is as follows.
 Lowest score is white (no matches) or grey, then moving to red, over yellow, to green, and ending up in blue tones for the best matching scores.  
@@ -227,7 +227,7 @@ Notice the strongest matches around the diagonal.
 When you want to match a sample against the database without adding it to the collection, you can use the Query instead.
 This allows you to upload a single sample, have it disassembled, and performed a 1vsN matching job against the full database.
 
-![An example for creating a query](images/query.png "An example for creating a query")
+![An example for creating a query](images/query.webp "An example for creating a query")
 
 If the sample turns out to be interesting after all, the result page of a query offers to promote it to a full sample, so you can give it a family and a version without uploading the file a second time.
 
@@ -258,7 +258,7 @@ Blocks of roughly seven to ten instructions score best; shorter ones are penalis
 
 The result view has three tabs, with a summary of the job above them.
 
-![An example of a unique block isolation report](images/unique_blocks.png "An example of a unique block isolation report")
+![An example of a unique block isolation report](images/unique_blocks.webp "An example of a unique block isolation report")
 
 **Statistics** summarises how many samples went in, how many unique blocks were found across all of them, whether a YARA rule could be built at all, and how many of the input samples that rule covers.
 A rule is a *complete cover* when every input sample contains at least one of the blocks the rule selected.
@@ -301,7 +301,7 @@ overview page, and is meant for further processing outside of MCRITweb.
 
 In the table, the best match per family is shown.
 
-![An example for best family result matches](images/best_family_matches.png "An example for best family result matches")
+![An example for best family result matches](images/best_family_matches.webp "An example for best family result matches")
 
 The Direct matching scores show a result that did not have ocurrence frequency weights applied. 
 The left number is comparable to the score that BinDiff or Diaphora would show you.
@@ -329,7 +329,7 @@ The three major rows show the following aspects:
 * library matches
 * best match into another family
 
-![An example for an MCRIT diagram](images/mcrit_diagram.png "An example for an MCRIT diagram")
+![An example for an MCRIT diagram](images/mcrit_diagram.webp "An example for an MCRIT diagram")
 
 The coloring per row is the following.  
 For frequency, blue means the lowest amount of matches, going over green, yellow, red, and ending up purple.  
@@ -341,12 +341,12 @@ For best match, dark blue indicates a PIC match (quasi-identical), and otherwise
 Finally, the table at the bottom of the page shows all matches aggregated per function and the best matched function score.
 Here, filtering can be used to isolate functions by score and in how many families they were matched.
 
-![An example for function result filtering](images/filter_function_match.png "An example for function result filtering")
+![An example for function result filtering](images/filter_function_match.webp "An example for function result filtering")
 
 When using the filter icon, only matches for the specific function_id will be shown.
 This also allows to select a match, for which a BinDiff-like function comparison can be rendered:
 
-![An example for function CFG comparison](images/function_match_cfg.png "An example for function CFG comparison")
+![An example for function CFG comparison](images/function_match_cfg.webp "An example for function CFG comparison")
 
 Here, blue indicates PIC matches (solid blue is indexed, light blue ad-hoc matched), green indicates a full match, yellow orange a partial match and red diversion that was too strong to be matched.
 
@@ -357,7 +357,7 @@ Hovering a basic block outlines the blocks it was matched to on the other side, 
 *Combined* switches to a single graph in the manner of BinDiff, in which matched blocks are drawn once with the code of function A (the code of function B is shown while hovering a block where it differs), blocks that exist only in A are red and blocks that exist only in B are purple.
 Edges are black where both functions have them, and dashed red or purple where only A or only B has them.
 
-![The combined view of a function comparison](images/function_match_combined.png "The combined view of a function comparison")
+![The combined view of a function comparison](images/function_match_combined.webp "The combined view of a function comparison")
 
 #### LinkHunt
 
@@ -371,7 +371,7 @@ Clusters are listed with the score of the cluster as a whole, the strongest sing
 Matches shown in bold are the unique ones.
 This is the part of the report to read first.
 
-![An example of a linkhunt report](images/linkhunt.png "An example of a linkhunt report")
+![An example of a linkhunt report](images/linkhunt.webp "An example of a linkhunt report")
 
 Where no cluster stands out, fall back to **Individual Links** below, which ranks the function matches one by one.
 Three things drive that ranking:
@@ -407,12 +407,12 @@ Note that the "everthing" is only suitable for smaller databases.
 Most operations in MCRIT are implemented as asynchronous jobs that are processed from a queue.
 In this section, you can view all of these jobs, categorized by their type.
 
-![An example for the job queue](images/jobs.png "An example for the job queue")
+![An example for the job queue](images/jobs.webp "An example for the job queue")
 
 The *User* column names who requested a job, as the MCRIT backend records it from the user MCRITweb acts for; the job page repeats it as *Requested by*.
 A backend that does not record it yet, or a job from before it did, shows a dash.
 
-![Who requested a job](images/jobs_owner.png "Who requested a job")
+![Who requested a job](images/jobs_owner.webp "Who requested a job")
 
 Selecting a job opens its own page, with its parameters, its progress and, once it has finished or failed, a link to its result.
 Contributors and admins also get a **Rerun job** button there, which submits the same job again with the same parameters and takes you to the new job.
@@ -450,7 +450,7 @@ Regenerating the token shows the new one straight away.
 This token can be used for API passthrough, using the MCRIT Web front-end as a relay when using the MCRIT python client to interact with (normally not exposed) MCRIT server.
 A token issued before MCRITweb 1.5.0 has only 32 characters; the settings page marks it as deprecated and asks you to regenerate it, since a deployment may be configured to refuse such tokens.
 
-![An example for the user information](images/user_info.png "An example for the user information")
+![An example for the user information](images/user_info.webp "An example for the user information")
 
 Additionally, users with level contributor and above can also change their username and password.
 Changing the password logs the account out in every other browser; logging out logs it out everywhere, this browser included.
@@ -462,4 +462,4 @@ Under "Change theme", every user picks the colour theme of the pages they see wh
 
 All users with level visitor or above can also set a number of filter preferences, that are automatically applied to all matching results.
 
-![An example for the user filter preferences](images/pref_filter.png "An example for the user filter preferences")
+![An example for the user filter preferences](images/pref_filter.webp "An example for the user filter preferences")

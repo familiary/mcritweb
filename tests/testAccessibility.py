@@ -358,7 +358,7 @@ def test_the_static_images_declare_their_own_size():
     be the file's pixel size: the CSS fixes the height and derives the width from them."""
     mcritweb = Path(__file__).resolve().parent.parent / "mcritweb"
     base = (mcritweb / "templates" / "base.html").read_text()
-    for name in ("d20_mcrit_cabaret.png", "fkie_190x52.gif"):
+    for name in ("d20_mcrit_cabaret.webp", "fkie_190x52.gif"):
         # the logos go through themed_img (#70), which writes the <img> from its arguments:
         # the light file first, the dark variant second, then the attributes
         calls = re.findall(r"themed_img\(url_for\('static', filename='" + re.escape(name)

@@ -37,7 +37,6 @@
   {% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="icon" type="image/png" href=" {{ url_for('static',filename='d20_mcrit_cabaret_small.png') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='navbar.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='hint.css') }}">
   {# jQuery is deferred, so that no script in <head> holds back the first paint (issue
      #63). A deferred script runs only once the whole document is parsed, so while an
@@ -65,6 +64,12 @@
     });
   </script>
   <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='jquery.js') }}"></script>
+  {# a detail page opened from a listing waits on the backend; Chromium fetches it while
+     the pointer rests on its link. Signed-in only, as every page listed needs a role, and
+     only pages that read: see mcritweb/speculation.py (#388) #}
+  {% if g.user and g.user.role != 'pending' %}
+  <script type="speculationrules" nonce="{{ csp_nonce() }}">{{ speculation_rules(request.script_root)|tojson }}</script>
+  {% endif %}
   {# DataTables and jQuery UI used to be here: 623 KB of render-blocking JavaScript and
      41 KB of CSS, on every page, for two calls.
 
@@ -112,10 +117,10 @@
     <noscript>Please enable JavaScript to use all features of this site. </noscript>
 <nav class="navbar navbar-expand-lg navbar-light">
   <a class="navbar-brand d-none d-md-block" href="{{ url_for('index') }}">
-    {{ themed_img(url_for('static', filename='d20_mcrit_cabaret.png'), url_for('static', filename='d20_mcrit_cabaret_dark.png'), class="img-fluid", alt="MCRIT home", width="459", height="150", fetchpriority="high") }}
+    {{ themed_img(url_for('static', filename='d20_mcrit_cabaret.webp'), url_for('static', filename='d20_mcrit_cabaret_dark.webp'), class="img-fluid", alt="MCRIT home", width="459", height="150", fetchpriority="high") }}
   </a>
   <a class="navbar-brand d-md-none" href="{{ url_for('index') }}">
-    {{ themed_img(url_for('static', filename='d20_mcrit_cabaret.png'), url_for('static', filename='d20_mcrit_cabaret_dark.png'), class="img-fluid", alt="MCRIT home", width="459", height="150") }}
+    {{ themed_img(url_for('static', filename='d20_mcrit_cabaret.webp'), url_for('static', filename='d20_mcrit_cabaret_dark.webp'), class="img-fluid", alt="MCRIT home", width="459", height="150") }}
   </a>
   <button class="navbar-toggler navbar-toggler-end float-end" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
     <span class="navbar-toggler-icon"></span>
