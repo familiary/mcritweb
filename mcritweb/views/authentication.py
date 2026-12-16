@@ -11,7 +11,7 @@ from flask import Blueprint, Response, abort, current_app, flash, g, redirect, r
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
-from mcritweb.compression import uncompressed
+from mcritweb.compression import no_store, uncompressed
 from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken, utc_now
 
 bp = Blueprint('authentication', __name__, url_prefix='/')
@@ -429,6 +429,7 @@ def settings():
 @bp.route('/settings/management_token', methods=['POST'])
 @login_required
 @uncompressed
+@no_store
 def issue_management_token():
     """Give the admin a new management token, shown on this one page and never again.
 
