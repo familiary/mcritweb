@@ -41,6 +41,7 @@ from routePolicy import (
     ROLE_ORDER,
     ROUTE_POLICY,
     VISITOR,
+    VISITOR_GET_TO_INGEST,
     WRITES_ON_GET,
 )
 
@@ -133,6 +134,14 @@ def _is_rejection(endpoint, response):
     return False
 
 
+def _is_visitor_sent_to_ingest(caller, endpoint, response):
+    """A visitor's GET of an old form URL answered with the ingest tab, whose notice says
+    what the role lacks; the tab is a page of its own, checked under its own policy."""
+    target = VISITOR_GET_TO_INGEST.get(endpoint)
+    return (caller == "visitor" and target is not None and response.status_code == 302
+            and response.headers.get("Location", "") in (target, f"http://localhost{target}"))
+
+
 def _seed_default_rows(app, user_ids):
     """Create the per-user default rows that the app otherwise creates lazily.
 
@@ -190,7 +199,7 @@ def test_routes_reject_callers_below_their_policy(app, client, as_role, caller):
             # reaching the view body at all means the gate let this caller through
             admitted.append(f"{endpoint} ({method} {path}) raised {type(exc).__name__} inside the view")
             continue
-        if not _is_rejection(endpoint, response):
+        if not _is_rejection(endpoint, response) and not _is_visitor_sent_to_ingest(caller, endpoint, response):
             location = response.headers.get("Location", "")
             admitted.append(f"{endpoint} ({method} {path}) answered {response.status_code} {location}".strip())
 

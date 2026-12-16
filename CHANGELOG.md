@@ -35,7 +35,8 @@ rather than reconstructing it from the commit log at release time.
 - `/data/ingest` is the one place for the query, submit and import forms, behind one tab row (#349).
   Each form still posts to its old route, so the role checks stay there, and a GET to
   `/analyze/query`, `/data/submit` or `/data/import` lands on the matching tab with its query
-  string, so bookmarks keep working. In multi-user mode, `/explore/users` lists the accounts with
+  string, so bookmarks keep working. A visitor's GET of the last two lands there too, on the tab's
+  notice of what the role lacks, where it was a 403. In multi-user mode, `/explore/users` lists the accounts with
   their submission counts, and `/profile/<username>` shows another account's name and submissions;
   only an admin sees the roles, the pending accounts and the dates. A visitor can now see the other
   account names, which master did not show. The id, the dates, the jobs, the query uploads and the

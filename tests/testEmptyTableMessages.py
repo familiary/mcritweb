@@ -524,10 +524,13 @@ def test_someone_who_can_submit_still_gets_the_link(client, as_role, app, empty_
 
 def test_the_link_a_visitor_is_denied_really_would_have_been_denied(client, as_role):
     """Pins the premise rather than trusting it: if `data.submit` ever opened up to
-    visitors, the gate above becomes wrong and this test says so."""
+    visitors, the gate above becomes wrong and this test says so. A visitor's GET of the
+    old URL lands on the ingest tab's notice (#349); submitting is what is refused."""
     as_role("visitor")
 
-    assert client.get("/data/submit").status_code == 403
+    response = client.get("/data/submit")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/data/ingest/submit")
+    assert client.post("/data/submit").status_code == 403
 
 
 @pytest.mark.parametrize("path", ["/explore/families", "/explore/functions", "/analyze/compare"])

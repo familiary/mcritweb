@@ -90,6 +90,11 @@ MUTATING_CLIENT_CALLS = {
 # a new entry is a regression. Both are empty - keep them that way.
 IN_VIEW_GUARD = set()
 
+# Routes that answer a visitor's GET with the ingest tab the form now lives on, whose
+# notice says what the role lacks, instead of a 403 (#349). The POST still meets the
+# role check, and anyone below a visitor is refused as usual.
+VISITOR_GET_TO_INGEST = {"data.submit": "/data/ingest/submit", "data.import_view": "/data/ingest/import"}
+
 # `@<role>_required` written above `@bp.route` never runs, because bp.route is
 # applied first and registers the undecorated function.
 KNOWN_INERT_DECORATORS = set()

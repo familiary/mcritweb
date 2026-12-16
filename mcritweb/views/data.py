@@ -55,6 +55,7 @@ from mcritweb.views.ScoreColorProvider import ScoreColorProvider
 from mcritweb.views.utility import (
     describable_jobs,
     get_session_user_id,
+    ingest_tab_on_get,
     job_parameters_or_blank,
     job_parameters_or_none,
     mcrit_server_required,
@@ -547,6 +548,7 @@ def _refuse_import(reason):
 
 
 @bp.route('/import',methods=('GET', 'POST'))
+@ingest_tab_on_get('import')
 @contributor_required
 @mcrit_server_required
 def import_view():
@@ -2750,6 +2752,7 @@ SMDA_SHA256 = re.compile(r"^[0-9a-fA-F]{64}\Z")
 
 
 @bp.route('/submit',methods=('GET', 'POST'))
+@ingest_tab_on_get('submit')
 @contributor_required
 @mcrit_server_required
 def submit():

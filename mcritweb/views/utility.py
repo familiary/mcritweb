@@ -37,6 +37,21 @@ def redirect_to_ingest(tab):
     return redirect(f"{target}?{urlencode(args)}" if args else target)
 
 
+def ingest_tab_on_get(tab):
+    """Send a visitor's GET of a form's old URL to its ingest tab before the route's role
+    check, so following an old link shows the tab's notice of what the role lacks instead
+    of a 403. Anyone below a visitor still meets the check, and the POST, which does
+    something, meets it for everyone."""
+    def decorator(view):
+        @functools.wraps(view)
+        def wrapped_view(**kwargs):
+            if request.method == 'GET' and g.user is not None and g.user.role == 'visitor':
+                return redirect_to_ingest(tab)
+            return view(**kwargs)
+        return wrapped_view
+    return decorator
+
+
 def read_smda_report(content):
     """The SmdaReport an uploaded .smda file holds, or None if it does not hold one.
 
