@@ -143,6 +143,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- Only an error flash is announced to screen readers as an alert; the other flash categories are
+  polite status messages, and static information pages no longer carry `role="alert"`. Sorting
+  the Unique Blocks statistics table now announces the new order (#371).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content

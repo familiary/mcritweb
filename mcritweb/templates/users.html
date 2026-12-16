@@ -22,7 +22,7 @@ Users
   </li>
 </ul>
 {% if legacy_token_user_ids %}
-<div class="alert alert-warning" role="alert">
+<div class="alert alert-warning">
   <i class="fa-solid fa-key" aria-hidden="true"></i>
   {{ legacy_token_user_ids|length }} account{{ 's' if legacy_token_user_ids|length != 1 }} still hold{{ 's' if legacy_token_user_ids|length == 1 }} a pre-1.5.0 (32-character) API token - marked with the key icon below. These would have stayed valid forever had nobody regenerated (issue #250).
   {# a write behind a confirmation, so postTo() runs from the confirm handler rather

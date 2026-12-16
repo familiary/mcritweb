@@ -233,7 +233,7 @@ def test_the_message_escapes_the_search_term(client, as_role):
     page = response.get_data(as_text=True)
     assert "<img src=x onerror=alert(1)>" not in page
 
-    alert = re.search(r'<div class="alert alert-info mt-3" role="alert">(.*?)</div>', page, re.S)
+    alert = re.search(r'<div class="alert alert-info mt-3">(.*?)</div>', page, re.S)
     assert alert, "the nothing-matched alert did not render"
     assert "&lt;img src=x onerror=alert(1)&gt;" in alert.group(1)
 
