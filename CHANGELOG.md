@@ -68,6 +68,10 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- Deleting a user, changing a role and issuing a new API token now ask first, in one shared
+  confirmation dialog that starts on Cancel; so do "Regenerate all legacy tokens" and "Reset to
+  Default" for column settings, which used to use the browser's `confirm()`. The jobs delete dialog
+  says whether it deletes one job or every job in a category or state (#363).
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).

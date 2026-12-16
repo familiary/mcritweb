@@ -85,6 +85,7 @@ Settings
           {# a write, so it is a button that POSTs rather than a link - see post_action.js #}
           <button type="button" class="btn {% if legacy_apitoken %}btn-danger{% else %}btn-outline-dark{% endif %} btn-sm"
                   data-post="{{ url_for('admin.regenerate_apitoken') }}"
+                  data-confirm="Issue a new API token? Anything using the old one stops working."
                   title="Issue a new token. Anything using the old one stops working.">
             <i class="fa-solid fa-arrows-rotate"></i>
           </button>
@@ -312,7 +313,7 @@ Settings
 
     <div class="text-center mt-4 mb-4">
         <button id="saveButton" class="btn btn-primary btn-lg me-3" onclick="saveColumnSettings()">Save Column Settings</button>
-        <button id="resetButton" class="btn btn-secondary btn-lg" onclick="resetColumnSettings()">Reset to Default</button>
+        <button id="resetButton" class="btn btn-secondary btn-lg" data-post="{{ url_for('admin.reset_column_settings') }}" data-confirm="Are you sure you want to reset all column settings to default? This will undo all your customizations.">Reset to Default</button>
     </div>
     </div>
   </div>
@@ -446,12 +447,6 @@ Settings
             form.appendChild(input);
             document.body.appendChild(form);
             form.submit();
-        }
-
-        function resetColumnSettings() {
-            if (confirm('Are you sure you want to reset all column settings to default? This will undo all your customizations.')) {
-                postTo("{{ url_for('admin.reset_column_settings') }}");
-            }
         }
     </script>
 
