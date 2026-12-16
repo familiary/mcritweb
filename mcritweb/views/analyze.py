@@ -31,6 +31,19 @@ MAX_HASH_LIST_LENGTH = MAX_SELECTED_SAMPLES
 MAX_NAMED_IN_FLASH = 5
 
 
+def forced_rematch():
+    """Whether this request asks the backend to throw away its cached match.
+
+    Only a POST can: a GET is fetched by history, prefetch and link scanners, so a
+    `?rematch=true` on one must not queue a fresh full match (#369). The picker pages
+    submit a POST form, with the CSRF token, when their "Force rematch" box is ticked.
+    """
+    if request.method != "POST":
+        return False
+    value = request.form.get("rematch")
+    return isinstance(value, str) and value.lower() in ("on", "true")
+
+
 def _some_of(lines):
     named = ", ".join(f"'{line[:64]}'" for line in lines[:MAX_NAMED_IN_FLASH])
     return named + (", ..." if len(lines) > MAX_NAMED_IN_FLASH else "")
@@ -315,7 +328,7 @@ def cross_compare():
     )
 
 
-@bp.route('/start_cross_compare')
+@bp.route('/start_cross_compare', methods=('GET', 'POST'))
 @visitor_required
 @mcrit_server_required
 def start_cross_compare():
@@ -323,7 +336,7 @@ def start_cross_compare():
     # both used to be forwarded as the raw query string. "false" is truthy, so an
     # unticked box both forced a recalculation and silently turned on group-only
     # matching, which is a different comparison from the one the user asked for.
-    rematch = parse_checkbox_query_param(request, 'rematch')
+    rematch = forced_rematch()
     only_selected = parse_checkbox_query_param(request, 'onlySelected')
     minhash_band_range = parse_band_range(request)
     # this route used to read `samples` by hand and only bind job_id inside the
@@ -401,22 +414,21 @@ def compare_versus():
     parameters["rematch"] = True if request.args.get('rematch', 'true').lower() == "true" else False
     return render_template("compare_versus.html", **parameters)
 
-@bp.route('/compare/<sample_id_a>')
+@bp.route('/compare/<sample_id_a>', methods=('GET', 'POST'))
 @visitor_required
 @mcrit_server_required
 def compare_all(sample_id_a):
     client = get_client()
-    # the checkbox in compare.html submits rematch=true *or* rematch=false, and the
-    # raw string "false" is truthy - so an unticked box forced a recalculation and
-    # queued a fresh job on every visit. See issue #97.
-    rematch = parse_checkbox_query_param(request, 'rematch')
+    # the raw string "false" was truthy - an unticked box forced a recalculation and
+    # queued a fresh job on every visit (#97). Now only a POST can force one (#369).
+    rematch = forced_rematch()
     minhash_band_range = parse_band_range(request)
     job_id = require_result(
         with_server_errors(client).requestMatchesForSample(sample_id_a, force_recalculation=rematch, band_matches_required=minhash_band_range),
         "a job for this comparison")
     return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3))
 
-@bp.route('/compare_function/<int:function_id>')
+@bp.route('/compare_function/<int:function_id>', methods=('GET', 'POST'))
 @visitor_required
 @mcrit_server_required
 def compare_function(function_id):
@@ -428,8 +440,9 @@ def compare_function(function_id):
 
     An existing job is reused - `force_recalculation` defaults to False, as on
     `compare_all` since issue #97 - because a table of function rows is a table of
-    clicks and each one would otherwise queue a full sample match. `?rematch=true`
-    still forces a fresh job for a result that has gone stale.
+    clicks and each one would otherwise queue a full sample match. A POST with
+    `rematch=true` (and the CSRF token) forces a fresh job for a result that has gone
+    stale; a GET never does, whatever its query string says (#369).
 
     The route only accepts a non-negative id: a query sample's functions are numbered
     negatively and have no sample in the database to match against.
@@ -440,7 +453,7 @@ def compare_function(function_id):
     if function_entry is None:
         flash(f"There is no function with id {function_id}.", category='error')
         return redirect(url_for('explore.functions'))
-    rematch = parse_checkbox_query_param(request, 'rematch')
+    rematch = forced_rematch()
     minhash_band_range = parse_band_range(request)
     job_id = client.requestMatchesForSample(function_entry.sample_id, force_recalculation=rematch, band_matches_required=minhash_band_range)
     if job_id is None:
@@ -461,12 +474,12 @@ def compare_function(function_id):
     # is still running the job page auto-refreshes and carries funid along until it is
     return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3, forward=1, funid=function_id))
 
-@bp.route('/compare/<sample_id_a>/<sample_id_b>')
+@bp.route('/compare/<sample_id_a>/<sample_id_b>', methods=('GET', 'POST'))
 @visitor_required
 @mcrit_server_required
 def compare_vs(sample_id_a, sample_id_b):
     client = get_client()
-    rematch = parse_checkbox_query_param(request, 'rematch')
+    rematch = forced_rematch()
     minhash_band_range = parse_band_range(request)
     job_id = require_result(
         with_server_errors(client).requestMatchesForSampleVs(sample_id_a, sample_id_b, force_recalculation=rematch, band_matches_required=minhash_band_range),

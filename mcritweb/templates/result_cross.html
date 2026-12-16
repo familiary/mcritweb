@@ -97,7 +97,7 @@ Results for Job: {{ job_info.job_id }}
     var array1 = document.getElementById('sortable').children;
     var array2 = []
     for (let i = 0; i < array1.length; i++) {
-        array2.push(array1[i].innerHTML.split(' ')[0]);} 
+        array2.push(array1[i].getAttribute('data-sample-id'));} 
     window.location.href = "{{ url_for('data.result', job_id=job_info.job_id) }}" + "?custom=" + array2;
   }
 </script>
@@ -231,7 +231,7 @@ Results for Job: {{ job_info.job_id }}
       <div class="col-sm-auto">
         <ul style="list-style: none" id="sortable">
             {% for sample in samples[rendered_method] %}
-            <li>{{ sample.sample_id ~' '~ sample.family ~ ' ' ~ sample.version}}</li>
+            <li data-sample-id="{{ sample.sample_id }}">{{ sample.sample_id ~' '~ sample.family ~ ' ' ~ sample.version}}</li>
             {% endfor %}
           </ul>
       </div>

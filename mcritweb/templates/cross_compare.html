@@ -88,7 +88,7 @@ Compare
     pagination_js_helper(window.location.href, params);
   }
   function goInitCrossFromHashlist() {
-    window.location.href="/analyze/cross_compare_from_hash_list";
+    window.location.href = {{ url_for('analyze.cross_compare_from_hash_list')|tojson }};
   }
   // deleteSample, and fetchState below, which createJob, setSelected and the pagination
   // and sort links call, run from onclick= - which a click can reach before the deferred
@@ -102,7 +102,17 @@ Compare
   function createJob() {
     var params = fetchState();
     var samples_string = joinSampleIds();
-    window.location.href="/analyze/start_cross_compare?samples="+samples_string+"&rematch="+params.rematch+"&onlySelected="+params.onlySelected+"&minhashBandRange="+params.minhashBandRange;
+    var url = new URL({{ url_for('analyze.start_cross_compare')|tojson }}, window.location.href);
+    url.searchParams.set("samples", samples_string);
+    url.searchParams.set("onlySelected", params.onlySelected);
+    url.searchParams.set("minhashBandRange", params.minhashBandRange);
+    // A ticked "Force rematch" box is a POST with the CSRF token (post_action.js); a plain
+    // GET never rematches (#369).
+    if (params.rematch && typeof postTo === "function") {
+      postTo(url.href, {"rematch": "true"});
+    } else {
+      window.location.href = url.href;
+    }
   }
   function fetchState() {
     var string = selected.join(',');
@@ -224,7 +234,7 @@ function handleSliderChange(val) {
         </div>
         <div class="col-sm-2" id="minhashBandRange-currentSelection">&nbsp;{{ minhash_slider_mapping[request.args.get('minhashBandRange', '2')|int] }}</div>
         <div class="col-sm-4">
-          <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" oninput="handleSliderChange(this.value)"/>
+          <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" name="minhashBandRange" oninput="handleSliderChange(this.value)"/>
         </div>
       </div>
 </div>
