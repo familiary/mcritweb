@@ -14,6 +14,31 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Static styling moved out of the templates' `style` attributes into classes in `style.css` (#377):
+  478 attributes before, 40 after, each a rendered value or the hidden state a script shows. A
+  score tint sets `--tint`, which `.tinted` paints, and links in a tinted row follow the class
+  instead of matching the attribute's text; `tests/testInlineStyles.py` holds the rest to that. The
+  vendored stylesheets are in the cascade layer `vendor`, which `scripts/subset_bootstrap.py` and
+  `scripts/subset_fontawesome.py` now write, so the project's CSS outranks them without selector
+  weight; pages look as before. A sortable heading keeps its sort icon beside its label instead of
+  dropping it under the label in a tight column (SHA256, Version and Functions on the sample list
+  at 1000px). Fixed on the way, and checked by `tests/testAccessibility.py`: duplicate `id`s on the
+  settings page, the family result's filter forms and the 1 vs 1 picker (two edit-sample dialogs),
+  a stray quote in the sample page's rename form and a doubled `class` attribute on the job row.
+
+## [1.8.0] - 2026-12-15
+
+**Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
+(#323), and the session cookie is renamed to `__Host-session` (#361). Two migrations run on the
+first start and need nothing from the operator: the `user` table gains `session_generation` and
+`theme`. MCRITweb now sends a Content Security Policy and, on secure requests, HSTS; behind a
+reverse proxy that already sends HSTS (docker-mcrit's nginx does), set
+`STRICT_TRANSPORT_SECURITY = None` in `instance/config.py` so the header is sent once, and keep
+`TRUSTED_PROXY_COUNT` set so MCRITweb knows the request came in over HTTPS. Graphs above 500 blocks
+are drawn only when asked, and reruns are offered to contributors and admins only.
+
 ### Added
 
 - A function's page has a "Referenced APIs" section listing the APIs the function references, each
@@ -140,17 +165,6 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
-- Static styling moved out of the templates' `style` attributes into classes in `style.css` (#377):
-  478 attributes before, 40 after, each a rendered value or the hidden state a script shows. A
-  score tint sets `--tint`, which `.tinted` paints, and links in a tinted row follow the class
-  instead of matching the attribute's text; `tests/testInlineStyles.py` holds the rest to that. The
-  vendored stylesheets are in the cascade layer `vendor`, which `scripts/subset_bootstrap.py` and
-  `scripts/subset_fontawesome.py` now write, so the project's CSS outranks them without selector
-  weight; pages look as before. A sortable heading keeps its sort icon beside its label instead of
-  dropping it under the label in a tight column (SHA256, Version and Functions on the sample list
-  at 1000px). Fixed on the way, and checked by `tests/testAccessibility.py`: duplicate `id`s on the
-  settings page, the family result's filter forms and the 1 vs 1 picker (two edit-sample dialogs),
-  a stray quote in the sample page's rename form and a doubled `class` attribute on the job row.
 
 ### Fixed
 
@@ -366,6 +380,8 @@ Recorded as they were written in the README at the time, newest first.
  * 2022-11-03 v0.9.1: Improved Unique Blocks Isolation and added YARA generation.
  * 2022-10-14 v0.9.0: Initial public beta release.
 
-[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/fkie-cad/mcritweb/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/fkie-cad/mcritweb/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/fkie-cad/mcritweb/compare/v1.4.8...v1.5.0
