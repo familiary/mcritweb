@@ -37,7 +37,8 @@ macro, which is why they are not parameters.
 
 {# One header cell. With the table's `Pagination` as `sort_pagination` its label is a
    link that sorts the table on `sort_by`, a column id `views/result_sorting.py` has a
-   key for: ascending, or descending when the table is sorted ascending on it already.
+   key for. The first click sorts a text column ascending and any other column descending,
+   so scores and counts start with the best; a second click reverses it.
    A plain link rather than the `sortable_header_col` of the listing pages, whose
    `onclick` the page's CSP is about to forbid; the link keeps the other tables' state
    through the URL and the table's anchor through `set_pagination_params`.
@@ -45,7 +46,13 @@ macro, which is why they are not parameters.
    Without a `sort_pagination` it is a plain header, for a table there is nothing to
    sort on: the sample-filtered page shows one sample, and the 1-vs-1 page does not
    paginate its similarity scores. #}
-{% macro header_cell(sort_pagination, sort_by, align=none, colspan=none) %}{% set label = caller() %}{% set is_sorted = sort_pagination is not none and sort_pagination.sort_by == sort_by %}<th{% if align is not none %} style="text-align: {{ align }};"{% endif %}{% if colspan is not none %} colspan="{{ colspan }}"{% endif %} scope="col"{% if is_sorted %} aria-sort="{{ 'ascending' if sort_pagination.is_ascending else 'descending' }}"{% endif %}>{% if sort_pagination is none %}{{ label }}{% else %}<a class="sort-link" href="{{ sort_pagination.get_sort_link(sort_by, not (is_sorted and sort_pagination.is_ascending), **(sort_pagination|getattr('_extra_pagination_params', {}))) }}">{{ label }}&nbsp;<i class="fa-solid {% if not is_sorted %}fa-sort{% elif sort_pagination.is_ascending %}fa-sort-up{% else %}fa-sort-down{% endif %}" aria-hidden="true"></i></a>{% endif %}</th>{% endmacro %}
+{# Hidden fields for the sorts the page is showing (`funpsort`, `funpasc` and the like, see
+   `Pagination.sort_param`), for the GET filter forms of the result pages: without them,
+   applying a filter drops the sort. #}
+{% macro keep_sort_fields() %}{% for name, value in request.args.items() if name is match_sort_param %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endmacro %}
+
+
+{% macro header_cell(sort_pagination, sort_by, align=none, colspan=none) %}{% set label = caller() %}{% set is_sorted = sort_pagination is not none and sort_pagination.sort_by == sort_by %}<th{% if align is not none %} style="text-align: {{ align }};"{% endif %}{% if colspan is not none %} colspan="{{ colspan }}"{% endif %} scope="col"{% if is_sorted %} aria-sort="{{ 'ascending' if sort_pagination.is_ascending else 'descending' }}"{% endif %}>{% if sort_pagination is none %}{{ label }}{% else %}<a class="sort-link" href="{{ sort_pagination.get_sort_link(sort_by, (not sort_pagination.is_ascending) if is_sorted else sort_by in ASCENDING_FIRST_COLUMNS, **(sort_pagination|getattr('_extra_pagination_params', {}))) }}">{{ label }}&nbsp;<i class="fa-solid {% if not is_sorted %}fa-sort{% elif sort_pagination.is_ascending %}fa-sort-up{% else %}fa-sort-down{% endif %}" aria-hidden="true"></i></a>{% endif %}</th>{% endmacro %}
 
 
 {# Header of the family/library match tables: best matches per family, the library
@@ -204,13 +211,13 @@ macro, which is why they are not parameters.
 {% macro matched_function_header(ucs_functions, unique_match_known=True, sort_pagination=none) %}{% set columns = MATCHED_FUNCTION_COLUMNS if ucs_functions is none else ucs_functions %}
     {% for column_type in columns %}
       {% if column_type == "function_id_a" %}
-      {% call header_cell(sort_pagination, "function_id_a") %}Function A <i class="fa-solid fa-project-diagram " title="Function ID"></i>{% endcall %}
+      {% call header_cell(sort_pagination, "function_id_a") %}Function A <i class="fa-solid fa-project-diagram " title="Function ID" aria-hidden="true"></i>{% endcall %}
       {% elif column_type == "offset_a" %}
       {% call header_cell(sort_pagination, "offset_a", align="right") %}Offset A{% endcall %}
       {% elif column_type == "offset_b" %}
       {% call header_cell(sort_pagination, "offset_b", align="right") %}Offset B{% endcall %}
       {% elif column_type == "function_id_b" %}
-      {% call header_cell(sort_pagination, "function_id_b", align="right") %}Function B <i class="fa-solid fa-project-diagram " title="Function ID"></i>{% endcall %}
+      {% call header_cell(sort_pagination, "function_id_b", align="right") %}Function B <i class="fa-solid fa-project-diagram " title="Function ID" aria-hidden="true"></i>{% endcall %}
       {% elif column_type == "num_bytes" %}
       {% call header_cell(sort_pagination, "num_bytes", align="right") %}Bytes{% endcall %}
       {% elif column_type == "best_score" %}

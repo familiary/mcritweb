@@ -4,7 +4,7 @@
 {% from 'table/matching_statistics_table.html' import matching_statistics_table %}
 {% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id %}
 {% from 'table/compare_breadcrumb.html' import compare_breadcrumb %}
-{% from 'table/match_row.html' import header_cell %}
+{% from 'table/match_row.html' import header_cell, keep_sort_fields %}
 
 {% extends 'base.html' %}
 {% block title%}
@@ -38,6 +38,7 @@ Results for Job: {{ job_info.job_id }}
 <h2 class="h3" id="function-matches">Matches for Function: {{ funid }}</h2>
 <p>selection: {{ funp.max_value }}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }} (filtered: {{ matching_result.num_original_function_matches - funp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>
+  {{ keep_sort_fields() }}
   <div class="form-group row">
     <input type="hidden" id="funid" name="funid" value="{{ funid }}">
     <input type="hidden" id="funp" name="funp" value="{{ funp.page }}">
@@ -58,13 +59,13 @@ Results for Job: {{ job_info.job_id }}
     {% endif %}
     {% for column_type in ucs_functions %}
       {% if column_type == "function_id_a" %}
-      {% call header_cell(funp, "function_id_a") %}Function A&nbsp;<i class="fa-solid fa-project-diagram " title="Function ID"></i>{% endcall %}
+      {% call header_cell(funp, "function_id_a") %}Function A&nbsp;<i class="fa-solid fa-project-diagram " title="Function ID" aria-hidden="true"></i>{% endcall %}
       {% elif column_type == "offset_a" %}
       {% call header_cell(funp, "offset_a", align="right") %}Offset A{% endcall %}
       {% elif column_type == "offset_b" %}
       {% call header_cell(funp, "offset_b", align="right") %}Offset B{% endcall %}
       {% elif column_type == "function_id_b" %}
-      {% call header_cell(funp, "function_id_b", align="right") %}Function B&nbsp;<i class="fa-solid fa-project-diagram " title="Function ID"></i>{% endcall %}
+      {% call header_cell(funp, "function_id_b", align="right") %}Function B&nbsp;<i class="fa-solid fa-project-diagram " title="Function ID" aria-hidden="true"></i>{% endcall %}
       {% elif column_type == "family_name_b" %}
       {% call header_cell(funp, "family_name_b", align="right") %}Family B&nbsp;<i class="fa-solid fa-bug " title="Family ID"></i>{% endcall %}
       {% elif column_type == "sample_id_b" %}

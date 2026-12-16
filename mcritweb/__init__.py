@@ -134,6 +134,7 @@ def create_app(test_config=None, instance_path=None):
     from .views.client import get_client, get_family_entries, get_sample_entries, remember_samples
     from .views.matching_statistics import matching_statistics
     from .views.params import get_minhash_matching_label
+    from .views.result_sorting import ASCENDING_FIRST_COLUMNS, is_sort_param
     from .views.search import search_page
     from .views.utility import (
         describable_jobs,
@@ -482,6 +483,11 @@ def create_app(test_config=None, instance_path=None):
     # filtering, so a result page narrowed to one family or sample has to recompute it
     # over the matches it is showing - see the module docstring and issue #38
     app.add_template_global(matching_statistics, "matching_statistics")
+
+    # the header cells of the result tables ask it which way a column's first click sorts
+    app.add_template_global(ASCENDING_FIRST_COLUMNS, "ASCENDING_FIRST_COLUMNS")
+    # and the result pages' filter forms which query parameters carry a sort to keep
+    app.add_template_test(is_sort_param, "match_sort_param")
 
     # Nothing job_row prints about a job is stored: parameters, arguments, sample_ids,
     # family_id, sample_id, sha256 and the rest are all rebuilt from the payload on
