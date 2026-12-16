@@ -61,6 +61,7 @@ import re
 import threading
 
 import pytest
+from conftest import session_cookie_for
 from markupsafe import escape
 from mcrit.storage.FamilyEntry import FamilyEntry
 
@@ -138,8 +139,9 @@ def poisoned_backend(fake_mcrit):
 
 
 def autocomplete_scripts(markup):
-    """Every `<script>` block on the page that constructs the type-ahead."""
-    return [block for block in SCRIPT_BLOCK.findall(markup) if "new Autocomplete(" in block]
+    """Every inline `<script>` block on the page that constructs the type-ahead, or hands
+    static/family_names.js, which does, what it needs from the page."""
+    return [block for block in SCRIPT_BLOCK.findall(markup) if "new Autocomplete(" in block or "mcritFamilyNamesUrl" in block]
 
 
 @pytest.mark.parametrize("path", TYPE_AHEAD_PAGES)
@@ -196,11 +198,11 @@ EMPTY_LITERAL = re.compile(r"\[\s*\]")
 #: cannot quietly become the exception list AGENTS.md warns grows back.
 #:
 #: Exempt per expression rather than per file: every production call site goes through
-#: this one partial, so exempting the file would leave the ratchet checking no live
-#: call site at all - a partial that decoded the labels before handing them on would
-#: pass every offline test.
+#: this one file, which `js/ac_family_names.html` queues, so exempting the file would
+#: leave the ratchet checking no live call site at all - a file that decoded the labels
+#: before handing them on would pass every offline test.
 ESCAPED_AT_THE_SOURCE = {
-    "templates/js/ac_family_names.html": {
+    "static/family_names.js": {
         "data.suggestions || []": (
             "fetched from explore.family_names, which answers {label, value} items built "
             "by mcritweb.autocomplete.autocomplete_items. Pinned by testScriptEscaping.py::"
@@ -353,7 +355,7 @@ RATCHET_ACCEPTS = {
 
 #: The cases are judged as if they were the fetching partial, the one file with an
 #: exemption, so a bypass has to get past that exemption to count.
-PARTIAL_EXEMPTION = ESCAPED_AT_THE_SOURCE["templates/js/ac_family_names.html"]
+PARTIAL_EXEMPTION = ESCAPED_AT_THE_SOURCE["static/family_names.js"]
 
 
 @pytest.mark.parametrize("description", sorted(RATCHET_BYPASSES))
@@ -369,15 +371,6 @@ def test_the_ratchet_accepts_a_correct_call_site(description):
 
 
 # --- the browser ------------------------------------------------------------------
-
-def session_cookie_value(app, user_id):
-    """A signed session cookie for a browser, matching what `as_role` sets on the
-    test client."""
-    from flask.sessions import SecureCookieSessionInterface
-
-    serializer = SecureCookieSessionInterface().get_signing_serializer(app)
-    return serializer.dumps({"user_id": user_id})
-
 
 @pytest.fixture
 def live_url(app):
@@ -456,7 +449,7 @@ def drive_type_ahead(sync_api, app, live_url, user_id, path, lookup, expected_it
             context = browser.new_context()
             context.add_cookies([{
                 "name": "session",
-                "value": session_cookie_value(app, user_id),
+                "value": session_cookie_for(app, user_id),
                 "url": live_url,
             }])
             page = context.new_page()
@@ -580,11 +573,12 @@ WIDGETS_PER_FIELD = """
 
 
 def test_the_drop_overlay_suggests_without_doubling_the_modal_widgets(app, poisoned_backend, live_url, make_user):
-    """`/explore/samples` runs `js/ac_family_names.html` twice since #192: once for its
-    edit modals, once through the drop overlay's dropzone macro. The overlay's field
+    """`/explore/samples` includes `js/ac_family_names.html` twice since #192: once for
+    its edit modals, once through the drop overlay's dropzone macro. The overlay's field
     has to get suggestions - it used to be built with none - and the modal fields must
     still carry exactly one widget each, or every keystroke there would render two
-    dropdowns and fetch twice."""
+    dropdowns and fetch twice. static/family_names.js runs twice there; its first run
+    attaches, and its guards keep the second from attaching a second widget."""
     sync_api = pytest.importorskip("playwright.sync_api")
     user_id = make_user("admin")
     with sync_api.sync_playwright() as playwright:
@@ -596,7 +590,7 @@ def test_the_drop_overlay_suggests_without_doubling_the_modal_widgets(app, poiso
             context = browser.new_context()
             context.add_cookies([{
                 "name": "session",
-                "value": session_cookie_value(app, user_id),
+                "value": session_cookie_for(app, user_id),
                 "url": live_url,
             }])
             page = context.new_page()

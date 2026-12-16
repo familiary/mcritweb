@@ -116,17 +116,25 @@ ROUTE_POLICY = {
     "dropzone.static": (PUBLIC, READ_ONLY),
 
     # --- authenticated, any role including 'pending' -----------------------------
-    "authentication.logout": (LOGGED_IN, WRITES_ON_GET),   # session teardown, by design
+    # session teardown. It moves the account's session generation on, which ends its
+    # sessions everywhere (#284), so a GET only shows the button that posts it
+    "authentication.logout": (LOGGED_IN, WRITES_ON_POST),
     "authentication.settings": (LOGGED_IN, READ_ONLY),
     "admin.change_username": (LOGGED_IN, WRITES_ON_POST),
     "admin.change_password": (LOGGED_IN, WRITES_ON_POST),
     "admin.change_default_filter": (LOGGED_IN, WRITES_ON_POST),
     "admin.change_column_settings": (LOGGED_IN, WRITES_ON_POST),
+    "admin.change_theme": (LOGGED_IN, WRITES_ON_POST),
     "admin.reset_column_settings": (LOGGED_IN, WRITES_ON_POST),
     "admin.regenerate_apitoken": (LOGGED_IN, WRITES_ON_POST),   # only ever the caller's own row
+    # the caller's own account, with its password typed again; the root account is refused
+    "authentication.delete_account": (LOGGED_IN, WRITES_ON_POST),
     "admin.regenerate_legacy_apitokens": (ADMIN, WRITES_ON_POST),  # rotates every pre-1.5.0 (32-char) token - issue #250
 
     # --- visitor and above -------------------------------------------------------
+    # POST only, and only ever the caller's own token: to whom the API admits, as
+    # settings.html showed it
+    "admin.show_apitoken": (VISITOR, READ_ONLY),
     "explore.families": (VISITOR, READ_ONLY),
     # the family type-ahead behind the edit modals (#77), and since #192 behind the
     # submit form and the drop overlay too. Visitors already read every family name
@@ -181,6 +189,12 @@ ROUTE_POLICY = {
     "data.jobs": (VISITOR, READ_ONLY),
     "data.job_by_id": (VISITOR, READ_ONLY),
     "data.job_status": (VISITOR, READ_ONLY),
+    # Queues the matching request a job was created from once more, forced past the
+    # backend's descriptor cache. Visitor, because the same three requests are already
+    # reachable at visitor level from analyze.compare_all / compare_vs /
+    # start_cross_compare, `rematch` included - so this grants no new capability, it
+    # only saves retyping the parameters. POST because it writes: issue #84.
+    "data.rerun_job_by_id": (CONTRIBUTOR, WRITES_ON_POST),
     "data.result": (VISITOR, READ_ONLY),
     # writes the report to instance/cache/results on a cache miss, exactly as
     # data.result does, which is local caching rather than a state change

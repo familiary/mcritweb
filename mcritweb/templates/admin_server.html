@@ -1,3 +1,4 @@
+{% from 'table/links.html' import clipboard_btn %}
 {% extends 'base.html' %}
 {% block title%}
 Server settings
@@ -18,7 +19,7 @@ Server settings
     </tr>
     <tr>
         <td>Registration Token: </td>
-        <td>{{ server_info.registration_token }}&nbsp;<i class="fa-regular fa-copy" onclick="copyRegistrationUrl()" style="cursor: pointer;" title="Copy Registration URL"></i></td>
+        <td>{{ server_info.registration_token }}&nbsp;{{ clipboard_btn(url_for('authentication.register', token=server_info.registration_token, _external=True), label="Copy registration URL") }}</td>
     </tr>
     <tr>
         <td>Operation Mode: </td>
@@ -76,9 +77,15 @@ Server settings
     </div>
     <div class="form-group mb-2">
         <label for="mcrit_server_token" class="form-label">Backend Server Token</label>
-        <input type="text" name='mcrit_server_token' class="form-control" id="mcrit_server_token" placeholder="Enter optional server AUTH_TOKEN" value="{{ server_info.server_token }}">
+        {# never written into the page, not even for the admin (AGENTS.md): the field starts
+           empty, an empty one keeps the stored token, and removing it is the second button #}
+        <input type="text" name='mcrit_server_token' class="form-control" id="mcrit_server_token" placeholder="Enter optional server AUTH_TOKEN" autocomplete="off" aria-describedby="mcrit_server_token_state">
+        <div id="mcrit_server_token_state" class="form-text">{% if server_info.server_token %}A token is set. Leave this empty to keep it.{% else %}No token is set.{% endif %}</div>
     </div>
     <button type="submit" class="btn btn-primary">Confirm Change</button>
+    {% if server_info.server_token %}
+    <button type="submit" class="btn btn-outline-danger" name="remove_server_token" value="1">Remove Token</button>
+    {% endif %}
 </form>
 
 <h2 class="h3">Reset Server:</h2>
@@ -92,16 +99,5 @@ Server settings
     </div>
     <button type="submit" class="btn btn-danger">Reset Server</button>
 </form>
-
-<script>
-    function copyRegistrationUrl() {
-      var js_token = "{{ server_info.registration_token }}";
-      const var_register_url = "{{ url_for('authentication.register', _external=True) }}";
-      // Copy the text inside the text field
-      navigator.clipboard.writeText(var_register_url + "?token=" + js_token);
-      // Alert the copied text
-      alert("Copied Registration URL!");
-    }
-    </script>
 
 {% endblock %}

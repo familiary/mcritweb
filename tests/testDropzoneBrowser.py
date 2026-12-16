@@ -1,8 +1,9 @@
 #!/usr/bin/python
 """The drop overlay's Dropzone, loaded on the first drag (issue #63), in a browser.
 
-It has to be the project's patched `static/dropzone.js`: stock Dropzone sends no head of
-the file, and the submit form is pre-filled from that head. The browser tests need
+It has to be the project's patched Dropzone, `static/dropzone-patched.min.js` written from
+`static/dropzone.js`: stock Dropzone sends no head of the file, and the submit form is
+pre-filled from that head. The browser tests need
 playwright with a chromium build; without either they skip, as in CI.
 """
 
@@ -13,6 +14,7 @@ import threading
 import unittest
 
 import pytest
+from conftest import session_cookie_for
 
 LOG = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
@@ -27,10 +29,8 @@ def fake_mcrit(corpus_mcrit):
 
 
 def session_cookie_value(app, user_id):
-    from flask.sessions import SecureCookieSessionInterface
-
-    serializer = SecureCookieSessionInterface().get_signing_serializer(app)
-    return serializer.dumps({"user_id": user_id})
+    # the session mark #323 requires, as `log_in_as` puts it in a test client's session
+    return session_cookie_for(app, user_id)
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def test_a_failed_load_is_tried_again_and_waiting_callers_are_queued_once(app, l
     with sync_api.sync_playwright() as playwright:
         browser, page = open_samples_page(playwright, app, live_url, user_id)
         try:
-            page.route("**/static/dropzone.js", serve_dropzone)
+            page.route("**/static/dropzone-patched.min.js", serve_dropzone)
             page.goto(live_url + "/explore/samples")
             page.wait_for_load_state("load")
             page.evaluate("() => { window.calls = 0; window.count = () => window.calls++; mcritLoadDropzone(window.count); }")
@@ -159,6 +159,103 @@ def test_a_dropped_file_sends_its_head_for_the_pre_fill(app, live_url, make_user
     assert posted, "the drop sent no pre-fill request"
     assert posted[0].get("file_header") == SMDA_REPORT
     assert posted[0].get("file_metadata", "").startswith('"metadata"')
+
+
+WAIT_FOR_THE_SCRIPTS = "() => new Promise((resolve, reject) => { whenReady(() => resolve(true)); setTimeout(() => reject(new Error('the page scripts did not run')), 10000); })"
+
+
+#: Hands `target` a drag event carrying `what` ("file" or "text"), the way the browser hands
+#: the page an OS drag, and answers whether the page cancelled it and the drop effect it left.
+#: A real drag from the desktop cannot be made from playwright; this is the event the page sees.
+DRAG = """([target, type, what]) => {
+    const transfer = new DataTransfer();
+    if (what === "file") {
+        transfer.items.add(new File(["MZ"], "sample.exe"));
+    } else {
+        transfer.setData("text/plain", "some text");
+    }
+    // a DataTransfer made in a script keeps both of these at "none"; the browser's own has
+    // the drag source's effectAllowed, and starts each dragover at the dropEffect it implies
+    Object.defineProperty(transfer, "effectAllowed", {value: "copy"});
+    Object.defineProperty(transfer, "dropEffect", {value: "copy", writable: true});
+    const event = new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer: transfer});
+    (target === "window" ? window : document.querySelector(target)).dispatchEvent(event);
+    return [event.defaultPrevented, transfer.dropEffect];
+}"""
+
+
+def test_a_file_let_go_beside_the_drop_zone_does_not_replace_the_page(app, live_url, make_user):
+    """The overlay opens on the first drag over the page, under the pointer, and nothing
+    but the zone took the file: let go a little off it, on the overlay or the page, and the
+    browser did what it does with a file nobody takes, which is to open it in the tab in
+    place of the page (a `.smda` report as JSON) or download it. A drag that carries a file
+    is refused everywhere but on the zone now, which still takes it, and still opens the
+    overlay; a drag of text is left alone."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    user_id = make_user("contributor")
+
+    with sync_api.sync_playwright() as playwright:
+        browser, page = open_samples_page(playwright, app, live_url, user_id)
+        try:
+            page.route("**/data/request_filename_info", lambda route: route.fulfill(status=200, content_type="application/json", body="{}"))
+            page.goto(live_url + "/explore/samples")
+            page.evaluate(WAIT_FOR_THE_SCRIPTS)
+            page.evaluate(DRAG, ["body", "dragover", "file"])
+            page.wait_for_selector("#submitFileModal.show")
+
+            beside = {target: [page.evaluate(DRAG, [target, kind, "file"]) for kind in ("dragover", "drop")]
+                      for target in ("#submitFileModal", ".modal-dialog", ".modal-header", "main", "body", "window")}
+            text = [page.evaluate(DRAG, ["#submitFileModal", kind, "text"])[0] for kind in ("dragover", "drop")]
+            on_the_zone = page.evaluate(DRAG, ["#myDropzone", "drop", "file"])
+            page.wait_for_function("() => Dropzone.forElement('#myDropzone').files.length === 1")
+            taken = page.evaluate("() => Dropzone.forElement('#myDropzone').files.map((file) => file.name)")
+        finally:
+            browser.close()
+
+    for target, (over, drop) in beside.items():
+        assert over == [True, "none"], f"a file dragged over {target} is offered a drop: {over}"
+        assert drop[0] is True, f"a file let go on {target} is left to the browser"
+    assert text == [False, False], "a drag of text is cancelled too"
+    assert on_the_zone[0] is True
+    assert taken == ["sample.exe"], taken
+
+
+@pytest.mark.parametrize("path", ["/analyze/query", "/data/submit", "/data/import"])
+def test_a_file_let_go_beside_the_zone_of_an_upload_page_does_not_replace_the_page(app, live_url, make_user, path):
+    """The same guard, on the pages where the zone is the content and there is no overlay:
+    the zone is a box in the middle of the page, and a file let go a little off it, on the
+    form's other fields or the empty page around, was opened by the browser in the tab in
+    place of the page. The import page loads no upload form, so it had no guard at all. A
+    file let go on the zone is still the zone's, and a drag of text is left alone."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    user_id = make_user("contributor")
+
+    with sync_api.sync_playwright() as playwright:
+        browser, page = open_samples_page(playwright, app, live_url, user_id)
+        try:
+            page.route("**/data/request_filename_info", lambda route: route.fulfill(status=200, content_type="application/json", body="{}"))
+            # a dropped file is sent at once on the import page; a refusal leaves the page where it is
+            page.route("**/data/import", lambda route: route.fulfill(status=400, content_type="text/plain", body="no") if route.request.method == "POST" else route.fallback())
+            page.goto(live_url + path)
+            page.evaluate(WAIT_FOR_THE_SCRIPTS)
+            page.wait_for_function("() => window.Dropzone && Dropzone.instances.length === 1")
+
+            beside = {target: [page.evaluate(DRAG, [target, kind, "file"]) for kind in ("dragover", "drop")]
+                      for target in ("main", "body", "window")}
+            text = [page.evaluate(DRAG, ["body", kind, "text"])[0] for kind in ("dragover", "drop")]
+            on_the_zone = page.evaluate(DRAG, ["#myDropzone", "drop", "file"])
+            page.wait_for_function("() => Dropzone.forElement('#myDropzone').files.length === 1")
+            taken = page.evaluate("() => Dropzone.forElement('#myDropzone').files.map((file) => file.name)")
+            kept = page.evaluate("() => Dropzone.forElement('#myDropzone').files.length")
+        finally:
+            browser.close()
+
+    for target, (over, drop) in beside.items():
+        assert over == [True, "none"], f"a file dragged over {target} is offered a drop: {over}"
+        assert drop[0] is True, f"a file let go on {target} is left to the browser"
+    assert text == [False, False], "a drag of text is cancelled too"
+    assert on_the_zone[0] is True
+    assert taken == ["sample.exe"] and kept == 1, taken
 
 
 if __name__ == "__main__":

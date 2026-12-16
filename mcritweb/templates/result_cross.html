@@ -4,14 +4,14 @@
     {# header cells, so every cell below has one (axe's td-has-header); normal weight,
        because they looked like the rest of the table when they were <td> #}
     <tr>
-      <th scope="col" style="font-size: 13px;color: black;font-weight: normal">#</th>
-      <th scope="col" style="font-size: 13px;color: black;font-weight: normal">family</th>
-      <th scope="col" style="font-size: 13px;color: black;font-weight: normal">version</th>
+      <th scope="col" style="font-size: 13px;color: var(--text-strong); font-weight: normal">#</th>
+      <th scope="col" style="font-size: 13px;color: var(--text-strong); font-weight: normal">family</th>
+      <th scope="col" style="font-size: 13px;color: var(--text-strong); font-weight: normal">version</th>
       <th scope="col"><span class="visually-hidden">Actions</span></th>
-        <th scope="col" style="font-size: 13px;color: black;font-weight: normal">ID</th>
-        <th scope="col" style="font-size: 13px;color: black;font-weight: normal">Bit</th>
-        <th scope="col" style="font-size: 13px;color: black;font-weight: normal">FNs</th>
-        <th scope="col" style="font-size: 13px;color: black;font-weight: normal" colspan="{{ samples|length }}">Matrix</th>
+        <th scope="col" style="font-size: 13px;color: var(--text-strong); font-weight: normal">ID</th>
+        <th scope="col" style="font-size: 13px;color: var(--text-strong); font-weight: normal">Bit</th>
+        <th scope="col" style="font-size: 13px;color: var(--text-strong); font-weight: normal">FNs</th>
+        <th scope="col" style="font-size: 13px;color: var(--text-strong); font-weight: normal" colspan="{{ samples|length }}">Matrix</th>
     </tr>
     
     <tr>
@@ -27,28 +27,28 @@
         <td></td>
         <td></td>
         <td></td>
-        <td align="middle" style="font-size: 10px;color: black">{{id}}</td>
+        <td align="middle" style="font-size: 10px; color: var(--text-strong)">{{id}}</td>
     {% endfor %}
     </tr>
 
     {% for sample in samples %}
       {% set outer_loop = loop %}
-      <tr class="sample-row" style="border: 0px solid black; line-height: 0.7em;" data-hint-sample="{{ sample.sample_id }}: {{sample.sha256[:8]}} -- {{ sample.family }} {{ sample.version }} -- ({{sample.statistics['num_functions']}} func)">
+      <tr class="sample-row" style="border: 0; line-height: 0.7em;" data-hint-sample="{{ sample.sample_id }}: {{sample.sha256[:8]}} -- {{ sample.family }} {{ sample.version }} -- ({{sample.statistics['num_functions']}} func)">
         <td class="result clickable" style="display: none;">{{ sample_to_job_id[sample.sample_id|string] }}</td>
         <td class="sha256" style="font-size: 13px; min-width: 100px;">{{ format_sha_short_clipboard(sample.sha256) }}</td>
         <td class="" style="padding: 0 5px; font-size: 13px">{{sample.family}}</td>
         <td class="" style="padding: 0 5px; font-size: 13px">{{sample.version}}</td>
         <td><a aria-label="Edit sample" title="Edit sample" class="btn btn-outline-dark btn-sm" style="padding: 1px; width: 25px; height: 25px;" id="{{method}}_sample_{{ sample.sample_id }}_edit" role="button" data-bs-toggle="modal" data-bs-target="#editSampleModal" data-bs-islibrary="{{ sample.is_library }}"  data-bs-version="{{ sample.version }}"  data-bs-sampleid="{{ sample.sample_id }}" data-bs-familyname="{{ sample.family }}"><i class="fa-solid fa-pen-to-square"></i></a></td>
-        <td class="id clickable" style="padding: 0 5px; font-size: 13px;color: black">{{ sample.sample_id }}</td>
+        <td class="id clickable" style="padding: 0 5px; font-size: 13px; color: var(--text-strong)">{{ sample.sample_id }}</td>
         <td class="" style="padding: 0 5px; font-size: 13px">{{sample.bitness}}</td>
-        <td class="" style="padding: 0 5px; font-size: 13px;color: black">{{sample.statistics['num_functions']}}</td>
+        <td class="" style="padding: 0 5px; font-size: 13px; color: var(--text-strong)">{{sample.statistics['num_functions']}}</td>
       {# a pane filled in the browser writes its own score line into data-hint, see the script at the end #}
       {% for sample2 in samples %}
         {# a pair without matches links nowhere: the row's report has no entry for the column's
            sample, so its page would list nothing and its diagram would 404, as
            data.render_missing_match_diagram draws none for it. The diagonal is always such a
            pair, since mcrit counts a sample's matches with itself apart #}
-        <td><span{% if matching_matches[sample.sample_id|string][sample2.sample_id|string] %} onclick="window.location.href='{{ sample_to_job_id[sample.sample_id|string] }}?samid={{ sample2.sample_id }}';"{% endif %} class="hint--top" data-hint="MCRIT: {{ '%.2f%%'|format(matching_percent[sample.sample_id|string][sample2.sample_id|string]) }} ({{ matching_matches[sample.sample_id|string][sample2.sample_id|string] }} matches) "
+        <td><span{% if matching_matches[sample.sample_id|string][sample2.sample_id|string] %} data-href="{{ sample_to_job_id[sample.sample_id|string] }}?samid={{ sample2.sample_id }}"{% endif %} class="hint--top score-swatch" data-hint="MCRIT: {{ '%.2f%%'|format(matching_percent[sample.sample_id|string][sample2.sample_id|string]) }} ({{ matching_matches[sample.sample_id|string][sample2.sample_id|string] }} matches) "
             style="background-color: #{{ score_to_color(matching_percent[sample.sample_id|string][sample2.sample_id|string]) }}; width: 25px; height: 25px; "></span>
         </td>
       {% endfor %}
@@ -67,11 +67,13 @@ Results for Job: {{ job_info.job_id }}
 {% block style %}
 
 {# this page is the only one that calls .sortable(); see issue #63. Deferred, like the
-   jQuery it extends, and so it runs after it and before Bootstrap - see base.html #}
+   jQuery it extends, and so it runs after it and before Bootstrap - see base.html.
+   jquery-ui-sortable.js is jQuery UI cut down to the sortable widget and what it is built
+   on (scripts/subset_jquery_ui.py), 76 KB of the full build's 529. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='jquery-ui.css') }}">
-<script defer src="{{ url_for('static', filename='jquery-ui.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='jquery-ui-sortable.js') }}"></script>
 
-<script>
+<script nonce="{{ csp_nonce() }}">
   whenReady(function(){
     // delegated, so that it also reaches the rows of a pane filled after load
     $(document).on("click", "td.clickable", function(){
@@ -82,6 +84,15 @@ Results for Job: {{ job_info.job_id }}
   whenReady( function() {
     $( "#sortable" ).sortable();
   } );
+  {# a matrix cell with matches leads to its row sample's matches with the column's; its
+     data-href is relative to this page, as the onclick it replaces was. Bound now rather
+     than in whenReady, so that a cell works as soon as it is drawn, as that one did #}
+  document.addEventListener("click", function (event) {
+    var cell = event.target.closest && event.target.closest("tr.sample-row span[data-href]");
+    if (cell) {
+      window.location.href = cell.getAttribute("data-href");
+    }
+  });
   function changeorder() {
     var array1 = document.getElementById('sortable').children;
     var array2 = []
@@ -90,7 +101,7 @@ Results for Job: {{ job_info.job_id }}
     window.location.href = "{{ url_for('data.result', job_id=job_info.job_id) }}" + "?custom=" + array2;
   }
 </script>
-<script>
+<script nonce="{{ csp_nonce() }}">
   // A matrix cell's tooltip names both of its samples. That part is the same along a whole
   // row and down a whole column, so it is no longer written into every cell of every matrix
   // (issue #198): a cell carries its score line, a row the line naming its sample, and the
@@ -116,7 +127,7 @@ Results for Job: {{ job_info.job_id }}
 {% block content %}
 
 
-<script>
+<script nonce="{{ csp_nonce() }}">
   var button_clicked = false;
   whenReady(function(){
     var editSampleModal = document.getElementById('editSampleModal');
@@ -190,7 +201,7 @@ Results for Job: {{ job_info.job_id }}
     </div>
   </div>
 </div>
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     function toggle_delete_sample(cb) {
     var deleteSampleButton = document.getElementById('button_delete_sample');
     if (cb.checked) {
@@ -234,7 +245,7 @@ Results for Job: {{ job_info.job_id }}
               ("clustered", "clustered", "The order MCRIT's hierarchical clustering produced"),
               ("sample_id", "sample ID", "Ascending sample ID"),
               ("family", "family", "Family name, then version")] %}
-          <button onclick="window.location.href='{{ url_for('data.result', job_id=job_info.job_id, order=ordering) }}'" type="button" aria-pressed="{{ 'true' if active_order == ordering else 'false' }}" class="btn {{ 'btn-primary' if active_order == ordering else 'btn-outline-primary' }} hint--top" data-hint="{{ hint }}">{{ label }}</button>
+          <button onclick="window.location.href='{{ url_for('data.result', job_id=job_info.job_id, order=ordering) }}'" type="button" aria-pressed="{{ 'true' if active_order == ordering else 'false' }}" class="btn {{ 'btn-primary' if active_order == ordering else 'btn-outline-primary' }} hint--top" data-hint="{{ hint }}" aria-describedby="{{ ordering }}-order-explained">{{ label }}<span hidden id="{{ ordering }}-order-explained">{{ hint }}</span></button>
           {% endfor %}
         </div>
       </div>
@@ -270,7 +281,7 @@ Results for Job: {{ job_info.job_id }}
   </div>
 
 <script type="application/json" id="cross-lazy-panes">{{ lazy_panes|tojson }}</script>
-<script>
+<script nonce="{{ csp_nonce() }}">
   // Only the pane shown on load is rendered (issue #182). Any other is built the first time
   // its tab is shown, by cloning the rows and cells of the rendered one - they already carry
   // everything a pair of samples has in common across the methods: links, edit buttons and
