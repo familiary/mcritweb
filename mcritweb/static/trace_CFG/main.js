@@ -1274,12 +1274,22 @@ function highlightUERs(UERtype){
       + g.nodes().length + " blocks); loops are not highlighted.");
   }
 
+  // mcritweb, issue #441: the loops fetchDotGraph sent with the graph, in place of findLoops'
+  // answer, or null when it sent none
+  var loopsWithGraph = null;
+
   function loadWithDotGraphAndFunctionId(function_id) {
     isTraceSupplied = false;
     // Send request for loop information; load when ready
-     d3.xhr("../fetchDotGraph/" + function_id).header("Content-Type", "text/plain")
+     d3.xhr("../fetchDotGraph/" + function_id + "?loops=1").header("Content-Type", "text/plain")
       .get(function(err, result){
-        dot_graph = result.responseText;
+        // mcritweb, issue #441: the graph comes with its loops, so they are not posted for
+        var answer = JSON.parse(result.responseText);
+        dot_graph = answer.dot;
+        loopsWithGraph = answer.loops ? {
+          loops: answer.loops,
+          getResponseHeader: function(name) { return result.getResponseHeader(name); }
+        } : null;
         dotFile = dot_graph.replace(/\\l/g, "\n");
         g = graphlibDot.parse(dotFile);
         // mcritweb, issue #267: a large graph shows its code at once, and is laid out in the
@@ -1304,10 +1314,7 @@ function highlightUERs(UERtype){
 
   // Send request for loop information; load when ready
   function findLoopsAndShowGraph() {
-    d3.xhr("../findLoops/")
-      .header("X-CSRFToken", csrfToken())  // mcritweb: issue #83
-      .header("Content-Type", "text/plain")
-      .post(dotFile,
+    var showGraphWithLoops =
         function(err, result){
           if (err || !result) {
             graphNotDrawn("the loop detection request failed" + (err && err.status ? " (HTTP " + err.status + ")" : ""), err);
@@ -1317,7 +1324,9 @@ function highlightUERs(UERtype){
           var isDeferred = isGraphRequested;
           try {
             // console.log("Response: ", result.responseText);
-            loopsObj = JSON.parse(result.responseText);
+            // mcritweb: a copy per attempt, since loopify_dagre.init() adds to the loop objects and
+            // a retry after a failed draw would otherwise nest every loop twice (#441)
+            loopsObj = result.loops ? structuredClone(result.loops) : JSON.parse(result.responseText);
           } catch (error) {
             // a 200 that is not loop data: a login page, once the session has expired
             graphNotDrawn("the loop detection did not answer with loop data", error, isDeferred);
@@ -1357,7 +1366,16 @@ function highlightUERs(UERtype){
           }, function(reason, error) {
             graphNotDrawn(reason, error, isDeferred);
           });
-        });
+        };
+    // mcritweb, issue #441: findLoops is asked only when the loops did not come with the graph
+    if (loopsWithGraph) {
+      showGraphWithLoops(null, loopsWithGraph);
+      return;
+    }
+    d3.xhr("../findLoops/")
+      .header("X-CSRFToken", csrfToken())  // mcritweb: issue #83
+      .header("Content-Type", "text/plain")
+      .post(dotFile, showGraphWithLoops);
   }
 
   // mcritweb: dagre's layout takes seconds on a large graph, so it runs in a worker
@@ -3524,7 +3542,8 @@ function highlightUERs(UERtype){
     isCodePanelRequested = true;
     var nodes = g.nodes();
     var num_nodes = nodes.length;
-    var lookups = [];
+    // mcritweb, issue #441: the blocks of each PicBlockHash, looked up together below
+    var codesByHash = {};
     for (var i=0; i<num_nodes; i++)  {
       var nodeId = nodes[i];
       // MCRIT: here we can process any custom information we provided into the graph
@@ -3559,12 +3578,26 @@ function highlightUERs(UERtype){
       if (picblockhash) {
         var hash_only = picblockhash.substring(picblockhash.indexOf('x') + 1);
         
-        // started by runLimited(), a few at a time; bound, since `code` is rebound per block
-        lookups.push(fetchPicBlockMatches.bind(null, code, hash_only));
+        // views/explore.py refuses a batch holding anything else, where it would
+        // have refused only this block's lookup
+        if (/^[0-9a-f]{1,16}$/i.test(hash_only)) {
+          if (!codesByHash.hasOwnProperty(hash_only)) {
+            codesByHash[hash_only] = [];
+          }
+          codesByHash[hash_only].push(code);
+        }
       }
       codes[i] = code;
     }    
     
+    // mcritweb, issue #441: one request per PICBLOCK_HASHES_PER_LOOKUP hashes, where there
+    // used to be one per block; started by runLimited(), a few at a time
+    var hashes = Object.keys(codesByHash);
+    var lookups = [];
+    for (var start = 0; start < hashes.length; start += PICBLOCK_HASHES_PER_LOOKUP) {
+      lookups.push(fetchPicBlockMatches.bind(null, hashes.slice(start, start + PICBLOCK_HASHES_PER_LOOKUP), codesByHash));
+    }
+
     // mcritweb: lookups are asynchronous (synchronous XHR is deprecated) and at most
     // PICBLOCK_LOOKUPS_IN_FLIGHT at a time; render once all settle
     var blockCodes = codes;
@@ -3580,6 +3613,9 @@ function highlightUERs(UERtype){
   // the browser out of connections: of 1808 lookups for a 5367-block function, 434 failed
   // with ERR_INSUFFICIENT_RESOURCES and their blocks showed no matches
   var PICBLOCK_LOOKUPS_IN_FLIGHT = 8;
+  // mcritweb, issue #441: the hashes one lookup asks for, at most MAX_PICBLOCK_BATCH in
+  // views/explore.py. One lookup covers nearly every function; the largest get a few in parallel
+  var PICBLOCK_HASHES_PER_LOOKUP = 200;
 
   // Starts the tasks (functions returning a promise that does not reject) with at most `limit`
   // of them pending, in order, and resolves once all of them have settled.
@@ -3601,21 +3637,35 @@ function highlightUERs(UERtype){
   }
 
   // A failed lookup leaves the block as it is without a picblockhash: no match line.
-  function fetchPicBlockMatches(code, hash_only){
-    return fetch("../getPicBlockMatches/" + hash_only)
+  // mcritweb, issue #441: looks up `hashes` in one request, for the blocks in `codesByHash`
+  function fetchPicBlockMatches(hashes, codesByHash){
+    return fetch("../getPicBlockMatches", {
+        method: "POST",
+        headers: {"X-CSRFToken": csrfToken(), "Content-Type": "application/json"},  // mcritweb: issue #83
+        body: JSON.stringify(hashes)
+      })
       .then(function(response){
         if (!response.ok) {
           throw new Error("HTTP " + response.status);
         }
         return response.json();
       })
-      .then(function(result_json){
-        code['block_result'] = result_json["data"]
-        code['block_display'] = ">>> Matches: " + result_json["families"] + " families, " + result_json["samples"] + " samples, " + result_json["functions"] + " functions.\n" + code['label'];
-        // code['block_color'] = "red";
+      .then(function(matches){
+        hashes.forEach(function(hash_only){
+          var result_json = matches[hash_only];
+          if (!result_json) {
+            console.warn("PicBlockHash lookup failed for " + hash_only);
+            return;
+          }
+          codesByHash[hash_only].forEach(function(code){
+            code['block_result'] = result_json["data"]
+            code['block_display'] = ">>> Matches: " + result_json["families"] + " families, " + result_json["samples"] + " samples, " + result_json["functions"] + " functions.\n" + code['label'];
+            // code['block_color'] = "red";
+          });
+        });
       })
       .catch(function(error){
-        console.warn("PicBlockHash lookup failed for " + hash_only + ": " + error);
+        console.warn("PicBlockHash lookup failed for " + hashes.length + " hashes: " + error);
       });
   }
 

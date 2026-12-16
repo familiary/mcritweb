@@ -414,13 +414,14 @@ def test_both_graph_pages_use_the_same_drawing_limit():
 @pytest.mark.parametrize("script", ["main.js", "main_duo.js"])
 def test_the_block_lookups_are_started_a_few_at_a_time(script):
     """One lookup per block, all at once, ran the browser out of connections on a 5367-block
-    function: 434 of 1808 failed with ERR_INSUFFICIENT_RESOURCES."""
+    function: 434 of 1808 failed with ERR_INSUFFICIENT_RESOURCES. A lookup now asks for up to
+    PICBLOCK_HASHES_PER_LOOKUP hashes (#441), so only the largest functions send several."""
     import os
     path = os.path.join(os.path.dirname(__file__), "..", "mcritweb", "static", "trace_CFG", script)
     with open(path) as f:
         source = f.read()
     assert "var PICBLOCK_LOOKUPS_IN_FLIGHT = 8;" in source
-    assert "lookups.push(fetchPicBlockMatches.bind(null, code, hash_only));" in source
+    assert "lookups.push(fetchPicBlockMatches.bind(null, hashes.slice(start, start + PICBLOCK_HASHES_PER_LOOKUP), codesByHash));" in source
     assert "runLimited(lookups, PICBLOCK_LOOKUPS_IN_FLIGHT).then(" in source
     assert "Promise.all(lookups)" not in source
 
@@ -879,7 +880,7 @@ def test_the_cfg_scripts_make_no_synchronous_request(script):
     with open(path) as f:
         source = f.read()
     assert not re.search(r"\.open\s*\([^;]*,\s*false\s*\)", source)
-    assert 'fetch("../getPicBlockMatches/" + hash_only)' in source
+    assert 'fetch("../getPicBlockMatches", {' in source
 
 
 # --- the block colours are names, so each theme can paint them (#70) ---------------------

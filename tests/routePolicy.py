@@ -149,6 +149,8 @@ ROUTE_POLICY = {
     "explore.fetchCombinedDotGraph": (VISITOR, READ_ONLY),
     "explore.findLoops": (VISITOR, READ_ONLY),
     "explore.getPicBlockMatches": (VISITOR, READ_ONLY),
+    # the code panel's block lookups in one POST (#441); computes, writes nothing
+    "explore.getPicBlockMatchesBatch": (VISITOR, READ_ONLY),
     "explore.search": (VISITOR, READ_ONLY),
     "explore.statistics": (VISITOR, READ_ONLY),
     "analyze.compare": (VISITOR, READ_ONLY),

@@ -239,11 +239,12 @@ def test_the_cfg_explorer_sends_the_token_to_findloops(script):
     """`explore.findLoops` is a POST that computes rather than writes, but it is
     still an unsafe method and still gets checked. The vendored CFGExplorer calls
     it through d3.xhr from five places; each needs the header or the control-flow
-    graph silently fails to render its loops."""
+    graph silently fails to render its loops. So does the code panel's batch of
+    block lookups (#441), or its blocks show no matches."""
     path = os.path.join(STATIC_ROOT, script)
     with open(path, encoding="utf-8") as source_file:
         source = source_file.read()
-    call_sites = source.count('findLoops/")')
+    call_sites = source.count('findLoops/")') + source.count('fetch("../getPicBlockMatches", {')
     assert call_sites, "the call sites moved - this lint is no longer watching anything"
     assert source.count("X-CSRFToken") == call_sites
 

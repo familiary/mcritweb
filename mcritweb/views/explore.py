@@ -1,9 +1,11 @@
 import functools
+import json
 import re
 import time
 
 import requests
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
+from mcrit.client.McritClient import McritServerError
 from mcrit.queue.JobCollection import JobCollection
 from mcrit.storage.FamilyEntry import FamilyEntry
 from mcrit.storage.SampleEntry import SampleEntry
@@ -17,9 +19,10 @@ from mcritweb.views.client import backend_version, get_client, get_sample_entrie
 from mcritweb.views.cursor_pagination import CursorPagination
 from mcritweb.views.data import JOB_ID_PATTERN
 from mcritweb.views.functiondiff import get_combined_dot_graph
+from mcritweb.views.memo import app_memo
 from mcritweb.views.pagination import request_args_for_link_building
 from mcritweb.views.search import search_page
-from mcritweb.views.utility import describable_jobs, get_user_column_setup, mcrit_server_required
+from mcritweb.views.utility import describable_jobs, get_server_url, get_user_column_setup, mcrit_server_required
 
 bp = Blueprint('explore', __name__, url_prefix='/explore')
 
@@ -798,6 +801,7 @@ def function_by_id(function_id):
     # with its xcfg, which holds the function's API references
     function_entry = with_server_errors(client).getFunctionById(function_id, with_xcfg=True)
     if function_entry:
+        remember_function_graph(function_entry)
         # the page links and describes the function through its sample throughout
         sample_entry = require_result(with_server_errors(client).getSampleById(function_entry.sample_id), "the sample of this function")
         pichash_match_summary = client.getMatchesForPicHash(function_entry.pichash, summary=True)
@@ -812,6 +816,35 @@ def function_by_id(function_id):
     else:
         flash("The given Function ID doesn't exist", category="error")
         return redirect(url_for('explore.functions'))
+
+#: how long, and up to how many instructions in all, the function page keeps the entries it
+#: fetched with their xcfg, for the graph that the page fetches next (#441)
+FUNCTION_GRAPH_MEMO_SECONDS = 60
+FUNCTION_GRAPH_MEMO_INSTRUCTIONS = 100000
+
+
+def _function_graph_memo():
+    return app_memo(current_app, "function_graph", FUNCTION_GRAPH_MEMO_INSTRUCTIONS,
+                    weigh=lambda kept: 1 + sum(len(block) for block in (kept[1].xcfg.get("blocks") or {}).values()))
+
+
+def remember_function_graph(function_entry):
+    """Keep the entry the function page fetched for the page's own fetch of its graph, so that
+    the largest payload the backend serves is not asked for twice within seconds (#441).
+
+    Kept briefly, by backend and id: a function's xcfg and PicBlockHashes do not change, but a
+    reset of the backend outside MCRITweb restarts its ids. A reset from the admin page clears it."""
+    if function_entry.xcfg:
+        _function_graph_memo().store((get_server_url(), function_entry.function_id), (time.monotonic(), function_entry))
+
+
+def recalled_function_graph(function_id):
+    """The entry remember_function_graph() kept for `function_id`, or None once it is too old."""
+    kept = _function_graph_memo().lookup((get_server_url(), function_id))
+    if kept is not None and time.monotonic() - kept[0] < FUNCTION_GRAPH_MEMO_SECONDS:
+        return kept[1]
+    return None
+
 
 # Served in place of a control flow graph when the backend holds no xcfg for a function
 # (see #67). It is a valid dot graph, so the existing front end renders it as a single
@@ -841,8 +874,44 @@ BLOCK_LABEL_RX = re.compile(r',label="([0-9a-f]+)')
 @visitor_required
 @mcrit_server_required
 def fetchDotGraph(function_id):
+    """The function's control flow graph in dot, as text. With `?loops=1`, JSON instead:
+    the graph as `dot` and what findLoops answers for it as `loops`, so that the page need
+    not post the graph back (#441). `loops` is null where the analysis failed, and the page
+    then asks findLoops, which fails the way it always did."""
+    dot_graph = function_dot_graph(function_id)
+    if request.args.get("loops") != "1":
+        # plain text, not Flask's default text/html: the graph carries API names out of
+        # the sample's import table, and opened as a page one of those can be markup
+        return current_app.response_class(dot_graph, mimetype="text/plain")
+    loops, skipped = loops_in(dot_graph)
+    response = jsonify(dot=dot_graph, loops=loops)
+    if skipped:
+        response.headers["X-Loop-Analysis"] = f"skipped; {skipped}"
+    return response
+
+
+def loops_in(dot_text):
+    """(the loops of a dot graph as findLoops finds them, None) for a graph of this
+    application's, or ([], the bound it is past) as findLoops answers past one, or (None, None)
+    where the analysis failed. Analysed as the page posts the graph to findLoops, with the
+    Graphviz line breaks (\\l) as newlines."""
+    dot_for_loops = dot_text.replace("\\l", "\n")
+    max_bytes = current_app.config["FIND_LOOPS_MAX_BYTES"]
+    if len(dot_for_loops.encode("utf-8")) > max_bytes:
+        return [], f"max-bytes={max_bytes}"
+    try:
+        return json.loads(cfg_explorer_detector.run(dot_for_loops)), None
+    except cfg_explorer_detector.LoopAnalysisTooLarge as exc:
+        return [], exc.limit
+    except Exception:
+        current_app.logger.warning("fetchDotGraph: loops not analysed", exc_info=True)
+        return None, None
+
+
+def function_dot_graph(function_id):
+    """fetchDotGraph's graph, as text: empty for an unknown function."""
     client = get_client()
-    function_entry = client.getFunctionById(function_id, with_xcfg=True)
+    function_entry = recalled_function_graph(function_id) or client.getFunctionById(function_id, with_xcfg=True)
     # An entry can reach us without its control flow graph: mcrit deletes the xcfg after
     # minhashing when STORAGE_DROP_DISASSEMBLY is set, and an export copies that empty
     # graph on to whoever imports it (see
@@ -867,10 +936,7 @@ def fetchDotGraph(function_id):
             comment = f'0x{pbh["hash"]:x}' if pbh else ""
             return f',comment="{comment}"{match.group(0)}'
 
-        dot_graph = BLOCK_LABEL_RX.sub(_add_block_comment, dot_graph)
-        # plain text, not Flask's default text/html: the graph carries API names out of
-        # the sample's import table, and opened as a page one of those can be markup
-        return current_app.response_class(dot_graph, mimetype="text/plain")
+        return BLOCK_LABEL_RX.sub(_add_block_comment, dot_graph)
     if function_entry:
         # the entry exists but carries no graph - say so, rather than rendering nothing
         return NO_XCFG_DOT_GRAPH
@@ -948,6 +1014,56 @@ def read_at_most(stream, limit):
 def getPicBlockMatches(picblockhash):
     client = get_client()
     return require_result(with_server_errors(client).getMatchesForPicBlockHash(int(picblockhash, 16), summary=True), "the matches of this block")
+
+
+#: the most PicBlockHashes one batch lookup takes. The page asks for fewer at a time
+#: (PICBLOCK_HASHES_PER_LOOKUP in static/trace_CFG/main.js); this bounds what one request
+#: can make the backend do, at about the blocks of a large function
+MAX_PICBLOCK_BATCH = 1000
+#: the most bytes of such a request that are read: MAX_PICBLOCK_BATCH hashes of 16 hex
+#: digits, quoted and separated, with room to spare
+MAX_PICBLOCK_BATCH_BYTES = 32 * 1024
+#: a PicBlockHash as getPicBlockMatches takes it, in hex: mcrit's are 64 bits
+PICBLOCKHASH_RX = re.compile(r"(0x)?[0-9a-f]{1,16}", re.IGNORECASE)
+
+
+# helper for @bp.route('/functions/<int:function_id>'): the code panel's lookups in one
+# request, rather than one getPicBlockMatches per block (#441)
+@bp.route('/getPicBlockMatches', methods=['POST'])
+@visitor_required
+@mcrit_server_required
+def getPicBlockMatchesBatch():
+    """What getPicBlockMatches answers for each of a JSON list of PicBlockHashes, in hex, as
+    {hash as sent: summary}. The backend is asked once per distinct hash. A hash it has no
+    answer for, or fails on, maps to null, where getPicBlockMatches would answer a 404 or a
+    502; a backend that cannot be reached fails the whole request, as it would every lookup.
+    A body that is not such a list, or holds more than MAX_PICBLOCK_BATCH hashes, is a 400."""
+    if request.content_length is not None and request.content_length > MAX_PICBLOCK_BATCH_BYTES:
+        abort(400, description=f"At most {MAX_PICBLOCK_BATCH} PicBlockHashes are looked up at a time.")
+    body = read_at_most(request.stream, MAX_PICBLOCK_BATCH_BYTES + 1)
+    if len(body) > MAX_PICBLOCK_BATCH_BYTES:
+        abort(400, description=f"At most {MAX_PICBLOCK_BATCH} PicBlockHashes are looked up at a time.")
+    try:
+        hashes = json.loads(body)
+    except (ValueError, RecursionError):
+        # RecursionError: a body of deeply nested lists, which json.loads gives up on
+        abort(400, description="Expected a JSON list of PicBlockHashes.")
+    if isinstance(hashes, list) and len(hashes) > MAX_PICBLOCK_BATCH:
+        abort(400, description=f"At most {MAX_PICBLOCK_BATCH} PicBlockHashes are looked up at a time.")
+    if not isinstance(hashes, list) or not all(isinstance(value, str) and PICBLOCKHASH_RX.fullmatch(value) for value in hashes):
+        abort(400, description="Expected a JSON list of PicBlockHashes in hex.")
+    by_value = {value: int(value, 16) for value in hashes}
+    client = with_server_errors(get_client())
+    matches = {}
+    for picblockhash in by_value.values():
+        if picblockhash in matches:
+            continue
+        try:
+            matches[picblockhash] = client.getMatchesForPicBlockHash(picblockhash, summary=True)
+        except McritServerError as exc:
+            current_app.logger.warning("MCRIT backend failed the lookup of PicBlockHash %x: %s", picblockhash, exc)
+            matches[picblockhash] = None
+    return jsonify({value: matches[picblockhash] for value, picblockhash in by_value.items()})
 
 ##############################################################
 ### Statistics + Search

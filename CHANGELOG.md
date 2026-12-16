@@ -14,6 +14,15 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- A function page's CFG viewer sends 2 requests instead of 53 on function 945 (#441). The code
+  panel looks its blocks' PicBlockHashes up in one `POST /explore/getPicBlockMatches` (up to 1,000
+  hashes, each asked of the backend once) instead of one GET per block, and `fetchDotGraph` sends
+  the graph's loops along, so the page no longer posts the graph back to `/explore/findLoops/`. The
+  graph fetch also reuses the function entry the page fetched a moment before, so the backend is
+  asked for it once. The GET lookup and `findLoops` stay for other callers.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
