@@ -3006,7 +3006,7 @@ function highlightUERs(UERtype){
               .style("background-color", "white")
               .style("pointer-events", "none")
               .style("white-space", "pre")
-              .style("font-family", "monospace")
+              .style("font-family", "var(--bs-font-monospace)")
               .select(value_id)
               .text(text);
 

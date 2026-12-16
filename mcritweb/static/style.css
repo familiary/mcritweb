@@ -104,6 +104,16 @@ h1, h2, h3, h4, h5, h6 {
     margin: 1rem 0;
 }
 
+/* a short heading that wraps breaks into even lines, not one long line and a stray word */
+h1, h2, h3 {
+    text-wrap: balance;
+}
+
+/* the manual's prose avoids a last line of one word; table cells are left alone */
+.manual p, .manual li {
+    text-wrap: pretty;
+}
+
 /* headings moved to h2/h3 for a correct outline keep their old look through Bootstrap's
    .h3/.h4 classes, but those also reset the margin; restore the one above */
 h2.h3, h2.h4, h3.h4 {
@@ -378,7 +388,7 @@ form.form-inline input {
 }
 #tooltip_c p {
   margin: 0;
-  font-family: monospace;
+  font-family: var(--bs-font-monospace);
   white-space: pre;
 }
 .cfg-legend span.swatch {
@@ -552,7 +562,7 @@ span[data-hint]:not(.score-swatch) {
 }
 /* what to copy by hand when the copy could not be made */
 .status-message-value:not(:empty) {
-  font-family: monospace;
+  font-family: var(--bs-font-monospace);
   overflow-wrap: anywhere;
 }
 .status-message .btn-close {

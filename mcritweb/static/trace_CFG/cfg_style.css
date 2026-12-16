@@ -214,8 +214,8 @@ svg {
 
 #tooltip p {
         margin: 0;
-        font-family: monospace;
-        font-size: 1.25em;
+        font-family: var(--bs-font-monospace);
+        font-size: 1em;
 }
 
 label {
