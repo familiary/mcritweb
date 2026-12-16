@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- In the light theme the warning colour (`.text-warning`, which includes the key icon that marks a
+  legacy token) is now `#856404`, 5.5:1 on white instead of 1.6:1; a search match is a stronger
+  yellow with a 2px underline; the idle sort arrow is 30% black raised to 45% (3.3:1 instead of
+  2.1:1); and the MinHash slider track is `#8a8a8a` (3.5:1 instead of 1.3:1) (#378).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
