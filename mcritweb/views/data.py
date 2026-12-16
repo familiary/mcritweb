@@ -76,6 +76,9 @@ bp = Blueprint('data', __name__, url_prefix='/data')
 #: own JOB_ID_PATTERN states for the download route.
 JOB_ID_RE = re.compile(r"^[0-9A-Za-z_-]{1,64}\Z")
 
+#: Seconds between status polls of an unfinished job whose URL has no `refresh`.
+DEFAULT_JOB_POLL_SECONDS = 3
+
 
 def is_cacheable_job_id(job_id):
     """Whether `job_id` may be pasted into a cache filename.
@@ -921,7 +924,7 @@ def result(job_id):
         reason = ("This job was terminated before it could finish."
                   if job_info.is_terminated else
                   "This job ran out of attempts and failed. The backend's log will say why.")
-        return render_template("job_failed.html", job_info=job_info, reason=reason)
+        return render_job_failed(client, job_info, reason)
     if job_info.is_finished:
         # Three ways to finish without a report, and they are not the same answer.
         # getResultForJob returns None both when the job recorded no result id and when
@@ -1577,7 +1580,7 @@ def linkhunt(job_id):
         reason = ("This job was terminated before it could finish."
                   if job_info.is_terminated else
                   "This job ran out of attempts and failed. The backend's log will say why.")
-        return render_template("job_failed.html", job_info=job_info, reason=reason)
+        return render_job_failed(client, job_info, reason)
     if job_info.is_finished:
         if job_info.parameters.startswith(LINKHUNTABLE_METHODS):
             # the right kind of job; it just produced nothing to hunt through
@@ -2083,9 +2086,27 @@ def job_by_id(job_id):
     if described_children:
         samples_by_id.update(get_sample_entries(sample_id for job in described_children for sample_id in job.sample_ids or []))
         families_by_id.update(get_family_entries(job.family_id for job in described_children if job.family_id is not None))
+    # An unfinished job is polled whether or not the URL asks for it, so a job opened
+    # from the list or typed in updates too; `refresh` only sets the interval (#432).
+    # Failed and terminated jobs are over, even though they have no finished_at.
+    if not (job_info.finished_at or job_info.is_failed or job_info.is_terminated):
+        polls = True
+        auto_refresh = auto_refresh or DEFAULT_JOB_POLL_SECONDS
+    else:
+        polls = False
+        auto_refresh = 0
     # only a page that will poll needs it, so a finished job's page never reads it
-    job_state = job_overview_state(job_info, child_jobs if dependencies else None) if auto_refresh > 0 and not job_info.finished_at else None
-    return render_template('job_overview.html', families=families_by_id, samples=samples_by_id, job_info=job_info, job_state=job_state, auto_refresh=auto_refresh, child_jobs=child_jobs, child_progress=dependency_progress(child_jobs), missing_children=missing_children, can_rerun=is_rerunnable(job_info, child_jobs), configuration_url=configuration_url(job_info, child_jobs))
+    job_state = job_overview_state(job_info, child_jobs if dependencies else None) if polls else None
+    return render_template('job_overview.html', families=families_by_id, samples=samples_by_id, job_info=job_info, job_state=job_state, auto_refresh=auto_refresh, backs_off=polls and not parse_integer_query_param(request, "refresh"), child_jobs=child_jobs, child_progress=dependency_progress(child_jobs), missing_children=missing_children, can_rerun=is_rerunnable(job_info, child_jobs), configuration_url=configuration_url(job_info, child_jobs))
+
+
+def render_job_failed(client, job_info, reason):
+    """The page of a job that stopped without a result, offering the overview's Rerun and
+    Modify configuration wherever it does. Issue #432."""
+    children = sorted(dependency_jobs(client, list(dict.fromkeys(job_info.all_dependencies))), key=lambda x: x.number)
+    return render_template("job_failed.html", job_info=job_info, reason=reason,
+                           can_rerun=is_rerunnable(job_info, children),
+                           configuration_url=configuration_url(job_info, children))
 
 
 def job_overview_state(job_info, child_jobs=None):

@@ -143,6 +143,11 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- A job's overview polls its status while the job is unfinished, whether or not the URL has
+  `?refresh=`, which now only sets the interval (3 s by default, slowing to 10 s), and waits while
+  the tab is hidden. The failed-job page offers Rerun and Modify configuration where the overview
+  does. The jobs page names its category as the tabs do, and the empty Unique Blocks list also
+  points to Analyze > Unique Blocks (#432).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content

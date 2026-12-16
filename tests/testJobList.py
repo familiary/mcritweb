@@ -66,8 +66,9 @@ def address_bar(response):
 
 
 def category_shown(response):
-    """The category the rendered job list says it is showing, or None."""
-    match = re.search(rb"Showing jobs for category: (\S+)", response.data)
+    """The category the rendered job list says it is showing, or None: the method the
+    delete button is for, as the label names it by `job_name`."""
+    match = re.search(rb'id="job_id_category_(\w+)"', response.data)
     return match.group(1).decode() if match else None
 
 
@@ -157,3 +158,12 @@ def test_a_maintenance_category_the_menu_links_to_is_accepted(client, as_role):
     for category in ("recalculatePicHashes", "recalculateMinHashes"):
         response = client.get(f"/data/jobs?active={category}")
         assert response.status_code == 200, f"{category} was not accepted as a category"
+
+
+def test_the_category_is_named_as_the_tabs_name_it(client, as_role):
+    """Issue #432: the label printed the raw method, getMatchesForSample."""
+    as_role("visitor")
+    response = client.get("/data/jobs?active=rebuildIndex")
+
+    assert b"Showing jobs for category: Rebuild full Index" in response.data
+    assert b"Showing jobs for category: rebuildIndex" not in response.data

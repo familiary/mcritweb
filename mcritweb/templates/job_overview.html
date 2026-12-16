@@ -7,7 +7,7 @@
 Overview for Job: {{ job_info.job_id }}
 {% endblock %}
 {% block style %}
-{% if (auto_refresh > 0) and (not job_info.finished_at) %}
+{% if auto_refresh > 0 %}
 {# reloading re-fetches every sub-job and every sample they name, so with scripting the
    page asks data.job_status instead and reloads only once there is something new to
    show. Without it, this is the whole mechanism. See issue #183. #}
@@ -18,7 +18,10 @@ Overview for Job: {{ job_info.job_id }}
     const shown = {{ job_state|tojson }};
     // setTimeout reads a delay past 2^31-1 ms as no delay at all, which would turn an
     // oversized refresh parameter into polling as fast as the backend answers
-    const interval = Math.min({{ (auto_refresh * 1000)|tojson }}, 2147483647);
+    let interval = Math.min({{ (auto_refresh * 1000)|tojson }}, 2147483647);
+    {# without a `refresh` in the URL the interval is ours to choose, so a long job slows
+       down to one poll in ten seconds #}
+    const backsOff = {{ backs_off|tojson }};
 
     function poll() {
       fetch(statusUrl)
@@ -50,14 +53,33 @@ Overview for Job: {{ job_info.job_id }}
           } else if (progress && state.started) {
             progress.textContent = (100 * state.progress).toFixed(2) + "%";
           }
-          window.setTimeout(poll, interval);
+          if (backsOff) {
+            interval = Math.min(Math.round(interval * 1.5), 10000);
+          }
+          schedule();
         })
         // an unknown job, an expired session answering with the login page, an
         // unreachable backend: the reload renders whichever it is, as a tick used to
         .catch(function () { window.location.reload(); });
     }
 
-    window.setTimeout(poll, interval);
+    {# a tab nobody is looking at asks nothing, and asks at once when it is shown again #}
+    function schedule() {
+      window.setTimeout(function () {
+        if (document.visibilityState === "hidden") {
+          document.addEventListener("visibilitychange", function resume() {
+            if (document.visibilityState !== "hidden") {
+              document.removeEventListener("visibilitychange", resume);
+              poll();
+            }
+          });
+        } else {
+          poll();
+        }
+      }, interval);
+    }
+
+    schedule();
   })();
 </script>
 {% endif %}

@@ -380,7 +380,7 @@ def test_a_category_with_nowhere_to_start_one_offers_no_link(client, as_role, ap
 
     page = client.get("/data/jobs?active=getUniqueBlocks").get_data(as_text=True)
 
-    assert "They are started from a family or sample row." in page
+    assert "They are started from a family or sample row, or from Analyze &gt; Unique Blocks." in page
 
 
 def test_the_message_is_escaped(client, as_role, app, empty_mcrit):

@@ -202,3 +202,28 @@ def test_a_job_that_is_gone_reloads_once_and_stops(browser_page, live_server, ba
     assert traffic.polls == 1
     assert traffic.loads == 2
     assert f"/data/jobs/{PARENT_JOB_ID}/status" not in browser_page.content()
+
+
+def test_a_page_without_refresh_in_the_url_still_polls(browser_page, live_server, backend):
+    """Issue #432. The default interval is 3 s, so wait for one tick of it."""
+    traffic = Traffic(browser_page)
+    browser_page.goto(f"{live_server}/data/jobs/{PARENT_JOB_ID}")
+    browser_page.wait_for_timeout(3000 + 1500)
+
+    assert traffic.polls >= 1, "the page never asked for the job's status"
+    assert traffic.loads == 1
+
+
+def test_a_hidden_tab_does_not_poll_until_it_is_shown(browser_page, live_server, backend):
+    traffic = Traffic(browser_page)
+    browser_page.add_init_script(
+        "Object.defineProperty(document, 'visibilityState', {get: () => window.__hidden ? 'hidden' : 'visible'});"
+        "window.__hidden = true;"
+    )
+    browser_page.goto(f"{live_server}/data/jobs/{PARENT_JOB_ID}?refresh={REFRESH}")
+    browser_page.wait_for_timeout(THREE_TICKS_MS)
+    assert traffic.polls == 0, "a hidden tab polled"
+
+    browser_page.evaluate("window.__hidden = false; document.dispatchEvent(new Event('visibilitychange'))")
+    browser_page.wait_for_timeout(700)
+    assert traffic.polls >= 1, "the tab did not poll once it was shown"
