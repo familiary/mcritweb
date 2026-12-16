@@ -1945,3 +1945,10 @@ def test_no_tooltip_is_reachable_only_with_a_mouse(client, as_role, report, quer
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_the_cross_compare_edit_form_returns_to_the_result_page_in_its_ordering(client, as_role):
+    """Issue #434: the form's `next` is built from the validated ordering, never from the raw query."""
+    as_role("contributor")
+    html = cross_compare_page(client, "?order=family")
+    assert f'name="next" value="/data/result/{job_id_of("cross_compare")}?order=family"' in html
