@@ -138,6 +138,18 @@ def test_the_rows_per_page_select_keeps_the_pickers_state(admin, live_server):
     admin.assert_clean()
 
 
+def test_the_rows_per_page_select_of_the_one_vs_n_picker_keeps_its_state(admin, live_server):
+    page = admin.page
+    admin.open(live_server + "/analyze/compare?selected=0")
+    page.check("#force_rematch")
+    with page.expect_navigation(wait_until="commit"):
+        page.select_option("select[aria-label='Rows per page']", "50")
+    arguments = carried(page.url)
+    assert arguments["rematch"] == "true" and arguments["selected"] == "0" and arguments["limit"] == "50", page.url
+    assert "_js_argument_provider" not in page.url
+    admin.assert_clean()
+
+
 @pytest.mark.parametrize("path", ["/explore/samples", "/explore/families", "/data/jobs"])
 def test_the_rows_per_page_select_of_a_plain_widget_navigates(admin, live_server, path):
     page = admin.page

@@ -107,6 +107,8 @@
     {% set params = dict() %}
     {{ params.update(pagination|getattr("_extra_pagination_params", {}))|silent }}
     {{ params.update(**kwargs)|silent }}
+    {# the provider is a widget argument, not a query parameter: it has to stay out of the URL #}
+    {{ params.pop('_js_argument_provider', none)|silent }}
     {% if _js_argument_provider is not none %}
       data-limit-url="{{ pagination.get_link('first', **params) }}" data-limit-param="{{ pagination.limit_param }}" data-page-state="{{ _js_argument_provider }}"
     {% else %}
@@ -140,7 +142,7 @@
       </span>
     </li>
     <li class="page-item">
-      <select aria-label="Rows per page" class="form-select page-link" {{ _get_limit_onchange(**kwargs) }} style="border: none; background: transparent;">
+      <select aria-label="Rows per page" class="form-select page-link" {{ _get_limit_onchange(**params) }} style="border: none; background: transparent;">
         {% for limit_option in [10, 25, 50, 100, 250] %}
           <option value="{{ limit_option }}" {% if pagination.limit == limit_option %}selected{% endif %}>{{ limit_option }}</option>
         {% endfor %}

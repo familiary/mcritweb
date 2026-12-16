@@ -143,6 +143,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- The rows-per-page select of the 1 vs N compare picker keeps the rematch flag, the MinHash setting
+  and the selection when it reloads the page, as the other pickers' selects do, and its URL no
+  longer carries an internal `_js_argument_provider` parameter (#367).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content

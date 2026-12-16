@@ -339,3 +339,15 @@ def test_the_arg_filter_resolves_a_shadowed_view_arg_in_favour_of_the_path():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_pickers_widget_argument_is_not_a_query_parameter(client, as_role):
+    """`_js_argument_provider` names the page's state function; the 1 vs N picker stored it
+    with the other widget arguments, and the cursor widget put it into every rows-per-page
+    URL, while its select did not name the function at all and so dropped the state."""
+    as_role("visitor")
+    body = client.get("/analyze/compare?selected=0").get_data(as_text=True)
+
+    assert "_js_argument_provider" not in unescape(body)
+    select = re.search(r'<select aria-label="Rows per page".*?>', body, re.S).group()
+    assert 'data-page-state="fetchState"' in select
