@@ -14,6 +14,28 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Security
+
+- Logout and account deletion send `Clear-Site-Data: "cache", "storage"` (not `"cookies"`, so the
+  flashed message survives), so Back after logout no longer restores a signed-in page from the HTTP
+  or back/forward cache (#365).
+- The registration link on the server page puts the token in the URL fragment
+  (`/register#token=...`), which a browser never sends, so it no longer lands in access logs (#365).
+  A script on the register page copies it into the field. Existing `?token=` links still work.
+- Reading the failed-login count also deletes rows that have aged out of the window, so a typed
+  username, often a mistyped password, does not sit in SQLite until the next failure (#365).
+
+## [1.8.0] - 2026-12-15
+
+**Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
+(#323), and the session cookie is renamed to `__Host-session` (#361). Two migrations run on the
+first start and need nothing from the operator: the `user` table gains `session_generation` and
+`theme`. MCRITweb now sends a Content Security Policy and, on secure requests, HSTS; behind a
+reverse proxy that already sends HSTS (docker-mcrit's nginx does), set
+`STRICT_TRANSPORT_SECURITY = None` in `instance/config.py` so the header is sent once, and keep
+`TRUSTED_PROXY_COUNT` set so MCRITweb knows the request came in over HTTPS. Graphs above 500 blocks
+are drawn only when asked, and reruns are offered to contributors and admins only.
+
 ### Added
 
 - A function's page has a "Referenced APIs" section listing the APIs the function references, each
@@ -188,14 +210,6 @@ rather than reconstructing it from the commit log at release time.
 
 ### Security
 
-- Logout and account deletion send `Clear-Site-Data: "cache", "storage"` (not `"cookies"`, so the
-  flashed message survives), so Back after logout no longer restores a signed-in page from the HTTP
-  or back/forward cache (#365).
-- The registration link on the server page puts the token in the URL fragment
-  (`/register#token=...`), which a browser never sends, so it no longer lands in access logs (#365).
-  A script on the register page copies it into the field. Existing `?token=` links still work.
-- Reading the failed-login count also deletes rows that have aged out of the window, so a typed
-  username, often a mistyped password, does not sit in SQLite until the next failure (#365).
 - **Logging out ends every session of the account, in every browser, and everyone has to log in
   once more after upgrading** (#323, #284). The session is a signed cookie, so logging out cleared
   only the browser's own copy, and a copy taken from it (a shared machine, a proxy log, a browser
@@ -363,6 +377,8 @@ Recorded as they were written in the README at the time, newest first.
  * 2022-11-03 v0.9.1: Improved Unique Blocks Isolation and added YARA generation.
  * 2022-10-14 v0.9.0: Initial public beta release.
 
-[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/fkie-cad/mcritweb/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/fkie-cad/mcritweb/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/fkie-cad/mcritweb/compare/v1.4.8...v1.5.0
