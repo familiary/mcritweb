@@ -14,6 +14,12 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- The combined function diff no longer tells its parts apart by colour alone: blocks and edges only
+  in A are dashed, those only in B dotted, matched blocks are labelled "(identical)" or "(differs)",
+  and the legend shows the same cues (#380).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

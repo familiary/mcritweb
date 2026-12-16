@@ -318,6 +318,11 @@ label {
   stroke-dasharray: 5,8;
 }
 
+.node.dotted rect,
+.edgePath.dotted path {
+  stroke-dasharray: 2,4;
+}
+
 /*
 input[type=file] {
    opacity: 0;

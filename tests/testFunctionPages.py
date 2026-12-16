@@ -1060,3 +1060,24 @@ def test_the_code_panel_is_built_once_per_page():
     assert re.search(r"if\s*\(\s*isCodePanelRequested\s*\)\s*\{\s*return;\s*\}", build[:first_lookup])
     assert re.search(r"isCodePanelRequested\s*=\s*true;", build[:first_lookup])
     assert re.search(r"isCodePanelRequested\s*=\s*false;", _main_js_function("initialize"))
+
+
+def test_the_combined_graph_tells_its_parts_apart_without_colour(app):
+    """#380: only-in-A and only-in-B blocks and edges differ by line style, matched blocks by label."""
+    from mcritweb.views.functiondiff import get_combined_dot_graph
+    with app.test_request_context("/"):
+        dot = get_combined_dot_graph(*DIFFERENT_PAIR)
+    nodes = [line for line in dot.splitlines() if "shape=record" in line]
+    only_a = [line for line in nodes if 'side="a"' in line]
+    only_b = [line for line in nodes if 'side="b"' in line]
+    matched = [line for line in nodes if 'side="ab"' in line]
+    assert only_a and only_b and matched
+    assert all("style=dashed" in line for line in only_a)
+    assert all("style=dotted" in line for line in only_b)
+    assert all("style=" not in line for line in matched)
+    assert all("(identical)" in line or "(differs)" in line for line in matched)
+    edges = [line for line in dot.splitlines() if " -> " in line]
+    assert all("style=dashed" in line for line in edges if 'side="a"' in line)
+    assert all("style=dotted" in line for line in edges if 'side="b"' in line)
+    assert all("style=" not in line for line in edges if 'side="ab"' in line)
+    assert any('side="a"' in line for line in edges) and any('side="b"' in line for line in edges)
