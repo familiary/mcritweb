@@ -52,9 +52,9 @@
   // up `setupTrace` has to take the panel from `cfgPanels` rather than trusting these.
   //
   // The dead code is not harmless just for being dead. `setupTrace` is what fills
-  // `nodeToTextGroups`, and the three taint highlighters that read it write their
-  // result into `innerHTML`; they escape now (see `escapeHtml`), and they have to
-  // keep escaping, because wiring `setupTrace` up is all it would take to reach them.
+  // `nodeToTextGroups`, and the three taint highlighters that read it write block text
+  // into the page; they build nodes now (see `linesAsNodes`), and they have to keep
+  // doing so, because wiring `setupTrace` up is all it would take to reach them.
   function usePanel(panel){
     nodesAll = panel.nodes;
     edgesAll = panel.edges;
@@ -621,9 +621,7 @@
 
                               
 
-                              lines[l] = "<span style = 'background-color: " + color + " ; " 
-                              + "color: white; "
-                              + "'>" + escapeHtml(line) + "</span>";  // mcritweb: issue #69
+                              lines[l] = highlightSpan(line, null, color);
 
 
                               break;
@@ -633,8 +631,7 @@
                           }
                         }
 
-                        var textContent = lines.join("\n");
-                        textContent = textContent.replace(/\n<\/span>/ ,"</span>");
+                        var textContent = linesAsNodes(lines);
 
                       }
 
@@ -643,12 +640,7 @@
                         
                         // textToHighlight[i].classed("highlight", true);
                         // textToHighlight[i].text(textContent);
-                        textToHighlight[i].node().innerHTML = textContent;
-
-                        // replaceStr = textToHighlight[i].node().innerHTML;
-                        // replaceStr = replaceStr.replace(/\n<\/span>/ ,"</span>");
-
-                        // textToHighlight[i].node().innerHTML = replaceStr;
+                        textToHighlight[i].node().replaceChildren(textContent.cloneNode(true));
                       
                       }
 
@@ -898,10 +890,6 @@ function highlightUERs(UERtype){
 
                         for(var l=0; l<lines.length; l++){
                           var line = lines[l];
-                          // mcritweb: issue #69 - escaped once here rather than in the
-                          // loop below, which appends a span per match and would
-                          // otherwise escape the markup left by the previous pass.
-                          lines[l] = escapeHtml(lines[l]);
 
                           for(var k=0; k<matched_addresses.length; k++){
                             var thisAddress = matched_addresses[k][0];
@@ -915,11 +903,9 @@ function highlightUERs(UERtype){
                               // }
 
                               // re = new RegExp("\\b" + escapeRegExp(matched_addresses[k][1]) + "\\b", 'i');
-                              // mcritweb: issue #69 - needle escaped to match the
-                              // escaped line above; `line` stays raw for the test.
-                              re = new RegExp(escapeRegExp(escapeHtml(matched_addresses[k][1])), 'i');
+                              re = new RegExp(escapeRegExp(matched_addresses[k][1]), 'i');
 
-                              lines[l] = lines[l].replace(re, "<span class = 'taint'>" + escapeHtml(matched_addresses[k][1]) + "</span>");
+                              lines[l] = highlightFirst(lines[l], re, matched_addresses[k][1]);
                               // lines[l] = "<span class = 'taint'>" + line + "</span>";
 
                               // var color = "#8856a7";
@@ -934,8 +920,7 @@ function highlightUERs(UERtype){
                           }
                         }
 
-                        var textContent = lines.join("\n");
-                        textContent = textContent.replace(/\n<\/span>/ ,"</span>");
+                        var textContent = linesAsNodes(lines);
 
                       }
 
@@ -944,12 +929,7 @@ function highlightUERs(UERtype){
                         
                         // textToHighlight[i].classed("highlight", true);
                         // textToHighlight[i].text(textContent);
-                        textToHighlight[i].node().innerHTML = textContent;
-
-                        // replaceStr = textToHighlight[i].node().innerHTML;
-                        // replaceStr = replaceStr.replace(/\n<\/span>/ ,"</span>");
-
-                        // textToHighlight[i].node().innerHTML = replaceStr;
+                        textToHighlight[i].node().replaceChildren(textContent.cloneNode(true));
                       
                       }
 
@@ -1246,9 +1226,7 @@ function highlightUERs(UERtype){
 
                           
 
-                          lines[l] = "<span style = 'background-color: " + color + " ; " 
-                          + "color: white; "
-                          + "'>" + escapeHtml(line) + "</span>";  // mcritweb: issue #69
+                          lines[l] = highlightSpan(line, null, color);
 
 
                           break;
@@ -1258,8 +1236,7 @@ function highlightUERs(UERtype){
                       }
                     }
 
-                    var textContent = lines.join("\n");
-                    textContent = textContent.replace(/\n<\/span>/ ,"</span>");
+                    var textContent = linesAsNodes(lines);
 
                   }
 
@@ -1268,12 +1245,7 @@ function highlightUERs(UERtype){
                     
                     // textToHighlight[i].classed("highlight", true);
                     // textToHighlight[i].text(textContent);
-                    textToHighlight[i].node().innerHTML = textContent;
-
-                    // replaceStr = textToHighlight[i].node().innerHTML;
-                    // replaceStr = replaceStr.replace(/\n<\/span>/ ,"</span>");
-
-                    // textToHighlight[i].node().innerHTML = replaceStr;
+                    textToHighlight[i].node().replaceChildren(textContent.cloneNode(true));
                   
                   }
 
@@ -4020,7 +3992,7 @@ function highlightUERs(UERtype){
  
     var downloadLink = document.createElement("a");
     downloadLink.download = fileNameToSaveAs;
-    downloadLink.innerHTML = "Download File";
+    downloadLink.textContent = "Download File";
     downloadLink.href = textToSaveAsURL;
     downloadLink.onclick = destroyClickedElement;
     downloadLink.style.display = "none";
@@ -4074,19 +4046,49 @@ function highlightUERs(UERtype){
     return str.replace(/[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, "\\$&");
   }
 
-  // mcritweb: issue #69 - the three taint highlighters build a coloured span around a
-  // line of block text and assign the result into innerHTML. The markup is the
-  // highlight, so those three cannot become .text() calls the way the tooltip did; the
-  // untrusted half goes through here instead. Block text comes out of the dot graph,
-  // which carries the api names smda read out of the analysed binary.
-  // tests/testScriptEscaping.py fails on any interpolation into a span that skips it.
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+  // mcritweb: issue #368 - the three taint highlighters show a block's text with parts of
+  // it in spans. They built that as markup and assigned it to innerHTML, so the block
+  // text, which carries the API names read out of the analysed binary, was parsed as
+  // HTML. A line is now a string, a span, or an array of both, and the lines go into the
+  // block as nodes.
+  function highlightSpan(text, className, color) {
+    var span = document.createElement("span");
+    if (className) {
+      span.className = className;
+    }
+    if (color) {
+      span.style.backgroundColor = color;
+      span.style.color = "white";
+    }
+    span.textContent = text;
+    return span;
+  }
+
+  // the first match of `re` in the line's unhighlighted text, replaced by a taint span
+  // showing `text`, as String.replace did with the markup
+  function highlightFirst(line, re, text) {
+    var pieces = [].concat(line);
+    for (var p = 0; p < pieces.length; p++) {
+      var match = typeof pieces[p] === "string" ? re.exec(pieces[p]) : null;
+      if (match) {
+        pieces.splice(p, 1, pieces[p].slice(0, match.index), highlightSpan(text, "taint"),
+          pieces[p].slice(match.index + match[0].length));
+        break;
+      }
+    }
+    return pieces;
+  }
+
+  function linesAsNodes(lines) {
+    var content = document.createDocumentFragment();
+    lines.forEach(function(line, l){
+      if (l > 0) {
+        content.append("\n");
+      }
+      content.append.apply(content, [].concat(line));
+    });
+    content.normalize();
+    return content;
   }
 
 

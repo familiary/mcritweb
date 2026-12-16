@@ -1,9 +1,11 @@
 #!/usr/bin/python
-"""Our own scripts build no HTML from strings for the type-ahead and the sliders (#368).
+"""Our own scripts build no HTML from strings (#368).
 
-Static checks first, then a browser test that a family name which *is* markup shows
-literally in the suggestion list and creates no element. Trusted Types are reported, not
-enforced: jQuery and the vendored libraries still write `innerHTML`.
+Static checks first - no first-party script and no inline script writes a string into
+`innerHTML` or another markup or script sink - then a browser test that a family name
+which *is* markup shows literally in the suggestion list and creates no element.
+testNoHtmlStringsBrowser.py does the same for the CFG viewers' highlighters. Trusted Types
+are reported, not enforced: jQuery, Bootstrap and Dropzone still write `innerHTML`.
 """
 
 import os
@@ -30,6 +32,89 @@ NAME = "<b>&amp;\"x"
 def read(*parts):
     with open(os.path.join(*parts), encoding="utf-8") as handle:
         return handle.read()
+
+
+#: Files under static/ that are vendored and not ours to change; every other script is.
+VENDORED = (
+    "bootstrap-5.0.2-dist/", "sortablejs/", "trace_CFG/lib/", "jquery.js", "jquery-ui.js",
+    "jquery-ui-sortable.js", "dropzone.js", "dropzone.min.js", "dropzone-patched.min.js",
+)
+
+#: Writing a string where the browser parses it as markup or runs it as script. Reading
+#: `innerHTML`, as the CFG viewers' SVG export does, is no sink.
+SINKS = re.compile(
+    r"\.(?:innerHTML|outerHTML)\s*\+?=(?!=)"
+    r"|\binsertAdjacentHTML\s*\("
+    r"|\bdocument\.write(?:ln)?\s*\("
+    r"|\bcreateContextualFragment\s*\("
+    r"|\.html\s*\(\s*[^)\s]"
+    r"|\.(?:append|prepend|after|before|replaceWith|wrap|wrapAll|wrapInner)\s*\(\s*[\"'`]\s*<"
+    r"|\$\(\s*[\"'`]\s*<"
+    r"|\b(?:setTimeout|setInterval)\s*\(\s*[\"'`]"
+    r"|\bnew\s+Function\s*\("
+    r"|\beval\s*\("
+    r"|javascript:",
+    re.IGNORECASE,
+)
+
+#: A line that is only a comment: commented-out code cannot run, and the CFG viewers
+#: carry a lot of it.
+COMMENT = re.compile(r"^\s*(?://|/\*|\*)")
+
+INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL | re.IGNORECASE)
+
+
+def sinks_in(source, where):
+    return [f"{where}:{number}: {line.strip()}"
+            for number, line in enumerate(source.split("\n"), start=1)
+            if not COMMENT.match(line) and SINKS.search(line)]
+
+
+def first_party_scripts():
+    for directory, _, files in os.walk(STATIC_ROOT):
+        for name in sorted(files):
+            path = os.path.relpath(os.path.join(directory, name), STATIC_ROOT).replace(os.sep, "/")
+            if name.endswith(".js") and not path.startswith(VENDORED):
+                yield path
+
+
+def test_no_script_of_ours_writes_a_string_into_a_sink():
+    scripts = list(first_party_scripts())
+    assert "trace_CFG/main.js" in scripts and "page_loading.js" in scripts
+    found = [hit for path in scripts for hit in sinks_in(read(STATIC_ROOT, path), path)]
+    assert found == [], "build nodes with createElement and textContent instead: " + "; ".join(found)
+
+
+def test_no_inline_script_writes_a_string_into_a_sink():
+    found = []
+    for directory, _, files in os.walk(TEMPLATE_ROOT):
+        for name in sorted(files):
+            path = os.path.join(directory, name)
+            where = os.path.relpath(path, TEMPLATE_ROOT)
+            source = read(path)
+            for script in INLINE_SCRIPT.findall(source):
+                found += sinks_in(script, where)
+            if re.search(r"=\s*[\"']\s*javascript:", source, re.IGNORECASE):
+                found.append(f"{where}: a javascript: URL")
+    assert found == []
+
+
+@pytest.mark.parametrize("line, sink", [
+    ("el.innerHTML = s;", True),
+    ("el.innerHTML += s;", True),
+    ("el.outerHTML = s;", True),
+    ("el.insertAdjacentHTML('beforeend', s);", True),
+    ("$(row).html(s);", True),
+    ("$(row).append('<td>' + s + '</td>');", True),
+    ("setTimeout('go()', 10);", True),
+    ("text += svg.node().innerHTML;", False),
+    ("if (el.innerHTML == s) {}", False),
+    ("el.textContent = s;", False),
+    ("// el.innerHTML = s;", False),
+    ("setTimeout(search, 300);", False),
+])
+def test_the_scan_tells_a_sink_from_a_read(line, sink):
+    assert bool(sinks_in(line, "x")) is sink
 
 
 def test_the_type_ahead_builds_nodes_not_strings():

@@ -188,13 +188,18 @@ rather than reconstructing it from the commit log at release time.
 
 ### Security
 
-- The family type-ahead and the minhash slider labels no longer build HTML from strings (#368).
-  `static/autocomplete.js` creates each suggestion with `createElement` and `textContent`, and
-  `explore.family_names` answers the names unescaped, so a family such as `R&D` is shown as typed
-  instead of `R&amp;D` and a lookup containing `&` now matches. Every HTML page also carries
+- Our own scripts no longer build HTML from strings (#368). `static/autocomplete.js` creates each
+  family type-ahead suggestion with `createElement` and `textContent`, and `explore.family_names`
+  answers the names unescaped, so a family such as `R&D` is shown as typed instead of `R&amp;D` and
+  a lookup containing `&` now matches. The minhash slider labels, the page-loading spinner and the
+  CFG viewers' taint highlighters build nodes too. The highlighters in `trace_CFG/main.js` parsed a
+  block's text, which comes from the analysed binary, as HTML; no page shows their controls yet.
+  Every HTML page also carries
   `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'`, which only makes
-  browsers log the remaining string-to-HTML writes (jQuery and the vendored libraries); nothing is
-  enforced and no reports are sent anywhere yet.
+  browsers log the remaining Trusted Types sinks: jQuery, Bootstrap and Dropzone write `innerHTML`,
+  the live search parses the page it fetches and re-creates its scripts, and the CFG viewers and
+  the upload overlay load scripts and a worker by URL. Nothing is enforced and no reports are sent
+  anywhere yet.
 - **Logging out ends every session of the account, in every browser, and everyone has to log in
   once more after upgrading** (#323, #284). The session is a signed cookie, so logging out cleared
   only the browser's own copy, and a copy taken from it (a shared machine, a proxy log, a browser
