@@ -11,6 +11,7 @@ from mcrit.storage.SampleEntry import SampleEntry
 import mcritweb.views.cfg_explorer_detector as cfg_explorer_detector
 from mcritweb.autocomplete import autocomplete_items
 from mcritweb.backend_errors import BACKEND_FAILURES, require_result, with_server_errors
+from mcritweb.concurrency import concurrently
 from mcritweb.statistics import statistics_page
 from mcritweb.views.authentication import contributor_required, visitor_required
 from mcritweb.views.client import backend_version, get_client, get_sample_entries, remember_samples
@@ -237,8 +238,12 @@ def sample_row_job_collection(client, samples):
         return JobCollection([])
     sample_ids = [sample.sample_id for sample in samples]
     jobs = []
-    for method in SAMPLE_ROW_JOB_METHODS:
-        jobs_for_method = client.getQueueData(method=method, sample_ids=sample_ids)
+    # one request per method, side by side (#441); read in order, as they were made
+    queue_reads = concurrently(*(
+        functools.partial(client.getQueueData, method=method, sample_ids=sample_ids) for method in SAMPLE_ROW_JOB_METHODS
+    ))
+    for read_queue in queue_reads:
+        jobs_for_method = read_queue()
         if jobs_for_method is None:
             flash("Ups, reading MCRIT's job queue failed - rows are shown without their job annotations.", category="error")
             return JobCollection([])
@@ -661,19 +666,27 @@ def sample_by_id(sample_id):
         # level down, since `JobCollection(None)` is only a TypeError waiting to happen.
         job_collection = JobCollection([])
         pagination = CursorPagination(request, default_sort="function_id", limit=100, sort_memory="function")
-        results = search_page(client, "functions", query, **pagination.getSearchParams(), limit=pagination.limit)
+        # The function search and the job read need nothing from each other, so they
+        # run side by side (#441). The job read is only looked at once the search has
+        # answered, as before.
+        #
+        # `McritClient.getQueueData` only forwards a `filter` that is a str, so
+        # this used to be dropped on the floor and the whole queue came back. The
+        # server matches it as a substring of the job's `method(args...)` string
+        # *after* paging (`QueueRemoteCalls.getQueueData`), which is unusable with
+        # a `limit` - but there is none here, and every job whose own `sample_id`
+        # is this one renders that id into its parameters, so the narrowed set is
+        # a superset of what `filterToSampleIds` keeps below. See #77.
+        search_functions, read_jobs = concurrently(
+            functools.partial(search_page, client, "functions", query, **pagination.getSearchParams(), limit=pagination.limit),
+            functools.partial(client.getQueueData, filter=str(sample_id)),
+        )
+        results = search_functions()
         pagination.read_cursor_from_result(results)
         if results is None:
             flash_search_failed(query, "functions")
         else:
-            # `McritClient.getQueueData` only forwards a `filter` that is a str, so
-            # this used to be dropped on the floor and the whole queue came back. The
-            # server matches it as a substring of the job's `method(args...)` string
-            # *after* paging (`QueueRemoteCalls.getQueueData`), which is unusable with
-            # a `limit` - but there is none here, and every job whose own `sample_id`
-            # is this one renders that id into its parameters, so the narrowed set is
-            # a superset of what `filterToSampleIds` keeps below. See #77.
-            jobs = client.getQueueData(filter=str(sample_id))
+            jobs = read_jobs()
             if jobs is None:
                 # the backend tests `filter` against every job's rendered parameters, so a
                 # single job whose payload cannot be read fails the whole narrowed request.
@@ -799,8 +812,13 @@ def function_by_id(function_id):
     function_entry = with_server_errors(client).getFunctionById(function_id, with_xcfg=True)
     if function_entry:
         # the page links and describes the function through its sample throughout
-        sample_entry = require_result(with_server_errors(client).getSampleById(function_entry.sample_id), "the sample of this function")
-        pichash_match_summary = client.getMatchesForPicHash(function_entry.pichash, summary=True)
+        # neither needs the other's answer, so they run side by side (#441)
+        read_sample, read_pichash_matches = concurrently(
+            lambda: require_result(with_server_errors(client).getSampleById(function_entry.sample_id), "the sample of this function"),
+            lambda: client.getMatchesForPicHash(function_entry.pichash, summary=True),
+        )
+        sample_entry = read_sample()
+        pichash_match_summary = read_pichash_matches()
         return render_template(
             "single_function.html",
             entry=function_entry,
@@ -995,6 +1013,20 @@ def search():
     if not query:
         return render_template("search.html", search_types=types)
     client = get_client()
+    family_pagination = sample_pagination = function_pagination = None
+    if 'family' in types:
+        family_pagination = CursorPagination(request, query_param_prefix="family", default_sort="family_id", limit=25, sort_memory="family")
+    if 'sample' in types:
+        sample_pagination = CursorPagination(request, query_param_prefix="sample", default_sort="sample_id", limit=25, sort_memory="sample")
+    if 'function' in types:
+        function_pagination = CursorPagination(request, query_param_prefix="function", default_sort="function_id", limit=25, sort_memory="function")
+    # the searches need nothing from each other, so they run side by side (#441); each
+    # is read in its own section below, in the order they used to be made
+    paginations = {"families": family_pagination, "samples": sample_pagination, "functions": function_pagination}
+    asked = {kind: pagination for kind, pagination in paginations.items() if pagination is not None}
+    search_readers = dict(zip(asked, concurrently(*(
+        functools.partial(search_page, client, kind, query, **pagination.getSearchParams(), limit=pagination.limit) for kind, pagination in asked.items()
+    ))))
 
     # a backend that answered None is a failed search, not an empty one, and the two
     # have to look different on the page - see issue #54
@@ -1006,10 +1038,8 @@ def search():
     #TODO: show id/sha matches in extra place
     families = []
     family_decorations = {}
-    family_pagination = None
     if 'family' in types:
-        family_pagination = CursorPagination(request, query_param_prefix="family", default_sort="family_id", limit=25, sort_memory="family")
-        results = search_page(client, "families", query, **family_pagination.getSearchParams(), limit=family_pagination.limit)
+        results = search_readers["families"]()
         family_pagination.read_cursor_from_result(results)
         if results is None:
             search_failed.add("family")
@@ -1029,10 +1059,8 @@ def search():
 
     samples = {}
     sample_decorations = {}
-    sample_pagination = None
     if 'sample' in types:
-        sample_pagination = CursorPagination(request, query_param_prefix="sample", default_sort="sample_id", limit=25, sort_memory="sample")
-        results = search_page(client, "samples", query, **sample_pagination.getSearchParams(), limit=sample_pagination.limit)
+        results = search_readers["samples"]()
         sample_pagination.read_cursor_from_result(results)
         if results is None:
             search_failed.add("sample")
@@ -1050,10 +1078,8 @@ def search():
 
     functions = []
     function_decorations = {}
-    function_pagination = None
     if 'function' in types:
-        function_pagination = CursorPagination(request, query_param_prefix="function", default_sort="function_id", limit=25, sort_memory="function")
-        results = search_page(client, "functions", query, **function_pagination.getSearchParams(), limit=function_pagination.limit)
+        results = search_readers["functions"]()
         function_pagination.read_cursor_from_result(results)
         if results is None:
             search_failed.add("function")
