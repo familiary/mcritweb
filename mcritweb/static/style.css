@@ -558,3 +558,60 @@ span[data-hint]:not(.score-swatch) {
 .status-message .btn-close {
   margin: 0 0 0 auto;
 }
+
+/* Touch screens (#374). Only a coarse pointer gets these, so the desktop layout is as it was.
+   Targets grow to the 24 px minimum, buttons and menu items to 44 px. */
+@media (pointer: coarse) {
+  .btn-sm,
+  .page-link,
+  .dropdown-item {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  /* a grown button keeps its icon in the middle, as Bootstrap's padding did at 31px */
+  .btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dropdown-item {
+    display: flex;
+    align-items: center;
+  }
+  .page-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    inline-size: 24px;
+    block-size: 24px;
+  }
+  label {
+    min-block-size: 24px;
+  }
+  th > a {
+    display: inline-block;
+    min-block-size: 24px;
+    min-inline-size: 24px;
+    text-align: center;
+  }
+}
+
+/* Draggable lists: the jQuery UI list on the cross comparison page and the SortableJS column
+   lists on the settings page. jquery-ui.css sets touch-action: none on every sortable item,
+   which stops a swipe from scrolling the page; the page scrolls, and the lists drag by mouse
+   (the settings lists by a long press on touch). */
+#sortable .ui-sortable-handle {
+  touch-action: auto;
+  -ms-touch-action: auto;
+}
+#sortable li,
+.list-group-item {
+  cursor: grab;
+}
+.sortable-chosen,
+.ui-sortable-helper {
+  cursor: grabbing;
+}

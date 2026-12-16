@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- On a touch screen, a swipe over the cross-compare sample list and the settings column lists
+  scrolls the page instead of doing nothing or reordering columns; the settings lists drag after
+  a 200 ms press. Buttons, pager links and menu items grow to 44 px and check boxes to 24 px for a
+  coarse pointer (`@media (pointer: coarse)`), and draggable items show a grab cursor (#374).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
