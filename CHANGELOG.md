@@ -14,6 +14,12 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- MCRITweb declares `rapidfuzz`, which the function diff imports, instead of `levenshtein`, which
+  only pulled it in, and no longer lists `numpy`, `scipy` and `fastcluster`, which it never imports;
+  mcrit still brings them along (#425).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

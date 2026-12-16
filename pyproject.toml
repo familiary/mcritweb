@@ -39,12 +39,9 @@ dependencies = [
     "flask_dropzone",
     "click",
     "Pillow",
-    "numpy",
-    "scipy",
-    "fastcluster",
     "networkx",
     "mcrit>=1.12.0",
-    "levenshtein",
+    "rapidfuzz",
     "markdown",
 ]
 
