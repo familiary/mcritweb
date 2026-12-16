@@ -62,19 +62,22 @@ Unique Blocks
       .filter(function(id) { return id.length > 0; })
       .join(",");
   }
+  mcritActions.setSelected = setSelected;
   function setSelected() {
     var params = fetchState();
     params.samples = joinSampleIds();
     pagination_js_helper(window.location.href, params);
   }
-  // reached from onclick=, which a click can reach before the deferred jQuery has run,
+  // reached from base.html's listener, which a click can reach before the deferred jQuery has run,
   // so it reads the page without it (ADR-0018)
+  mcritActions.deleteSample = deleteSample;
   function deleteSample(element) {
     var removed = element.closest("tr").querySelector("th.id").textContent.trim();
     var params = fetchState();
     params.samples = {{ selected_ids|tojson }}.filter(function(id) { return id.toString() !== removed; }).join(",");
     pagination_js_helper(window.location.href, params);
   }
+  mcritActions.createJob = createJob;
   function createJob() {
     // url_for, not a root-relative literal: mounted under a SCRIPT_NAME or a reverse
     // proxy prefix, "/analyze/..." leaves the application entirely. cross_compare.html
@@ -84,6 +87,7 @@ Unique Blocks
   }
   // nothing on this page is a job parameter - the sample set is the whole request - but
   // the pagination widgets expect a provider, and the search box has to survive paging
+  mcritActions.fetchState = fetchState;
   function fetchState() {
     return {};
   }
@@ -134,7 +138,7 @@ Unique Blocks
         <td align="right" valign="middle">{{ "%d"|format(sample.bitness) }}</td>
         <td align="right" valign="middle">{{ "%d"|format(sample.statistics['num_functions']) }}</td>
         {% endif %}
-        <td valign="middle"><button type="button" class="btn btn-link p-0 text-dark" aria-label="Remove sample" title="Remove sample" onclick="deleteSample(this)"><i class="fa-solid fa-xmark"></i></button></td>
+        <td valign="middle"><button type="button" class="btn btn-link p-0 text-dark" aria-label="Remove sample" title="Remove sample" data-click="deleteSample"><i class="fa-solid fa-xmark"></i></button></td>
       </tr>
       {% endfor %}
     </tbody>
@@ -176,9 +180,9 @@ Unique Blocks
     </table>
     {{ pagination_widget(pagination) }}
     <div class="text-center">
-      <button type="button" onclick="setSelected()" class="btn btn-outline-primary">Add</button>
+      <button type="button" data-click="setSelected" class="btn btn-outline-primary">Add</button>
       {% if selected_ids %}
-      <button type="button" onclick="createJob()" class="btn btn-primary">Find Unique Blocks</button>
+      <button type="button" data-click="createJob" class="btn btn-primary">Find Unique Blocks</button>
       {% endif %}
     </div>
   {% else %}

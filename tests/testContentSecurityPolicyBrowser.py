@@ -333,7 +333,7 @@ def test_the_copy_buttons_and_the_confirming_forms_work(admin, live_server):
     page.wait_for_selector(".tooltip")
     admin.open(live_server + "/admin/server")
     page.locator("i.fa-copy").first.click()
-    # its onsubmit asks first, and the dismissed confirm keeps the form from posting
+    # its data-confirm-submit asks first, and the dismissed confirm keeps the form from posting
     page.click("text=Recalculate PicHashes")
     admin.open(live_server + f"/data/result/{job_id_of('unique_blocks')}")
     page.click("#pills-yara-tab")

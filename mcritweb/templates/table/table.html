@@ -98,7 +98,7 @@
             <label for="family_is_library" class="col-form-label">Family is Library?</label>
           </div>
           <div class="form-group mb-3">
-            <input type="checkbox" value="" name="family_delete" id="family_delete" onclick='toggle_delete_family(this);'>
+            <input type="checkbox" value="" name="family_delete" id="family_delete" data-click="toggle_delete_family">
             &nbsp;&nbsp;
             <label for="family_delete" class="col-form-label">Delete Family</label>
           </div>
@@ -118,6 +118,7 @@
   </div>
 </div>
   <script nonce="{{ csp_nonce() }}">
+    mcritActions.toggle_delete_family = toggle_delete_family;
     function toggle_delete_family(cb) {
     var deleteFamilyButton = document.getElementById('button_delete_family');
     var keepSamplesForFamilyDiv = document.getElementById('div_family_keeping_samples');
@@ -179,7 +180,7 @@
             <label for="sample_is_library" class="col-form-label">Sample is Library?</label>
           </div>
           <div class="form-group mb-3">
-            <input type="checkbox" value="" name="sample_delete" id="sample_delete" onclick='toggle_delete_sample(this);'>
+            <input type="checkbox" value="" name="sample_delete" id="sample_delete" data-click="toggle_delete_sample">
             &nbsp;&nbsp;
             <label for="sample_delete" class="col-form-label">Delete Sample</label>
           </div>
@@ -194,6 +195,7 @@
   </div>
 </div>
   <script nonce="{{ csp_nonce() }}">
+    mcritActions.toggle_delete_sample = toggle_delete_sample;
     function toggle_delete_sample(cb) {
     var deleteSampleButton = document.getElementById('button_delete_sample');
     if (cb.checked) {

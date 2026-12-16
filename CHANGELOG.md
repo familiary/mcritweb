@@ -14,6 +14,25 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- The rows-per-page select of the 1 vs N compare picker keeps the rematch flag, the MinHash setting
+  and the selection when it reloads the page, as the other pickers' selects do, and its URL no
+  longer carries an internal `_js_argument_provider` parameter (#367).
+
+### Security
+
+- No page carries an inline event handler any more, so the Content-Security-Policy now refuses
+  handler attributes (`script-src-attr 'none'`) and an injected `onerror=` or `onclick=` cannot run
+  (#367). The 41 `on*=` attributes in 14 templates became `data-*` attributes (`data-click`,
+  `data-input`, `data-goto`, `data-confirm-submit`, `data-confirm-post`, and `data-page-url`,
+  `data-limit-url` and `data-sort-url` on the pagination widgets) that a few listeners on
+  `document` in `base.html` act on, so a control works as soon as it is drawn. A `data-click`
+  can only name a function its page registered in `mcritActions`, not any global. The paging URLs
+  sit in the attribute, escaped as markup, instead of inside a script string.
+  `tests/testInlineHandlers.py` fails on any `on*=` attribute in a template, a script under
+  `static/` or Python source.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

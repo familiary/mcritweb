@@ -114,13 +114,13 @@ def fake_mcrit(corpus_mcrit):
 def pagination_links(response, path):
     """The paging and sorting URLs the pagination macros built for `path`.
 
-    Sort links are emitted inside an onclick rather than an href, so both spellings
+    Sort links are emitted in a data-sort-url rather than an href, so both spellings
     are collected: `_external` poisons them just the same. Other links on the page
     point at the same path - the jobs state menu, for one - so a link only counts as
     a pagination link once it carries the page parameter.
     """
     body = response.get_data(as_text=True)
-    found = re.findall(rf"""(?:href="|window\.location\.href=')([^"']*{re.escape(path)}\?[^"']*)""", body)
+    found = re.findall(rf"""(?:href="|data-sort-url=")([^"']*{re.escape(path)}\?[^"']*)""", body)
     links = [link.replace("&amp;", "&") for link in found]
     return [link for link in links if re.search(r"[?&](?:p|page)=", link)]
 
@@ -186,27 +186,28 @@ def test_an_anchor_from_the_query_string_does_not_reach_the_links(client, as_rol
     assert not [link for link in pagination_links(response, path) if "#evil" in link]
 
 
-#: Every single-quoted URL the pagination macros hand to script - the paging links'
-#: `pagination_js_helper('...')` and the sort headers' `window.location.href='...'` -
-#: read as the JavaScript string literal it is meant to be.
-JS_LINK_LITERAL = re.compile(r"""(?:pagination_js_helper\(|window\.location\.href=)'((?:[^'\\]|\\.)*)'""")
+#: Every URL the pagination macros hand to base.html's listeners - the paging links'
+#: `data-page-url`, the rows-per-page select's `data-limit-url` and the sort headers'
+#: `data-sort-url` - read as the attribute value the HTML parser makes of it.
+DATA_LINK = re.compile(r'data-(?:page|limit|sort)-url="([^"]*)"')
 
 
 @pytest.mark.parametrize("path", ["/data/jobs?", "/explore/samples?", "/analyze/cross_compare?samples=0,1,2&"])
-def test_a_quote_in_the_query_string_stays_inside_the_handler_url(client, as_role, path):
+def test_a_quote_in_the_query_string_stays_inside_the_data_attribute(client, as_role, path):
     """The std widget put `get_link()` into `onchange="pagination_js_helper('...')"`
     unescaped. Werkzeug leaves `'` unencoded in a query value and the HTML parser
     decodes Jinja's `&#39;` before the handler is compiled, so a quote in a query
-    value closed the string and the rest of the value ran as script. The sort headers
-    did escape, but on the output of a macro - markup by then, holding `&#39;` and
-    no quote to replace."""
+    value closed the string and the rest of the value ran as script. The URLs are data
+    attributes now, which no quote can leave, and no handler is compiled from them."""
     as_role("visitor")
     # the job list redirects to the URL that names its tab, and keeps the query on the way
     response = client.get(path + "zz=%27%2Calert(1)%2C%27", follow_redirects=True)
 
     assert response.status_code == 200
-    urls = [url for url in JS_LINK_LITERAL.findall(unescape(response.get_data(as_text=True))) if "zz=" in url]
-    assert urls, "no inline pagination handler to check"
+    body = response.get_data(as_text=True)
+    urls = [url for url in map(unescape, DATA_LINK.findall(body)) if "zz=" in url]
+    assert urls, "no pagination URL to check"
+    assert not re.search(r"\son(?:click|change|keydown)=", body)
     assert all("alert(1)" in url for url in urls), [url for url in urls if "alert(1)" not in url]
 
 
@@ -338,3 +339,15 @@ def test_the_arg_filter_resolves_a_shadowed_view_arg_in_favour_of_the_path():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_pickers_widget_argument_is_not_a_query_parameter(client, as_role):
+    """`_js_argument_provider` names the page's state function; the 1 vs N picker stored it
+    with the other widget arguments, and the cursor widget put it into every rows-per-page
+    URL, while its select did not name the function at all and so dropped the state."""
+    as_role("visitor")
+    body = client.get("/analyze/compare?selected=0").get_data(as_text=True)
+
+    assert "_js_argument_provider" not in unescape(body)
+    select = re.search(r'<select aria-label="Rows per page".*?>', body, re.S).group()
+    assert 'data-page-state="fetchState"' in select

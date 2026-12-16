@@ -62,11 +62,12 @@
   {# the value travels in a data attribute rather than as a quoted JS literal: the HTML
      parser decodes &#39; back to ' before the handler is compiled as script, so a value
      containing a quote used to break out of it - see issues #40 and #85 #}
-  <button type="button" class="btn btn-light btn-sm btn-clipboard" title="{{ label }}" data-bs-toggle="tooltip" data-toggle="tooltip" data-clipboard-value="{{ clipboard_value }}" onclick="copy_to_clipboard(this)"><i class="fa-regular fa-copy"></i></button>
+  <button type="button" class="btn btn-light btn-sm btn-clipboard" title="{{ label }}" data-bs-toggle="tooltip" data-toggle="tooltip" data-clipboard-value="{{ clipboard_value }}" data-click="copy_to_clipboard"><i class="fa-regular fa-copy"></i></button>
 {%- endmacro -%}
 
 {%- macro clipboard_js() -%}
 <script nonce="{{ csp_nonce() }}">
+mcritActions.copy_to_clipboard = copy_to_clipboard;
 function copy_to_clipboard(btn){
   var value = btn.getAttribute('data-clipboard-value') || "";
   {# what the copy says comes from status_message.js, which a click right after the page is

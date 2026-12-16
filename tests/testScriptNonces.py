@@ -10,9 +10,9 @@ trust on to the scripts ours create - the CFG viewer's libraries and its worker,
 fetched on the first drag - so those need no nonce of their own. A `<script src>` in a
 template is not one of those: the parser adds it, so it needs the nonce like an inline one.
 
-The `onclick=`-style attributes are left alone for now, by `script-src-attr
-'unsafe-inline'`, until they are listeners: an injected one still runs, an injected
-`<script>` does not. testContentSecurityPolicyBrowser.py walks the pages in Chromium
+The `onclick=`-style attributes do not run either, by `script-src-attr 'none'`: the
+templates have none (testInlineHandlers.py), so an injected one is as dead as an injected
+`<script>`. testContentSecurityPolicyBrowser.py walks the pages in Chromium
 under the policy.
 
 So every script element a template writes has to carry `nonce="{{ csp_nonce() }}"`,
@@ -97,7 +97,7 @@ def test_every_script_a_template_writes_carries_the_nonce():
 
 def test_the_policy_runs_only_nonced_scripts(client):
     """No 'unsafe-inline' or 'self' for elements, which 'strict-dynamic' would ignore
-    anyway, and no 'unsafe-eval'. The handler attributes are the one interim allowance."""
+    anyway, and no 'unsafe-eval'. Handler attributes are refused outright."""
     policy = directives(client.get("/login").headers["Content-Security-Policy"])
     script_src = policy["script-src"]
 
@@ -106,7 +106,7 @@ def test_the_policy_runs_only_nonced_scripts(client):
     header_nonce(client.get("/login"))
     for loose in ("'unsafe-inline'", "'unsafe-eval'", "'self'", "https:", "http:", "*"):
         assert loose not in script_src, f"script-src allows {loose}"
-    assert policy["script-src-attr"] == ["'unsafe-inline'"]
+    assert policy["script-src-attr"] == ["'none'"]
     assert "script-src-elem" not in policy, "a script-src-elem would replace script-src for elements"
 
 

@@ -256,7 +256,7 @@ def held_back(open_as):
 
 
 def test_an_early_pagination_click_keeps_the_pickers_state(held_back, live_server):
-    """fetchState is what a pagination or sort link adds to its URL, from onclick=. It
+    """fetchState is what a pagination or sort link adds to its URL, from base.html's click listener. It
     used to read the rematch checkbox through jQuery, so a click before jQuery had run
     threw, and the browser followed the link's plain href instead: the selection, the
     rematch flag and the MinHash setting were gone from the next page."""
@@ -291,7 +291,7 @@ def test_an_early_remove_click_drops_the_sample(held_back, live_server, picker):
     assert page.errors == []
 
 def test_an_early_analyze_click_does_not_turn_the_next_row_click_into_a_menu(held_back, live_server):
-    """The Analyze button's onclick= sets a flag that the row's click handler takes back
+    """The Analyze button's click handler sets a flag that the row's click handler takes back
     and opens the menu for. Clicked before jQuery had run, there was no row handler to
     take it back, and the next row click after load opened a menu instead of the sample."""
     page, release = held_back("visitor")

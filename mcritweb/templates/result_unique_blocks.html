@@ -42,6 +42,7 @@ Unique Blocks for {{ sample_ids|length }} Samples
   // The rule is editable, so what has to reach the clipboard is what the textarea
   // currently holds. Copying a detached element filled from .innerHTML instead lost
   // every edit and handed back HTML entities for & < > - see issue #80.
+  mcritActions.copyTextAreaToClipboard = copyTextAreaToClipboard;
   function copyTextAreaToClipboard(selector) {
     var textarea = document.querySelector(selector);
     if (textarea === null) {
@@ -258,7 +259,7 @@ Unique Blocks for {{ sample_ids|length }} Samples
     <p class="alert alert-warning">These parameters selected no blocks at all, so there is no rule to show. Widen the bounds and regenerate.</p>
     {% else %}
     <div class="mb-2">
-      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyTextAreaToClipboard('#yara_text')"><i class="fa-regular fa-copy"></i> Copy YARA rule to clipboard</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-click="copyTextAreaToClipboard" data-click-arg="#yara_text"><i class="fa-regular fa-copy"></i> Copy YARA rule to clipboard</button>
     </div>
     <textarea aria-label="YARA rule" style="font-family:monospace; min-width: 100%" id="yara_text" name="yara_text" 
         rows="50">{{yara_rule}}</textarea>

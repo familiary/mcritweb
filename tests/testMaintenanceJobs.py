@@ -226,4 +226,7 @@ def test_the_scheduling_buttons_ask_before_queueing_a_whole_corpus_job(client, a
     for path in ALL_SCHEDULERS:
         form = re.search(r'<form action = "%s" method=\'post\'([^>]*)>' % re.escape(path), page)
         assert form, f"no form for {path}"
-        assert "confirm(" in form.group(1) and ".disabled = true" in form.group(1), path
+        # base.html's listener asks the question and disables the button once it is accepted
+        assert 'data-confirm-submit="' in form.group(1), path
+    listener = page[page.index('hasAttribute("data-confirm-submit")'):]
+    assert "window.confirm(" in listener and ".disabled = true" in listener[:1500]

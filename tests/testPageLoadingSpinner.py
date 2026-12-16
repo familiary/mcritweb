@@ -83,28 +83,30 @@ def test_the_js_pagination_helper_announces_its_own_navigation():
     navigation = body.group().find("window.location.href")
     assert call != -1, (
         "pagination_js_helper does not raise the spinner, so the page-size select and "
-        "the onclick pagination on the analyze pages navigate with no feedback"
+        "the data-page-url pagination on the analyze pages navigate with no feedback"
     )
     assert call < navigation, "the spinner has to go up before the navigation starts"
 
 
 def test_the_sort_headers_still_navigate_the_way_the_script_expects():
-    """`sortable_header_col` puts its target in an inline `onclick` rather than an
-    href, so `page_loading.js` reads the URL back out of the attribute to decide
-    whether the click loads anything. That is a coupling to the macro's shape: if
-    the assignment is rewritten, sorting silently stops showing a spinner."""
+    """`sortable_header_col` puts its target in a `data-sort-url` rather than an href,
+    and base.html's listener follows it, so `page_loading.js` reads the URL back out
+    of the attribute to decide whether the click loads anything (a header that names
+    a `data-page-state` goes through `pagination_js_helper`, which raises the spinner
+    itself). That is a coupling to the macro's shape: if the attribute is renamed,
+    sorting silently stops showing a spinner."""
     with open(WIDGET, encoding="utf-8") as template:
         source = template.read()
     header = source[source.find("macro sortable_header_col"):]
     assert header, "sortable_header_col moved or was renamed"
 
-    assert "window.location.href='" in header, (
-        "the sort headers no longer navigate by assigning window.location.href to a "
-        "single-quoted string; HEADER_TARGET in static/page_loading.js reads that "
-        "shape and now matches nothing, so a sort click shows no spinner"
+    assert 'data-sort-url="' in header, (
+        "the sort headers no longer carry their target in data-sort-url; "
+        "static/page_loading.js reads that attribute and now matches nothing, so a "
+        "sort click shows no spinner"
     )
     with open(SCRIPT, encoding="utf-8") as script:
-        assert "HEADER_TARGET" in script.read()
+        assert "th.pointer[data-sort-url]" in script.read()
 
 
 if __name__ == "__main__":
