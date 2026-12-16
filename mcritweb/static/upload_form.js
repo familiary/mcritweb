@@ -120,8 +120,21 @@ function mcritInitDropzone() {
         myDropzone.processQueue();
     });
 
-    myDropzone.on('error', function (file, response) {
-        location.reload();
+    // A refused upload with an empty body has flashed its reason, which the reload shows. One
+    // that sent text says why here, without throwing the page away; an HTML error page is not
+    // shown as text, and Dropzone's own refusals (too big, wrong type) arrive as text too. An
+    // empty body reaches here as Dropzone's "Server responded with 400 code", hence responseText.
+    myDropzone.on('error', function (file, response, xhr) {
+        if (xhr && xhr.responseText === "") {
+            location.reload();
+            return;
+        }
+        $("#submit-spinner").hide();
+        myDropzone.removeFile(file);
+        var message = (typeof response === "string" && response !== "" && response.charAt(0) !== "<")
+            ? response
+            : "The file could not be uploaded" + (xhr ? " (HTTP " + xhr.status + ")." : ".");
+        mcritStatus(message, {lasting: true});
     });
 
     myDropzone.on('success', function (file, response) {

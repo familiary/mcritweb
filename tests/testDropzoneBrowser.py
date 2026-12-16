@@ -258,5 +258,61 @@ def test_a_file_let_go_beside_the_zone_of_an_upload_page_does_not_replace_the_pa
     assert taken == ["sample.exe"] and kept == 1, taken
 
 
+
+def test_a_failed_upload_shows_a_message_and_keeps_the_page(app, live_url, make_user):
+    """A refused upload reloaded the page: the overlay closed and nothing said why (#433)."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    user_id = make_user("visitor")
+
+    with sync_api.sync_playwright() as playwright:
+        browser, page = open_samples_page(playwright, app, live_url, user_id)
+        try:
+            page.route("**/data/request_filename_info", lambda route: route.fulfill(status=200, content_type="application/json", body="{}"))
+            page.route("**/analyze/query", lambda route: route.fulfill(status=403, content_type="text/plain", body="Your account may not upload that."))
+            page.goto(live_url + "/explore/samples")
+            page.wait_for_load_state("load")
+            page.evaluate("() => { window.stillThisPage = true; }")
+            page.evaluate("() => new Promise((resolve) => mcritLoadDropzone(resolve))")
+            page.evaluate("() => Dropzone.forElement('#myDropzone').addFile(new File(['MZ'], 'sample.exe'))")
+            page.wait_for_function("() => !document.getElementById('submit-dropzone').disabled")
+            page.evaluate("() => document.getElementById('submit-dropzone').click()")
+            page.wait_for_function("() => document.querySelector('.status-message-shown')", timeout=10000)
+            message = page.inner_text(".status-message")
+            still_here = page.evaluate("() => window.stillThisPage === true")
+        finally:
+            browser.close()
+
+    assert "Your account may not upload that." in message
+    assert still_here, "the page was reloaded"
+
+
+
+def test_a_refusal_that_flashed_its_reason_reloads_to_show_it(app, live_url, make_user):
+    """The server flashes most refusals (the query size cap, an unparsable file) and answers an
+    empty body, so the reload is what shows the reason; it must stay."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    user_id = make_user("visitor")
+
+    with sync_api.sync_playwright() as playwright:
+        browser, page = open_samples_page(playwright, app, live_url, user_id)
+        try:
+            page.route("**/data/request_filename_info", lambda route: route.fulfill(status=200, content_type="application/json", body="{}"))
+            page.route("**/analyze/query", lambda route: route.fulfill(status=400, content_type="text/html", body=""))
+            page.goto(live_url + "/explore/samples")
+            page.wait_for_load_state("load")
+            page.evaluate("() => { window.stillThisPage = true; }")
+            page.evaluate("() => new Promise((resolve) => mcritLoadDropzone(resolve))")
+            page.evaluate("() => Dropzone.forElement('#myDropzone').addFile(new File(['MZ'], 'sample.exe'))")
+            page.wait_for_function("() => !document.getElementById('submit-dropzone').disabled")
+            with page.expect_navigation():
+                page.evaluate("() => document.getElementById('submit-dropzone').click()")
+            reloaded = page.evaluate("() => window.stillThisPage !== true")
+        finally:
+            browser.close()
+
+    assert reloaded
+
+
 if __name__ == "__main__":
     unittest.main()
+

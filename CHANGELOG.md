@@ -143,6 +143,11 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- A visitor's drop-anywhere overlay offers only "Match against database" and posts to the query
+  page, which a visitor may use; it posted to a contributor-only route, so the dropped file got a
+  403 and the page reloaded without a word. A refusal whose reason isn't flashed now shows its
+  message where the page is instead of reloading, and the empty states of the Home and jobs pages
+  no longer tell a visitor to click through to the submit page (#433).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
