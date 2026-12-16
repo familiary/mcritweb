@@ -1,3 +1,4 @@
+{% from 'table/links.html' import filename_text %}
 {% from 'table/compare_nav.html' import compare_nav %}
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
 {% from 'table/sample_row.html' import sample_header %}
@@ -130,7 +131,7 @@ Unique Blocks
         <td align="right" valign="middle" class="font-monospace">{{ sample.getShortSha256() }}</td>
         <td valign="middle">{{ sample.family }}</td>
         <td valign="middle">{{ sample.version }}</td>
-        <td valign="middle">{{ sample.getShortFilename() }}</td>
+        <td valign="middle">{{ filename_text(sample.filename) }}</td>
         <td align="right" valign="middle">{{ "%d"|format(sample.bitness) }}</td>
         <td align="right" valign="middle">{{ "%d"|format(sample.statistics['num_functions']) }}</td>
         {% endif %}
@@ -166,7 +167,7 @@ Unique Blocks
           <td align="right" valign="middle" class="font-monospace">{{ sample.getShortSha256() }}</td>
           <td valign="middle">{{ sample.family }}</td>
           <td valign="middle">{{ sample.version }}</td>
-          <td valign="middle">{{ sample.getShortFilename() }}</td>
+          <td valign="middle">{{ filename_text(sample.filename) }}</td>
           <td align="right" valign="middle">{{ "%d"|format(sample.bitness) }}</td>
           <td align="right" valign="middle">{{ "%d"|format(sample.statistics['num_functions']) }}</td>
           <td align="center" valign="middle"><i {% if sample.is_library %} class="fa-solid fa-square-check" {% else %} class="fa-solid fa-times-circle" {% endif %}></i></td>

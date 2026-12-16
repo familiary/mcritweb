@@ -68,6 +68,10 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- Sample filenames are written whole in the page and cut short by CSS (`text-overflow: ellipsis`)
+  instead of having their middle replaced with "..." in the markup, so find-in-page, copy and
+  screen readers get the full name. The function page's code panel shows scrollbars only when it
+  needs them (`overflow: auto`) (#376).
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).
