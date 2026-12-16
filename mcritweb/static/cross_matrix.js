@@ -48,9 +48,10 @@ whenReady(function () {
             return;
         }
         // at an edge the key is left to the page, which scrolls with it as it would anywhere
-        // else; only a move to another score is the matrix's
+        // else (Home on the first score, End on the last, included); only a move to another score
+        // is the matrix's
         var next = target ? target.querySelector(".score-swatch") : null;
-        if (next === null) {
+        if (next === null || next === this) {
             return;
         }
         event.preventDefault();

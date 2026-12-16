@@ -651,6 +651,12 @@ def test_an_arrow_key_at_the_edge_of_the_matrix_is_left_to_the_page(open_as):
     page.keyboard.press("ArrowRight")
     assert page.evaluate(FOCUSED_SCORE) != first
     assert page.evaluate("window.mcritPrevented") == [["ArrowUp", False], ["ArrowLeft", False], ["ArrowRight", True]]
+    # Home on the first score and End on the last are edges too; a move to the other end is not
+    page.evaluate("window.mcritPrevented = []")
+    for key in ["Home", "Home", "End", "End"]:
+        page.keyboard.press(key)
+    assert page.evaluate("window.mcritPrevented") == [["Home", True], ["Home", False], ["End", True], ["End", False]]
+    assert page.evaluate(FOCUSED_SCORE) != first
     assert page.evaluate("document.querySelector('#pills-unweighted .score-swatch').closest('table').getAttribute('role')") == "grid"
 
 
