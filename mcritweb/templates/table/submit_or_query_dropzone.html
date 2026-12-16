@@ -108,6 +108,10 @@ function handleSliderChange_dropzone(val) {
     </div>
     </div>
     <button type="submit" class="btn btn-primary" id="submit-dropzone" disabled>{% if not select_form_type and not show_submit_fields %}Query{% else %}Submit{% endif %} <span id="submit-spinner" class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="display:none"></span></button>
+    <div id="upload-progress-row" class="mt-2" style="display:none">
+      <label for="upload-progress" id="upload-progress-label" class="form-label small mb-0">Uploading 0%</label>
+      <progress id="upload-progress" class="w-100" max="100" value="0" aria-labelledby="upload-progress-label"></progress>
+    </div>
 </form>
 </div>
 {% include 'js/ac_family_names.html' %}

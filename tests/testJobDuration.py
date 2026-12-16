@@ -337,3 +337,22 @@ def test_a_counter_outside_zero_to_one_is_clamped():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTheInProgressPageKeepsMoving:
+    """Issue #385: the in-progress page was a dead end."""
+
+    @pytest.fixture
+    def fake_mcrit(self):
+        return CorpusStillRunningCross()
+
+    def test_it_links_to_the_overview_and_polls_the_status(self, client, as_role, server_clock):
+        as_role("visitor")
+        job_id = job_id_of("cross_compare")
+        page = client.get(f"/data/result/{job_id}").data.decode()
+
+        assert f'href="/data/jobs/{job_id}"' in page
+        assert 'role="status"' in page
+        assert f"/data/jobs/{job_id}/status" in page
+        assert "AbortController" in page
+        assert "window.location.reload()" in page

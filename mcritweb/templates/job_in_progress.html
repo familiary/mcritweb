@@ -5,9 +5,48 @@
 Progress Report for Job: {{ job_info.job_id }}
 {% endblock %}
 {% block style %}
+{# the result page of a job is this one until the job is done: ask data.job_status, as the
+   overview does, and reload into the result once the job has finished or failed. A failed
+   poll is tried again, so a hiccup does not strand the page. Issue #385. #}
+<script nonce="{{ csp_nonce() }}">
+  (function () {
+    const statusUrl = {{ url_for('data.job_status', job_id=job_info.job_id)|tojson }};
+    const interval = 5000;
+    const deadline = 15000;
+
+    function poll() {
+      const controller = new AbortController();
+      const timer = window.setTimeout(function () { controller.abort(); }, deadline);
+      fetch(statusUrl, { signal: controller.signal, credentials: "same-origin" })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("job status answered " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (state) {
+          if (state.finished || state.failed) {
+            window.location.reload();
+          }
+        })
+        .catch(function () {})
+        .finally(function () {
+          window.clearTimeout(timer);
+          window.setTimeout(poll, interval);
+        });
+    }
+
+    window.setTimeout(poll, interval);
+  })();
+</script>
 {% endblock %}
 {% block content %}
 <h1>Job in Progress: {{ job_info.method|job_name }}</h1>
+
+<p role="status" class="text-muted">
+  This job has not finished; this page reloads into the result when it has.
+  <a href="{{ url_for('data.job_by_id', job_id=job_info.job_id) }}">Job overview</a>
+</p>
 
 {{ job_column_table(job_info, show_progress=True, show_duration=False, child_jobs=child_jobs) }}
 

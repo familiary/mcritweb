@@ -12,6 +12,8 @@
   // a new term starts from the first page, whatever its pagination's prefix
   var PAGE_POSITION = /(^|_)(cursor|page)$/;
   var PAGE_SIZE = /(^|_)limit$/;
+  // a hung backend must not leave the region busy for good; past it the full page loads
+  var DEADLINE_MS = 15000;
 
   function urlFor(term) {
     var url = new URL(window.location.href);
@@ -100,6 +102,11 @@
       var url = urlFor(term);
       region.setAttribute("aria-busy", "true");
       var theirs = null;
+      var timedOut = false;
+      var deadline = window.setTimeout(function () {
+        timedOut = true;
+        controller.abort();
+      }, DEADLINE_MS);
       fetch(url, { signal: controller.signal, credentials: "same-origin" })
         .then(function (response) {
           if (!response.ok) {
@@ -132,13 +139,14 @@
           }
         })
         .catch(function (error) {
-          if (error.name === "AbortError") {
+          if (error.name === "AbortError" && !timedOut) {
             return;
           }
           // whatever went wrong, the page the form would load says it best
           window.location.assign(url);
         })
         .finally(function () {
+          window.clearTimeout(deadline);
           if (inFlight === controller) {
             inFlight = null;
             region.removeAttribute("aria-busy");

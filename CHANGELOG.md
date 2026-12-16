@@ -143,6 +143,12 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- The result and linkhunt pages of an unfinished job link to the job's overview and reload into
+  the result once the job has finished or failed, polling `data.job_status`; they were a dead end
+  (#385).
+- An upload shows a labelled progress bar beside the submit spinner (#385).
+- The job overview's status poll and the live search give up on a hung backend after 15 seconds:
+  the poll tries again, and the search loads the full page instead of staying `aria-busy` (#385).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content
