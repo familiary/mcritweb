@@ -1,7 +1,7 @@
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
 {% from 'table/column_table.html' import sample_column_table, matching_result_job_column_table %}
 {% from 'table/matching_statistics_table.html' import matching_statistics_table %}
-{% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id %}
+{% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id, hint_copy %}
 {% from 'table/match_row.html' import famlib_header, famlib_row, matched_function_header, matched_function_row %}
 
 {% extends 'base.html' %}
@@ -24,15 +24,15 @@ Results for Job: {{ job_info.job_id }}
 
 <h2 class="h3">Similarity Scores</h2>
 <table class="table table-hover">
-  <thead class="thead-light">
+  <thead class="table-light">
     <tr>
       {{ famlib_header(ucs_famlib) }}
     </tr>
   </thead>
   <tbody>
     {% for matched_sample in matching_result.getSampleMatches() %}
-      <tr style="background-color:#{{ scp.getMatchHexColorFromResult(matched_sample, 'matched_percent_score_weighted') }}">
-        {{ famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) }}
+      <tr style="background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_score_weighted') }}">
+          {{ famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) }}
       </tr>
     {% endfor %}
   </tbody>
@@ -43,25 +43,25 @@ Results for Job: {{ job_info.job_id }}
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>
   <div class="form-group row">
     <label class="col-4">Filter results to</label>
-    <input class="col-4" type="text" name='filter_function_min_score' id="filter_function_min_score" aria-describedby="filter_function_min_score" placeholder="min score (0-100)" {% if matching_result.getFilterValue("filter_function_min_score") is not none %}value={{matching_result.getFilterValue("filter_function_min_score")}}{% endif %}>
-    <input class="col-4" type="text" name='filter_function_max_score' id="filter_function_max_score" aria-describedby="filter_function_max_score" placeholder="max score (0-100)" {% if matching_result.getFilterValue("filter_function_max_score") is not none %}value={{matching_result.getFilterValue("filter_function_max_score")}}{% endif %}>
-    <input class="col-1" type="checkbox" name='filter_exclude_library' id="filter_exclude_library" aria-describedby="filter_exclude_library" {% if matching_result.getFilterValue("filter_exclude_library") %}checked{% endif %}>
+    <input class="col-4" type="text" name='filter_function_min_score' id="filter_function_min_score" placeholder="min score (0-100)" {% if matching_result.getFilterValue("filter_function_min_score") is not none %}value="{{matching_result.getFilterValue("filter_function_min_score")}}"{% endif %}>
+    <input class="col-4" type="text" name='filter_function_max_score' id="filter_function_max_score" placeholder="max score (0-100)" {% if matching_result.getFilterValue("filter_function_max_score") is not none %}value="{{matching_result.getFilterValue("filter_function_max_score")}}"{% endif %}>
+    <input class="col-1" type="checkbox" name='filter_exclude_library' id="filter_exclude_library" {% if matching_result.getFilterValue("filter_exclude_library") %}checked{% endif %}>
     <label class="col-3" for="filter_exclude_library">exclude functions with library hits</label>
-    <input class="col-1" type="checkbox" name='filter_exclude_pic' id="filter_exclude_pic" aria-describedby="filter_exclude_pic" {% if matching_result.getFilterValue("filter_exclude_pic") %}checked{% endif %}>
+    <input class="col-1" type="checkbox" name='filter_exclude_pic' id="filter_exclude_pic" {% if matching_result.getFilterValue("filter_exclude_pic") %}checked{% endif %}>
     <label class="col-3" for="filter_exclude_pic">exclude PIC hits</label>
-    <button type="submit" class="btn btn-primary">filter</button>
+    <button type="submit" class="btn btn-primary">Filter</button>
   </div>
 </form>
 {{ set_pagination_params(funp, _anchor="function-matches") }}
 <table class="table table-hover">
-  <thead class="thead-light">
+  <thead class="table-light">
     <tr>
       {{ matched_function_header(ucs_functions, unique_match_known=False, sort_pagination=funp) }}
     </tr>
   </thead>
   <tbody>
     {% for matched_function in function_rows %}
-    <tr style="background-color:#{{ scp.getMatchHexColorFromResult(matched_function, 'matched_score', scale=50) }}">
+    <tr style="background-color: {{ scp.getMatchTintFromResult(matched_function, 'matched_score', scale=50) }}">
       {{ matched_function_row(matched_function, matching_result, ucs_functions, unique_match_known=False) }}
     </tr>
     {% endfor %}

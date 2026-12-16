@@ -91,7 +91,7 @@ def test_a_successful_login_forgets_the_failures(client, registered_user):
         attempt(client, registered_user, "not the password")
     attempt(client, registered_user, PASSWORD)
 
-    client.get("/logout", follow_redirects=True)
+    client.post("/logout", follow_redirects=True)
     for _ in range(db.LOGIN_ATTEMPT_LIMIT - 1):
         attempt(client, registered_user, "not the password")
     page = attempt(client, registered_user, "not the password")
@@ -114,7 +114,7 @@ def test_logging_in_to_another_account_does_not_forget_the_failures(app, client,
         attempt(client, registered_user, "not the password")
     attempt(client, "mallory", PASSWORD)
 
-    client.get("/logout", follow_redirects=True)
+    client.post("/logout", follow_redirects=True)
     attempt(client, registered_user, "not the password")
     page = attempt(client, registered_user, "not the password")
 
@@ -137,7 +137,7 @@ def test_the_block_is_on_the_address_not_the_account(client, registered_user):
     # log out first: that successful login put a session on this client, and /login
     # short-circuits to the index for anyone already logged in - which would make the
     # assertion below pass without the throttle being consulted at all
-    client.get("/logout", follow_redirects=True)
+    client.post("/logout", follow_redirects=True)
     assert "Too many failed attempts" in attempt(client, registered_user, "not the password", HERE),         "the address that spent its budget should still be refused"
 
 
@@ -202,7 +202,7 @@ def test_logging_in_does_not_forget_wrong_registration_tokens(app, client, regis
             "registrationToken": "a guess",
         }, environ_base=HERE, follow_redirects=True)
     attempt(client, registered_user, PASSWORD)
-    client.get("/logout", follow_redirects=True)
+    client.post("/logout", follow_redirects=True)
 
     attempt(client, registered_user, "not the password")
     page = attempt(client, registered_user, "not the password")
@@ -221,6 +221,45 @@ def test_no_account_can_be_named_like_a_registration_token_counter(app, client, 
 
     with app.app_context():
         assert UserInfo.fromDb(username="register:alice") is None
+
+
+def _throttle_lines(caplog):
+    return [record.getMessage() for record in caplog.records if record.getMessage().startswith("throttled")]
+
+
+def test_a_refused_attempt_logs_a_bounded_name(client, registered_user, caplog):
+    """The name comes from the form as typed, up to the form field limit, and a refused
+    attempt is cheap to send; logged whole, each one added that much to the log."""
+    burn_the_budget(client)
+    long_name = "x" * 100_000
+    logging.disable(logging.NOTSET)
+    try:
+        with caplog.at_level(logging.WARNING):
+            attempt(client, long_name, "not the password")
+            client.post("/register", data={
+                "username": long_name, "inputPassword1": "pw-12345678", "inputPassword2": "pw-12345678",
+                "registrationToken": "a guess",
+            }, environ_base=HERE)
+    finally:
+        logging.disable(logging.CRITICAL)
+    lines = _throttle_lines(caplog)
+    assert len(lines) == 2
+    for line in lines:
+        assert len(line) < 200
+        # /register counts under "register:<name>", nine characters more
+        assert line.endswith(("... (100000 characters)", "... (100009 characters)"))
+
+
+def test_a_refused_attempt_still_names_a_real_account_whole(client, registered_user, caplog):
+    burn_the_budget(client)
+    name = "twenty.characters_ok"  # as long as a username can be
+    logging.disable(logging.NOTSET)
+    try:
+        with caplog.at_level(logging.WARNING):
+            attempt(client, name, "not the password")
+    finally:
+        logging.disable(logging.CRITICAL)
+    assert _throttle_lines(caplog) == [f"throttled 203.0.113.7 after {db.LOGIN_ATTEMPT_LIMIT} recent failures, 0 of them against {name!r}"]
 
 
 if __name__ == "__main__":

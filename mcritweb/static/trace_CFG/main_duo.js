@@ -1326,6 +1326,19 @@ function highlightUERs(UERtype){
     return Array.isArray(parsed) ? parsed : [];
   }
 
+  // mcritweb: findLoops answers a graph past the bounds of its loop analysis with no
+  // loops and an X-Loop-Analysis header (views/explore.py), and the panel is drawn
+  // without them; this says why, above the graphs.
+  function noteSkippedLoopAnalysis(graph_id, result){
+    var analysis = result && result.getResponseHeader ? result.getResponseHeader("X-Loop-Analysis") : null;
+    if(!analysis || analysis.indexOf("skipped") !== 0){
+      return;
+    }
+    d3.select("#loopAnalysisNote_" + graph_id).text("Function " + graph_id.toUpperCase()
+      + " is too large for loop analysis (" + cfgPanels[graph_id].graph.nodes().length
+      + " blocks); its loops are not highlighted.");
+  }
+
     function loadWithDotGraphAndFunctionIdA(function_id, node_colors) {
       isTraceSupplied = false;
       // Send request for loop information; load when ready
@@ -1345,6 +1358,7 @@ function highlightUERs(UERtype){
                 // mcritweb: issue #69 - each panel keeps its own loops, and the
                 // graph is drawn even when loop detection could not answer.
                 cfgPanels.a.loops = parseLoops(err, result);
+                noteSkippedLoopAnalysis("a", result);  // mcritweb
 
                 // loopify_dagre.init();
                 var modifiedDotFile_a = loopify_dagre.modifiedDotFile;
@@ -1354,14 +1368,19 @@ function highlightUERs(UERtype){
                 cfgPanels.a.rendered = graph_to_display_a;  // mcritweb: issue #69
       
       
-                showGraph("a", node_colors);
-                // mcritweb: issue #69 - the two panels load independently, so a
-                // highlight switched on while this one was still in flight has
-                // already painted the other and would never reach these nodes.
-                reapplyHighlight();
-                renderLoopBoundaries("a");  // mcritweb: issue #69, was loopify_dagre.addBackground()
+                // mcritweb: laid out in a worker, so the page keeps responding meanwhile
+                layOutGraph(cfgPanels.a.rendered, cfgPanels.a.container, function(laidOut) {
+                  showGraph("a", node_colors, laidOut);
+                  // mcritweb: issue #69 - the two panels load independently, so a
+                  // highlight switched on while this one was still in flight has
+                  // already painted the other and would never reach these nodes.
+                  reapplyHighlight();
+                  renderLoopBoundaries("a");  // mcritweb: issue #69, was loopify_dagre.addBackground()
 
-                fnManip.init();
+                  fnManip.init();
+                }, function() {
+                  graphNotLaidOut("a");
+                });
                 // loopCollapser.init();
               });
       });
@@ -1389,6 +1408,7 @@ function highlightUERs(UERtype){
               // mcritweb: issue #69 - each panel keeps its own loops, and the
               // graph is drawn even when loop detection could not answer.
               cfgPanels.b.loops = parseLoops(err, result);
+              noteSkippedLoopAnalysis("b", result);  // mcritweb
 
               // loopify_dagre.init();
               var modifiedDotFile_b = loopify_dagre.modifiedDotFile;
@@ -1398,18 +1418,121 @@ function highlightUERs(UERtype){
               cfgPanels.b.rendered = graph_to_display_b;  // mcritweb: issue #69
     
     
-              showGraph("b", node_colors);
-              // mcritweb: issue #69 - see the "a" loader.
-              reapplyHighlight();
-              renderLoopBoundaries("b");  // mcritweb: issue #69, see the "a" loader
+              // mcritweb: see the "a" loader
+              layOutGraph(cfgPanels.b.rendered, cfgPanels.b.container, function(laidOut) {
+                showGraph("b", node_colors, laidOut);
+                // mcritweb: issue #69 - see the "a" loader.
+                reapplyHighlight();
+                renderLoopBoundaries("b");  // mcritweb: issue #69, see the "a" loader
 
-              fnManip.init();
+                fnManip.init();
+              }, function() {
+                graphNotLaidOut("b");
+              });
               // loopCollapser.init();
             });
     });
 
 
     d3.select("#loading").classed("hidden", true);
+  }
+
+  // mcritweb: a panel whose graph could not be laid out says so where the graph would be
+  function graphNotLaidOut(graph_id) {
+    d3.select("#loading_" + graph_id).classed("hidden", false)
+      .text("This graph of " + cfgPanels[graph_id].graph.nodes().length + " blocks could not be laid out.");
+  }
+
+  // mcritweb: dagre's layout takes seconds on a large graph, so it runs in a worker
+  // (layout_worker.js, which the single function page uses too) and the page keeps
+  // responding meanwhile. Sizing the blocks needs the DOM, so they are measured here first,
+  // by a renderer whose layout keeps the graph it is handed instead of laying it out: that
+  // is the graph, sized by dagre-d3's own code, that the renderer would have laid out. Calls
+  // back with the layout, as dagre-d3's renderer takes it from its layout, or with
+  // undefined when the worker cannot do it, and the graph is then laid out on the page as
+  // before. function_compare.js lays the combined graph out the same way. When dagre itself
+  // fails in the worker (a very large graph overflows its stack), laying the graph out on the
+  // page would fail the same way after freezing it, so notLaidOut is called instead.
+  function layOutGraph(graph, container_id, laidOut, notLaidOut) {
+    var measured;
+    try {
+      measured = measureGraph(graph, container_id);
+    } catch (error) {
+      console.warn("laying the graph out on the page, it could not be measured", error);
+      laidOut(undefined);
+      return;
+    }
+    var worker;
+    try {
+      worker = new Worker(d3.select(container_id).attr("data-layout-worker"));
+    } catch (error) {
+      console.warn("laying the graph out on the page, the layout worker did not start", error);
+      laidOut(undefined);
+      return;
+    }
+    worker.onmessage = function(event) {
+      worker.terminate();
+      if (event.data.error) {
+        console.warn("the graph could not be laid out", event.data.error);
+        notLaidOut();
+        return;
+      }
+      var answer = event.data.graph;
+      var layout = dagreD3.json.decode(answer.nodes, answer.edges, answer.type);
+      layout.graph(answer.value);
+      laidOut(layout);
+    };
+    worker.onerror = function(event) {
+      // the script did not load or run: the layout itself reports through onmessage
+      event.preventDefault();
+      worker.terminate();
+      console.warn("laying the graph out on the page, the layout worker failed", event.message);
+      laidOut(undefined);
+    };
+    worker.postMessage(graphAsJson(measured));
+  }
+
+  function measureGraph(graph, container_id) {
+    var measured;
+    var measuredOnly = {};
+    var renderer = new dagreD3.Renderer().layout({ run: function(sized) { measured = sized; throw measuredOnly; } });
+    // the renderer writes the sizes into the node and edge values it is given, and draws a
+    // block that already has one at that size; the drawing must start from unsized values
+    var unsized = graph.copy();
+    unsized.eachNode(function(id, value) { unsized.node(id, Object.assign({}, value)); });
+    unsized.eachEdge(function(id, u, v, value) { unsized.edge(id, Object.assign({}, value)); });
+    try {
+      renderer.run(unsized, d3.select(container_id + " g"));
+    } catch (error) {
+      if (error !== measuredOnly) {
+        throw error;
+      }
+    } finally {
+      // what the renderer set up to draw the graph, so the drawing starts from the same page
+      d3.select(container_id + " g").selectAll("*").remove();
+      d3.select(container_id + " rect.overlay").remove();
+      d3.select(container_id).on(".zoom", null);
+    }
+    return measured;
+  }
+
+  // A graph as dagreD3.json.decode() takes it. dagreD3.json.encode() does the same, but only
+  // for the graph classes bundled with dagre-d3, and the page's graphs come from graphlib-dot.
+  function graphAsJson(graph) {
+    var nodes = [];
+    var edges = [];
+    graph.eachNode(function(id, value) {
+      var node = { id: id, value: value };
+      var children = graph.children ? graph.children(id) : [];
+      if (children.length) {
+        node.children = children;
+      }
+      nodes.push(node);
+    });
+    graph.eachEdge(function(id, u, v, value) {
+      edges.push({ id: id, u: u, v: v, value: value });
+    });
+    return { nodes: nodes, edges: edges, type: graph.children ? "cdigraph" : "digraph", value: graph.graph() };
   }
 
   // populate the dicts with nodes, edges, and edgelabels
@@ -2181,7 +2304,7 @@ function highlightUERs(UERtype){
 
   // The main function that sets up the graph, initializes all variables and 
   // sets up event listeners
-  function showGraph(graph_id, node_colors) {
+  function showGraph(graph_id, node_colors, laidOut) {
     // mcritweb: issue #69 - showGraph runs once per panel, and the handlers it
     // binds at the bottom used to say nothing about which panel they were for.
     // Everything they need comes off the panel table instead:
@@ -2203,6 +2326,10 @@ function highlightUERs(UERtype){
 
     // Render the graphlib object using d3.
     var renderer = new dagreD3.Renderer();
+    // mcritweb: a graph laid out by layOutGraph() is drawn with that layout
+    if (laidOut) {
+      renderer.layout({ run: function() { return laidOut; } });
+    }
     // renderer.run(g, d3.select("#graphContainer g"));
 
     //Render the modified file (output from loopified code) i.e. the file with invisible edges, ports etc.
@@ -2282,10 +2409,6 @@ function highlightUERs(UERtype){
     isHoverOnLeftPanel = false;
   })
 
-  d3.select("#enableTooltip").on("change", function(){
-    isTooltipEnabled = this.checked;
-  });
-
   d3.select("#enableNodeDrag").on("change", function(){
     is_node_dragging_enabled = this.checked;
   });  
@@ -2334,13 +2457,6 @@ function highlightUERs(UERtype){
 
     }
 
-  });
-
-  d3.select("#loopBgFill").on("change", function(){
-     // mcritweb: issue #69 - the boundaries are drawn per panel here, so this
-     // toggles both groups instead of the one-graph page's single #bgFill.
-     isLoopBoundaryShown = this.checked;
-     setLoopBoundaryVisibility();
   });
 
   //enable or disable brush using checkbox
@@ -2448,20 +2564,6 @@ function highlightUERs(UERtype){
 
     });    
     
-    d3.select("#showCycles")
-        .on("click", function(){
-          setHighlightMode(isCycleShown ? null : "cycles");
-        }
-      );
-
-    // mcritweb: issue #69 - Show Loops was only ever bound by loopCollapser.init(),
-    // which this page does not call, so the button did nothing at all.
-    d3.select("#showLoops")
-        .on("click", function(){
-          setHighlightMode(isLoopShown ? null : "loops");
-        }
-      );
-
     /* Disabled this feature, Will collapse instead */
       // $("g.node.enter").click(function(){
       //           $(this).find("tspan").toggle(); 
@@ -2882,19 +2984,11 @@ function highlightUERs(UERtype){
               text+=d3.select(this).text() + "\n";
             });
 
-            // mcritweb: issue #69 - getBBox is in the graph's own units while the
-            // graph is drawn at whatever the zoom currently is, so an unscaled width
-            // was wrong by that factor, and nothing held the result inside the panel:
-            // a wide block gave a 344px tooltip in a 558px half and overflowed it by
-            // 43.7px, clipping the text. Scaled, then clamped to the frame, with the
-            // left edge clamped so the right edge lands inside it too.
-            var graph_transform = inner.attr("transform");
-            var graph_scale = graph_transform ? d3.transform(graph_transform).scale[0] : 1;
-            var box_padding = 6;  // the 3px this handler sets, on both sides
-            var frame_width = frame.clientWidth;
-            var width = rect.node().getBBox().width * graph_scale * 1.25;
-            width = Math.min(width, frame_width - box_padding - 2);
-            xPosition = Math.max(0, Math.min(xPosition, frame_width - width - box_padding - 1));
+            // mcritweb: the box used to be sized from the block's drawn width, which
+            // says nothing about the width of its text at the tooltip's own font, so
+            // most instructions ran out of the box and out of the pane. The box now
+            // takes its text's width and placeCfgTooltip() (function_compare.js)
+            // keeps it in the pane and the window once it is shown.
 
             //Update the tooltip position and value
             // The stylesheet under static/trace_CFG/ is vendored and styles
@@ -2913,9 +3007,6 @@ function highlightUERs(UERtype){
               .style("pointer-events", "none")
               .style("white-space", "pre")
               .style("font-family", "monospace")
-              .style("left", xPosition + "px")
-              .style("top", yPosition + "px")
-              .style("width", function(){return width + "px"})
               .select(value_id)
               .text(text);
 
@@ -2925,6 +3016,8 @@ function highlightUERs(UERtype){
 
             //Show the tooltip
             d3.select(tooltip_id).classed("hidden", false);
+            // function_compare.js, loaded by this page's template
+            placeCfgTooltip(d3.select(tooltip_id).node(), frame, [xPosition, yPosition]);
           }
 
       })
@@ -3518,19 +3611,45 @@ function highlightUERs(UERtype){
       if (picblockhash) {
         var hash_only = picblockhash.substring(picblockhash.indexOf('x') + 1);
         
-        lookups.push(fetchPicBlockMatches(code, hash_only));
+        // started by runLimited(), a few at a time; bound, since `code` is rebound per block
+        lookups.push(fetchPicBlockMatches.bind(null, code, hash_only));
       }
       codes[i] = code;
     }    
     
-    // mcritweb: lookups are asynchronous and parallel (synchronous XHR is deprecated); render once all settle
+    // mcritweb: lookups are asynchronous (synchronous XHR is deprecated) and at most
+    // PICBLOCK_LOOKUPS_IN_FLIGHT at a time; render once all settle
     var blockCodes = codes;
-    Promise.all(lookups).then(function(){
+    runLimited(lookups, PICBLOCK_LOOKUPS_IN_FLIGHT).then(function(){
       // initialize() replaces `codes` when another graph is loaded; drop this one's late result
       if (blockCodes === codes) {
         renderCodefromGraph();
       }
     });
+  }
+
+  // mcritweb: a large function has one lookup per block, and starting them all at once ran
+  // the browser out of connections: of 1808 lookups for a 5367-block function, 434 failed
+  // with ERR_INSUFFICIENT_RESOURCES and their blocks showed no matches
+  var PICBLOCK_LOOKUPS_IN_FLIGHT = 8;
+
+  // Starts the tasks (functions returning a promise that does not reject) with at most `limit`
+  // of them pending, in order, and resolves once all of them have settled.
+  function runLimited(tasks, limit) {
+    var next = 0;
+    function startNext() {
+      if (next >= tasks.length) {
+        return Promise.resolve();
+      }
+      var task = tasks[next];
+      next += 1;
+      return task().then(startNext, startNext);
+    }
+    var runners = [];
+    for (var i = 0; i < Math.min(limit, tasks.length); i++) {
+      runners.push(startNext());
+    }
+    return Promise.all(runners);
   }
 
   // A failed lookup leaves the block as it is without a picblockhash: no match line.
@@ -3807,6 +3926,43 @@ function highlightUERs(UERtype){
   function setLoopBoundaryVisibility(){
     // one group per panel here, rather than the single #bgFill the one-graph page has
     d3.selectAll("g.bgFill").style("display", isLoopBoundaryShown ? null : "none");
+  }
+
+  // mcritweb: showGraph used to bind these four, so using one before the first graph
+  // was drawn did nothing, and the page draws the graphs only once they come into
+  // view. A panel picks up what they set when it draws (reapplyHighlight,
+  // renderLoopBoundaries, the hover handler), so the page binds them as the viewer
+  // starts, and the checkboxes, which may have been changed before it loaded, are read.
+  function bindDisplayControls(){
+    var tooltipBox = document.getElementById("enableTooltip");
+    var boundaryBox = document.getElementById("loopBgFill");
+    if (tooltipBox) { isTooltipEnabled = tooltipBox.checked; }
+    if (boundaryBox) { isLoopBoundaryShown = boundaryBox.checked; }
+
+    d3.select("#enableTooltip").on("change", function(){
+      isTooltipEnabled = this.checked;
+    });
+
+    d3.select("#loopBgFill").on("change", function(){
+       // mcritweb: issue #69 - the boundaries are drawn per panel here, so this
+       // toggles both groups instead of the one-graph page's single #bgFill.
+       isLoopBoundaryShown = this.checked;
+       setLoopBoundaryVisibility();
+    });
+
+    d3.select("#showCycles")
+        .on("click", function(){
+          setHighlightMode(isCycleShown ? null : "cycles");
+        }
+      );
+
+    // mcritweb: issue #69 - Show Loops was only ever bound by loopCollapser.init(),
+    // which this page does not call, so the button did nothing at all.
+    d3.select("#showLoops")
+        .on("click", function(){
+          setHighlightMode(isLoopShown ? null : "loops");
+        }
+      );
   }
 
   // The two highlights paint the same rects, so at most one of them is on.

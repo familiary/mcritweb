@@ -18,8 +18,7 @@ setting silently loses the column. They are also the sort ids: given a table's
 `views/result_sorting.py` looks up to order the rows.
 
 The macros emit cells only. The enclosing `<tr>` stays at the call site, because its
-background colour is per-table and because `result_compare_all.html`'s library table
-opens its row differently from every other copy.
+background colour is per-table.
 
 A macro does not close over the caller's scope, so everything the old inline blocks
 read straight from the render context - `matching_result`, the ScoreColorProvider
@@ -27,8 +26,7 @@ read straight from the render context - `matching_result`, the ScoreColorProvide
 here. `url_for`, `request` and `join_hint_strings` are Jinja globals and do reach a
 macro, which is why they are not parameters.
 #}
-{% from 'table/links.html' import format_family_name %}
-{% from 'table/pagination_widget.html' import sortable_header_col %}
+{% from 'table/links.html' import format_family_name, hint_copy %}
 
 {# Defaults for when a caller has no stored column settings. Mirrors
    UserColumnSettings._default_settings; keep the two in step. #}
@@ -37,12 +35,17 @@ macro, which is why they are not parameters.
 {% set MATCHED_FUNCTION_COLUMNS = ["function_id_a", "offset_a", "offset_b", "function_id_b", "num_bytes", "best_score", "is_minhash_match", "is_pichash_match", "is_library_match", "is_unique_match"] %}
 
 
-{# One header cell. With the table's `Pagination` as `sort_pagination` it is the
-   `sortable_header_col` the listing pages sort through, sorting on `sort_by`, a column
-   id `views/result_sorting.py` has a key for. Without one it is a plain header, for a
-   table there is nothing to sort on: the sample-filtered page shows one sample, and the
-   1-vs-1 page does not paginate its similarity scores. #}
-{% macro header_cell(sort_pagination, sort_by, align=none, colspan=none) %}{% set label = caller() %}{% if sort_pagination is none %}<th{% if align is not none %} style="text-align: {{ align }};"{% endif %}{% if colspan is not none %} colspan="{{ colspan }}"{% endif %} scope="col">{{ label }}</th>{% else %}{% call sortable_header_col(sort_pagination, sort_by, align=align or "left", colspan=colspan) %}{{ label }}{% endcall %}{% endif %}{% endmacro %}
+{# One header cell. With the table's `Pagination` as `sort_pagination` its label is a
+   link that sorts the table on `sort_by`, a column id `views/result_sorting.py` has a
+   key for: ascending, or descending when the table is sorted ascending on it already.
+   A plain link rather than the `sortable_header_col` of the listing pages, whose
+   `onclick` the page's CSP is about to forbid; the link keeps the other tables' state
+   through the URL and the table's anchor through `set_pagination_params`.
+
+   Without a `sort_pagination` it is a plain header, for a table there is nothing to
+   sort on: the sample-filtered page shows one sample, and the 1-vs-1 page does not
+   paginate its similarity scores. #}
+{% macro header_cell(sort_pagination, sort_by, align=none, colspan=none) %}{% set label = caller() %}{% set is_sorted = sort_pagination is not none and sort_pagination.sort_by == sort_by %}<th{% if align is not none %} style="text-align: {{ align }};"{% endif %}{% if colspan is not none %} colspan="{{ colspan }}"{% endif %} scope="col"{% if is_sorted %} aria-sort="{{ 'ascending' if sort_pagination.is_ascending else 'descending' }}"{% endif %}>{% if sort_pagination is none %}{{ label }}{% else %}<a class="sort-link" href="{{ sort_pagination.get_sort_link(sort_by, not (is_sorted and sort_pagination.is_ascending), **(sort_pagination|getattr('_extra_pagination_params', {}))) }}">{{ label }}&nbsp;<i class="fa-solid {% if not is_sorted %}fa-sort{% elif sort_pagination.is_ascending %}fa-sort-up{% else %}fa-sort-down{% endif %}" aria-hidden="true"></i></a>{% endif %}</th>{% endmacro %}
 
 
 {# Header of the family/library match tables: best matches per family, the library
@@ -53,11 +56,11 @@ macro, which is why they are not parameters.
 {% macro famlib_header(ucs_famlib, sort_pagination=none) %}{% set columns = FAMLIB_COLUMNS if ucs_famlib is none else ucs_famlib %}
       {% for column_type in columns %}
         {% if column_type == "family_name" %}
-        {% call header_cell(sort_pagination, "family_name") %}<i class="fa-solid fa-bug " title="Family ID"></i>{% endcall %}
+        {% call header_cell(sort_pagination, "family_name") %}<i class="fa-solid fa-bug " title="Family" aria-hidden="true"></i><span class="visually-hidden">Family</span>{% endcall %}
         {% elif column_type == "version" %}
           {% call header_cell(sort_pagination, "version") %}Version{% endcall %}
         {% elif column_type == "sample_id" %}
-        {% call header_cell(sort_pagination, "sample_id", align="right") %}<i class="fa-solid fa-virus" title="Sample ID"></i>{% endcall %}
+        {% call header_cell(sort_pagination, "sample_id", align="right") %}<i class="fa-solid fa-virus" title="Sample ID" aria-hidden="true"></i><span class="visually-hidden">Sample ID</span>{% endcall %}
         {% elif column_type == "sha256" %}
           {% call header_cell(sort_pagination, "sha256", align="right") %}SHA256{% endcall %}
         {% elif column_type == "filename" %}
@@ -86,7 +89,7 @@ macro, which is why they are not parameters.
    in views/data.py gives the page: the byte totals each score's tooltip divides by. #}
 {% macro famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) %}{% set columns = FAMLIB_COLUMNS if ucs_famlib is none else ucs_famlib %}{% for column_type in columns %}
           {% if column_type == "family_name" %}
-            <td valign="middle">{{ format_family_name(matched_sample.family, matched_sample.family_id) }}&nbsp;<a aria-label="Filter by this family" title="Filter by this family" href="{{ url_for(request.endpoint, famid=matched_sample.family_id, samp=1, funp=1, **request.view_args) }}#sample-matches"><i class="fa-solid fa-filter"></i></a></td>
+            <td valign="middle" class="family">{{ format_family_name(matched_sample.family, matched_sample.family_id) }}&nbsp;<a aria-label="Filter by this family" title="Filter by this family" href="{{ url_for(request.endpoint, famid=matched_sample.family_id, samp=1, funp=1, **request.view_args) }}#sample-matches"><i class="fa-solid fa-filter"></i></a></td>
           {% elif column_type == "version" %}
             <td valign="middle">{{ matched_sample.version }}</td>
           {% elif column_type == "sample_id" %}
@@ -106,15 +109,20 @@ macro, which is why they are not parameters.
           {% elif column_type == "num_library" %}
             <td style="text-align: right;" valign="middle">{{ matched_sample.matched_functions_library }}</td>
           {% elif column_type == "direct_score" %}
-            <td style="text-align: right;" valign="middle"><span class="hint--left" data-hint="Weighted Direct Score: &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_score_weighted) }} / {{ '%.2f'|format(divisors.matchable) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_score_weighted) }}%">{{ "%3.0f"|format(matched_sample.matched_percent_score_weighted) }}</span></td>
+            {% set hint %}Weighted Direct Score: &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_score_weighted) }} / {{ '%.2f'|format(divisors.matchable) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_score_weighted) }}%{% endset %}
+            <td style="text-align: right;" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_score_weighted) }}</span>{{ hint_copy(hint) }}</td>
           {% elif column_type == "direct_nonlib_score" %}
-            <td style="text-align: right;" valign="middle"><span class="hint--left" data-hint="Weighted Direct Score (Library Excluded): &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_nonlib_score_weighted) }} / {{ '%.2f'|format(divisors.nonlibrary) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_nonlib_score_weighted) }}%">{{ "%3.0f"|format(matched_sample.matched_percent_nonlib_score_weighted) }} </span></td>
+            {% set hint %}Weighted Direct Score (Library Excluded): &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_nonlib_score_weighted) }} / {{ '%.2f'|format(divisors.nonlibrary) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_nonlib_score_weighted) }}%{% endset %}
+            <td style="text-align: right;" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_nonlib_score_weighted) }} </span>{{ hint_copy(hint) }}</td>
           {% elif column_type == "frequency_score" %}
-            <td style="text-align: right; background-color:#{{ scp.getMatchHexColorFromResult(matched_sample, 'matched_percent_frequency_weighted') }}" valign="middle"><span class="hint--left" data-hint="Frequency Weighted Score: &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_frequency_weighted) }} / {{ '%.2f'|format(divisors.matchable) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_frequency_weighted) }}%">{{ "%3.0f"|format(matched_sample.matched_percent_frequency_weighted) }}</span></td>
+            {% set hint %}Frequency Weighted Score: &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_frequency_weighted) }} / {{ '%.2f'|format(divisors.matchable) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_frequency_weighted) }}%{% endset %}
+            <td style="text-align: right; background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_frequency_weighted') }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_frequency_weighted) }}</span>{{ hint_copy(hint) }}</td>
           {% elif column_type == "frequency_nonlib_score" %}
-            <td style="text-align: right; background-color:#{{ scp.getMatchHexColorFromResult(matched_sample, 'matched_percent_nonlib_frequency_weighted') }}" valign="middle"><span class="hint--left" data-hint="Frequency Weighted Score (Library Excluded): &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_nonlib_frequency_weighted) }} / {{ '%.2f'|format(divisors.nonlibrary) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_nonlib_frequency_weighted) }}%">{{ "%3.0f"|format(matched_sample.matched_percent_nonlib_frequency_weighted) }}</span></td>
+            {% set hint %}Frequency Weighted Score (Library Excluded): &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_nonlib_frequency_weighted) }} / {{ '%.2f'|format(divisors.nonlibrary) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_nonlib_frequency_weighted) }}%{% endset %}
+            <td style="text-align: right; background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_nonlib_frequency_weighted') }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_nonlib_frequency_weighted) }}</span>{{ hint_copy(hint) }}</td>
           {% elif column_type == "uniq_score" %}
-            <td style="text-align: right; background-color:#{{ scp.getUniqueColorScore(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}" valign="middle"><span class="hint--left" data-hint="Unique Matching Score: &#10;Functions: {{ '%4d'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['functions_matched']) }} &#10;Bytes: {{ '%2d'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['bytes_matched']) }} &#10;Percent: {{ '%5.2f'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}%">{{ '%5.2f'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}%</span></td>
+            {% set hint %}Unique Matching Score: &#10;Functions: {{ '%4d'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['functions_matched']) }} &#10;Bytes: {{ '%2d'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['bytes_matched']) }} &#10;Percent: {{ '%5.2f'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}%{% endset %}
+            <td style="text-align: right; background-color: {{ scp.getUniqueTint(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ '%5.2f'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}%</span>{{ hint_copy(hint) }}</td>
           {% endif %}
         {% endfor %}{% endmacro %}
 
@@ -125,9 +133,9 @@ macro, which is why they are not parameters.
         {% if column_type == "matched_function_id" %}
           {% call header_cell(sort_pagination, "matched_function_id") %}Function ID{% endcall %}
         {% elif column_type == "offset" %}
-          {% call header_cell(sort_pagination, "offset", align="right") %}offset{% endcall %}
+          {% call header_cell(sort_pagination, "offset", align="right") %}Offset{% endcall %}
         {% elif column_type == "num_bytes" %}
-          {% call header_cell(sort_pagination, "num_bytes", align="right") %}num_bytes{% endcall %}
+          {% call header_cell(sort_pagination, "num_bytes", align="right") %}Bytes{% endcall %}
         {% elif column_type == "num_matched_families" %}
           {% call header_cell(sort_pagination, "num_matched_families", align="right") %}Matched Families{% endcall %}
         {% elif column_type == "num_matched_samples" %}
@@ -162,7 +170,8 @@ macro, which is why they are not parameters.
               {% if aggregate["num_families_matched"] == 1 %}
                <span><i class="fa-solid fa-bug" title="Family ID"></i>&nbsp; {{ join_hint_strings(aggregate['families_matched']) }}</span>
               {% elif aggregate["num_families_matched"] in [2, 3, 4, 5] %}
-               <span class="hint--right" data-hint="{{ join_hint_strings(aggregate['families_matched']) }}">{{ aggregate["num_families_matched"] }}&nbsp;<i class="fa-solid fa-bug " title="Family ID"></i></span>
+               {% set hint = join_hint_strings(aggregate['families_matched']) %}
+               <span class="hint--right" data-hint="{{ hint }}">{{ aggregate["num_families_matched"] }}&nbsp;<i class="fa-solid fa-bug " title="Family ID"></i></span>{{ hint_copy(hint) }}
               {% else %}
                 {{ aggregate["num_families_matched"] }}
               {% endif %}
@@ -178,9 +187,9 @@ macro, which is why they are not parameters.
           {% elif column_type == "num_pichash" %}
             <td style="text-align: right;" valign="middle">{{ aggregate["pichash_matches"] }}</td>
           {% elif column_type == "is_library_match" %}
-            <td style="text-align: right;" valign="middle"><i {% if aggregate["library_matches"] %} style="color:green;" class="fa-solid fa-square-check" {% else %} style="color:darkred;" class="fa-solid fa-times-circle" {% endif %}></i></td>
+            <td style="text-align: right;" valign="middle"><i {% if aggregate["library_matches"] %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
           {% elif column_type == "is_unique_match" %}
-            <td style="text-align: right;" valign="middle"><i {% if aggregate["is_family_unique"] %} style="color:green;" class="fa-solid fa-square-check" {% else %} style="color:darkred;" class="fa-solid fa-times-circle" {% endif %}></i></td>
+            <td style="text-align: right;" valign="middle"><i {% if aggregate["is_family_unique"] %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
           {% endif %}
         {% endfor %}{% endmacro %}
 
@@ -233,12 +242,12 @@ macro, which is why they are not parameters.
       {% elif column_type == "best_score" %}
       <td style="text-align: right;" valign="middle">{{ "%3.0f"|format(matched_function.matched_score) }}</td>
       {% elif column_type == "is_minhash_match" %}
-      <td style="text-align: center;" valign="middle"><i {% if matched_function.match_is_minhash %} style="color:green;" class="fa-solid fa-square-check" {% else %} style="color:darkred;" class="fa-solid fa-times-circle" {% endif %}></i></td>
+      <td style="text-align: center;" valign="middle"><i {% if matched_function.match_is_minhash %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
       {% elif column_type == "is_pichash_match" %}
-      <td style="text-align: center;" valign="middle"><i {% if matched_function.match_is_pichash %} style="color:green;" class="fa-solid fa-square-check" {% else %} style="color:darkred;" class="fa-solid fa-times-circle" {% endif %}></i></td>
+      <td style="text-align: center;" valign="middle"><i {% if matched_function.match_is_pichash %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
       {% elif column_type == "is_library_match" %}
-      <td style="text-align: center;" valign="middle"><i {% if matching_result.hasLibraryMatch(matched_function.function_id) %} style="color:green;" class="fa-solid fa-square-check" {% else %} style="color:darkred;" class="fa-solid fa-times-circle" {% endif %}></i></td>
+      <td style="text-align: center;" valign="middle"><i {% if matching_result.hasLibraryMatch(matched_function.function_id) %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
       {% elif column_type == "is_unique_match" and unique_match_known %}
-      <td style="text-align: center;" valign="middle"><i {% if matching_result.getFamilyIdsMatchedByFunctionId(matched_function.function_id)|length == 1 %} style="color:green;" class="fa-solid fa-square-check" {% else %} style="color:darkred;" class="fa-solid fa-times-circle" {% endif %}></i></td>
+      <td style="text-align: center;" valign="middle"><i {% if matching_result.getFamilyIdsMatchedByFunctionId(matched_function.function_id)|length == 1 %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
       {% endif %}
     {% endfor %}{% endmacro %}

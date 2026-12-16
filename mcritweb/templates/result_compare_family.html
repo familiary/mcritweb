@@ -1,9 +1,10 @@
-{% from 'table/match_diagram.html' import match_diagram %}
+{% from 'table/match_diagram.html' import match_diagram with context %}
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
 {% from 'table/column_table.html' import sample_column_table, matching_result_job_column_table %}
 {% from 'table/matching_statistics_table.html' import matching_statistics_table %}
-{% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id %}
+{% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id, hint_copy %}
 {% from 'table/match_row.html' import famlib_header, famlib_row, aggregated_function_header, aggregated_function_row %}
+{% from 'table/compare_breadcrumb.html' import compare_breadcrumb %}
 
 {% extends 'base.html' %}
 {% block title%}
@@ -15,6 +16,9 @@ Results for Job: {{ job_info.job_id }}
 {% block content %}
 <h1>Results for Job: {{ job_info.method|job_name }}</h1>
 <p>Showing matches against family: {{ matching_result.getFamilyNameByFamilyId(famid) }}</p>
+<hr />
+
+{{ compare_breadcrumb(job_info.job_id, 'family', famid=famid, family_name=matching_result.getFamilyNameByFamilyId(famid)) }}
 
 {{ matching_result_job_column_table(job_info) }}
 
@@ -32,30 +36,30 @@ Results for Job: {{ job_info.job_id }}
     <input type="hidden" id="samp" name="samp" value="{{ samp.page }}">
     <input type="hidden" id="funp" name="funp" value="{{ funp.page }}">
     <label class="col-6">Filter results to (nonlib) direct score</label>
-    <input class="col-3" type="text" name='filter_direct_min_score' id="filter_direct_min_score" aria-describedby="filter_direct_min_score" placeholder="regular (0-100)" {% if matching_result.getFilterValue("filter_direct_min_score") is not none %}value={{matching_result.getFilterValue("filter_direct_min_score")}}{% endif %}>
-    <input class="col-3" type="text" name='filter_direct_nonlib_min_score' id="filter_direct_nonlib_min_score" aria-describedby="filter_direct_nonlib_min_score" placeholder="nonlib (0-100)" {% if matching_result.getFilterValue("filter_direct_nonlib_min_score") is not none %}value={{matching_result.getFilterValue("filter_direct_nonlib_min_score")}}{% endif %}>
+    <input class="col-3" type="text" name='filter_direct_min_score' id="filter_direct_min_score" aria-describedby="filter_direct_min_score" placeholder="regular (0-100)" {% if matching_result.getFilterValue("filter_direct_min_score") is not none %}value="{{matching_result.getFilterValue("filter_direct_min_score")}}"{% endif %}>
+    <input class="col-3" type="text" name='filter_direct_nonlib_min_score' id="filter_direct_nonlib_min_score" aria-describedby="filter_direct_nonlib_min_score" placeholder="nonlib (0-100)" {% if matching_result.getFilterValue("filter_direct_nonlib_min_score") is not none %}value="{{matching_result.getFilterValue("filter_direct_nonlib_min_score")}}"{% endif %}>
     <label class="col-6">Filter results to (nonlib) frequency score</label>
-    <input class="col-3" type="text" name='filter_frequency_min_score' id="filter_frequency_min_score" aria-describedby="filter_frequency_min_score" placeholder="regular (0-100)" {% if matching_result.getFilterValue("filter_frequency_min_score") is not none %}value={{matching_result.getFilterValue("filter_frequency_min_score")}}{% endif %}>
-    <input class="col-3" type="text" name='filter_frequency_nonlib_min_score' id="filter_frequency_nonlib_min_score" aria-describedby="filter_frequency_nonlib_min_score" placeholder="nonlib (0-100)" {% if matching_result.getFilterValue("filter_frequency_nonlib_min_score") is not none %}value={{matching_result.getFilterValue("filter_frequency_nonlib_min_score")}}{% endif %}>
+    <input class="col-3" type="text" name='filter_frequency_min_score' id="filter_frequency_min_score" aria-describedby="filter_frequency_min_score" placeholder="regular (0-100)" {% if matching_result.getFilterValue("filter_frequency_min_score") is not none %}value="{{matching_result.getFilterValue("filter_frequency_min_score")}}"{% endif %}>
+    <input class="col-3" type="text" name='filter_frequency_nonlib_min_score' id="filter_frequency_nonlib_min_score" aria-describedby="filter_frequency_nonlib_min_score" placeholder="nonlib (0-100)" {% if matching_result.getFilterValue("filter_frequency_nonlib_min_score") is not none %}value="{{matching_result.getFilterValue("filter_frequency_nonlib_min_score")}}"{% endif %}>
     <input class="col-1" type="checkbox" name='filter_unique_only' id="filter_unique_only" aria-describedby="filter_unique_only" {% if matching_result.getFilterValue("filter_unique_only") %}checked{% endif %}>
     <label class="col-5" for="filter_unique_only">only show samples with unique matches</label>
     <div class="d-grid gap-4 d-md-block">
-      <button class="btn btn-primary" type="submit" name="filter_button_action" value="filter">filter</button>
-      <button class="btn btn-secondary" type="submit" name="filter_button_action" value="clear">clear</button>
+      <button class="btn btn-primary" type="submit" name="filter_button_action" value="filter">Filter</button>
+      <button class="btn btn-secondary" type="submit" name="filter_button_action" value="clear">Clear</button>
     </div>
   </div>
 </form>
 {{ set_pagination_params(samp, _anchor="sample-matches") }}
 <table class="table table-hover">
-  <thead class="thead-light">
+  <thead class="table-light">
     <tr>
       {{ famlib_header(ucs_famlib, sort_pagination=samp) }}
     </tr>
   </thead>
   <tbody>
     {% for matched_sample in sample_rows %}
-      <tr style="background-color:#{{ scp.getMatchHexColorFromResult(matched_sample, 'matched_percent_score_weighted') }}">
-        {{ famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) }}
+      <tr style="background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_score_weighted') }}">
+          {{ famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) }}
       </tr>
     {% endfor %}
   </tbody>
@@ -76,11 +80,11 @@ Results for Job: {{ job_info.job_id }}
     <input type="hidden" id="samp" name="samp" value="{{ samp.page }}">
     <input type="hidden" id="funp" name="funp" value="{{ funp.page }}">
     <label class="col-4">Filter to match score</label>
-    <input class="col-4" type="text" name='filter_function_min_score' id="filter_function_min_score" aria-describedby="filter_function_min_score" placeholder="min score (0-100)" {% if matching_result.getFilterValue("filter_function_min_score") is not none %}value={{matching_result.getFilterValue("filter_function_min_score")}}{% endif %}>
-    <input class="col-4" type="text" name='filter_function_max_score' id="filter_function_max_score" aria-describedby="filter_function_max_score" placeholder="max score (0-100)" {% if matching_result.getFilterValue("filter_function_max_score") is not none %}value={{matching_result.getFilterValue("filter_function_max_score")}}{% endif %}>
+    <input class="col-4" type="text" name='filter_function_min_score' id="filter_function_min_score" aria-describedby="filter_function_min_score" placeholder="min score (0-100)" {% if matching_result.getFilterValue("filter_function_min_score") is not none %}value="{{matching_result.getFilterValue("filter_function_min_score")}}"{% endif %}>
+    <input class="col-4" type="text" name='filter_function_max_score' id="filter_function_max_score" aria-describedby="filter_function_max_score" placeholder="max score (0-100)" {% if matching_result.getFilterValue("filter_function_max_score") is not none %}value="{{matching_result.getFilterValue("filter_function_max_score")}}"{% endif %}>
     <label class="col-4">Filter to sample count</label>
-    <input class="col-4" type="text" name='filter_min_num_samples' id="filter_min_num_samples" aria-describedby="filter_min_num_samples" placeholder="min. samples" {% if matching_result.getFilterValue("filter_min_num_samples") is not none %}value={{matching_result.getFilterValue("filter_min_num_samples")}}{% endif %}>
-    <input class="col-4" type="text" name='filter_max_num_samples' id="filter_max_num_samples" aria-describedby="filter_max_num_samples" placeholder="max. samples" {% if matching_result.getFilterValue("filter_max_num_samples") is not none %}value={{matching_result.getFilterValue("filter_max_num_samples")}}{% endif %}>
+    <input class="col-4" type="text" name='filter_min_num_samples' id="filter_min_num_samples" aria-describedby="filter_min_num_samples" placeholder="min. samples" {% if matching_result.getFilterValue("filter_min_num_samples") is not none %}value="{{matching_result.getFilterValue("filter_min_num_samples")}}"{% endif %}>
+    <input class="col-4" type="text" name='filter_max_num_samples' id="filter_max_num_samples" aria-describedby="filter_max_num_samples" placeholder="max. samples" {% if matching_result.getFilterValue("filter_max_num_samples") is not none %}value="{{matching_result.getFilterValue("filter_max_num_samples")}}"{% endif %}>
     <input class="col-1" type="checkbox" name='filter_exclude_library' id="filter_exclude_library" aria-describedby="filter_exclude_library" {% if matching_result.getFilterValue("filter_exclude_library") %}checked{% endif %}>
     <label class="col-3" for="filter_exclude_library">exclude functions with library hits</label>
     <input class="col-1" type="checkbox" name='filter_exclude_pic' id="filter_exclude_pic" aria-describedby="filter_exclude_pic" {% if matching_result.getFilterValue("filter_exclude_pic") %}checked{% endif %}>
@@ -88,22 +92,22 @@ Results for Job: {{ job_info.job_id }}
     <input class="col-1" type="checkbox" name='filter_func_unique' id="filter_func_unique" aria-describedby="filter_func_unique" {% if matching_result.getFilterValue("filter_func_unique") %}checked{% endif %}>
     <label class="col-3" for="filter_func_unique">unique only</label>
     <div class="d-grid gap-4 d-md-block">
-      <button class="btn btn-primary" type="submit" name="filter_button_action" value="filter">filter</button>
-      <button class="btn btn-secondary" type="submit" name="filter_button_action" value="clear">clear</button>
+      <button class="btn btn-primary" type="submit" name="filter_button_action" value="filter">Filter</button>
+      <button class="btn btn-secondary" type="submit" name="filter_button_action" value="clear">Clear</button>
     </div>
   </div>
 </form>
 {{ set_pagination_params(funp, _anchor="function-matches") }}
 <table class="table table-hover">
-  <thead class="thead-light">
+  <thead class="table-light">
     <tr>
       {{ aggregated_function_header(ucs_functions, sort_pagination=funp) }}
     </tr>
   </thead>
   <tbody>
     {% for aggregate in function_rows %}
-      <tr style="background-color:#{{ scp.getMatchHexColorByScore50(aggregate['best_score'] + aggregate['pichash_matches'], 0.4) }}">
-        {{ aggregated_function_row(aggregate, matching_result, ucs_functions) }}
+      <tr style="background-color: {{ scp.getMatchTintByScore50(aggregate['best_score'] + aggregate['pichash_matches']) }}">
+          {{ aggregated_function_row(aggregate, matching_result, ucs_functions) }}
       </tr>
     {% endfor %}
   </tbody>
