@@ -340,6 +340,8 @@ def create_app(test_config=None, instance_path=None):
     # a token looked for in the form would have the whole upload parsed before
     # analyze.query could refuse one over the caller's cap. See mcritweb/csrf.py.
     csrf.header_only(analyze.query)
+    # takes a JSON body, so a token could only come as a header; main.js sends one (#441)
+    csrf.header_only(explore.getPicBlockMatchesBatch)
 
     db.init_app(app)
     db.migrate(app)

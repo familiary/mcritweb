@@ -140,7 +140,8 @@ def test_a_large_graph_shows_its_code_first_and_follows_without_a_click(browser_
         assert "CFG_CODE_FIRST_BLOCKS = 3;" in body
         route.fulfill(response=response, body=body)
     browser_page.route("**/static/trace_CFG/main.js", rewrite)
-    browser_page.route("**/explore/findLoops/", lambda route: held.append(route))
+    # the graph waits for its layout worker; its loops come with it, findLoops is not asked (#441)
+    browser_page.route("**/static/trace_CFG/layout_worker.js", lambda route: held.append(route))
     browser_page.on("request", lambda request: lookups.append(request.url) if "getPicBlockMatches" in request.url else None)
     browser_page.on("pageerror", lambda error: errors.append(str(error)))
     browser_page.goto(f"{live_server}/explore/functions/{harness.FUNCTION_A}")
@@ -152,7 +153,7 @@ def test_a_large_graph_shows_its_code_first_and_follows_without_a_click(browser_
     assert browser_page.is_visible("#cfgDeferred")
     assert browser_page.inner_text("#cfgDeferredNote").startswith("Laying out ")
     assert browser_page.evaluate("document.activeElement.id") != "cfgDeferredNote"
-    # the code panel's lookups have all been answered; the loop request is still held
+    # the code panel's lookups have all been answered; the layout worker is still held
     browser_page.wait_for_function("() => document.querySelectorAll('#text_code p').length > 0")
     browser_page.wait_for_timeout(1000)
     lookups_before = len(lookups)

@@ -57,8 +57,20 @@ def _with_threshold(page, blocks=None, fail_at=None):
     page.route("**/static/trace_CFG/main.js", rewrite)
 
 
+def _without_loops(page):
+    """Serve fetchDotGraph's graph without the loops it sends along (#441), as where their
+    analysis failed, so that the page asks findLoops for them as it did before."""
+    def rewrite(route):
+        response = route.fetch()
+        answer = response.json()
+        assert "loops" in answer, "fetchDotGraph no longer sends the loops with the graph"
+        answer["loops"] = None
+        route.fulfill(response=response, json=answer)
+    page.route("**/explore/fetchDotGraph/**", rewrite)
+
+
 def _count_lookups(page):
-    """The block match lookups the code panel sends, one per block with a picblockhash."""
+    """The block match lookups the code panel sends: one, for a function of this size (#441)."""
     lookups = []
     page.on("request", lambda request: lookups.append(request.url) if "getPicBlockMatches" in request.url else None)
     return lookups
@@ -120,13 +132,15 @@ def test_a_large_graph_waits_for_the_click(browser_page, live_server):
     assert len(lookups) == lookups_before, "drawing the graph built the code panel a second time"
     assert after["disabled"] == [False] * 4
     assert after["focused"] == "showCycles"
-    assert len(loop_requests) == 1
+    # the loops came with the graph (#441)
+    assert loop_requests == []
     assert errors == []
 
 
 def test_a_failed_loop_request_gives_the_button_back(browser_page, live_server):
     errors, attempts = [], []
     _with_threshold(browser_page, 3)
+    _without_loops(browser_page)
 
     def fail_once(route):
         attempts.append(1)
@@ -153,6 +167,7 @@ def test_an_answer_that_is_not_loop_data_is_reported_for_a_small_graph_too(brows
     """Drawn on load, a graph used to leave an empty pane and no code when findLoops did not
     answer with loop data - a login page once the session has expired, say."""
     errors = []
+    _without_loops(browser_page)
     browser_page.route("**/findLoops/", lambda route: route.fulfill(status=200, body="<!doctype html><p>log in</p>"))
     _open(browser_page, live_server, errors)
     browser_page.wait_for_function("() => !document.getElementById('cfgDeferred').classList.contains('hidden')")
@@ -189,4 +204,37 @@ def test_a_layout_that_fails_after_the_code_panel_keeps_one_panel(browser_page, 
     if deferred:
         assert len(lookups) == lookups_before
         assert state["focused"] == "cfgDeferredNote"
+    assert errors == []
+
+
+def test_a_retry_after_a_failed_draw_lays_out_the_same_graph(browser_page, live_server):
+    """The loops that come with the graph are kept for a retry (#441), and loopify_dagre adds
+    to the loop objects it is given; a retry has to start from the loops as they came, or
+    every nested loop is processed twice. 878 has nested loops."""
+    def drawn_dot():
+        browser_page.wait_for_selector("#graphContainer g.node", state="attached")
+        return browser_page.evaluate("loopify_dagre.modifiedDotFile")
+
+    def fail_once(route):
+        response = route.fetch()
+        body = response.text()
+        assert body.count(SHOW_GRAPH_START) == 1
+        failure = 'if (!window.failedOnce) { window.failedOnce = true; throw new Error("injected layout failure"); }'
+        route.fulfill(response=response, body=body.replace(SHOW_GRAPH_START, f"{SHOW_GRAPH_START} {failure}"))
+
+    errors = []
+    browser_page.on("pageerror", lambda error: errors.append(str(error)))
+    browser_page.goto(f"{live_server}/explore/functions/878")
+    scroll_to_the_graph(browser_page)
+    fresh = drawn_dot()
+    assert "invis" in fresh, "878 no longer has the loops this test needs"
+
+    # Playwright bypasses the HTTP cache while a route is set, so main.js is fetched again
+    browser_page.route("**/static/trace_CFG/main.js", fail_once)
+    browser_page.goto(f"{live_server}/explore/functions/878")
+    scroll_to_the_graph(browser_page)
+    browser_page.wait_for_function("() => document.getElementById('cfgDeferredNote').textContent.includes('not drawn')")
+    browser_page.click("#drawGraph")
+    retried = drawn_dot()
+    assert retried == fresh
     assert errors == []
