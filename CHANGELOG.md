@@ -143,7 +143,9 @@ rather than reconstructing it from the commit log at release time.
 - A matching report's page no longer reads and parses the cached report on every view (#441). The
   parsed report of the last four jobs viewed is kept in memory, per server process, so paging,
   filtering and drilling into a 95,650-match report takes about 70 ms a view instead of about
-  900 ms. A report written to the cache again is read again.
+  900 ms. A report written to the cache again is read again. The backend's version is remembered
+  for a minute, so a function's page and the statistics page no longer ask the backend for it on
+  every view; the admin server page still asks each time.
 
 ### Fixed
 

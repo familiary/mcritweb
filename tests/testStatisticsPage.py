@@ -13,6 +13,8 @@ import re
 
 import pytest
 
+from mcritweb.views.client import forget_backend_versions
+
 LOG = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
 logging.disable(logging.CRITICAL)
@@ -56,6 +58,8 @@ def answering(app, corpus_mcrit, status, version):
     corpus_mcrit.getStatus = lambda *args, **kwargs: status
     corpus_mcrit.getVersion = lambda *args, **kwargs: version
     app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: corpus_mcrit
+    # the app remembers a backend's version for a minute; this is a different backend
+    forget_backend_versions(app)
 
 
 def cell_after(page, label):
