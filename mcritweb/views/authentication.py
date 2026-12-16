@@ -175,6 +175,8 @@ def _current_hash_method():
 #: does not work, or - the way it went wrong - hide one that does. `pending` gets
 #: nothing, as in the web UI.
 API_ROLES = ('visitor', 'contributor', 'admin')
+#: set by admin.regenerate_apitoken, so that the settings page shows the new token at once
+SHOW_APITOKEN_NOW = 'show_apitoken_now'
 
 
 @bp.before_app_request
@@ -388,6 +390,8 @@ def load_logged_in_user():
         elif user_info is None:
             session.clear()
         g.user = user_info
+    # the colour theme every page renders with; a logged-out page follows the browser (#70)
+    g.theme = g.user.theme if g.user is not None else db.NEW_THEME
 
 
 @bp.after_app_request
@@ -534,7 +538,6 @@ def _sample_id_of_submission(result):
 
 @bp.route('/settings')
 @login_required
-@uncompressed
 def settings():
     # login_required has settled that g.user holds this session's row
     user_info = g.user
@@ -558,6 +561,9 @@ def settings():
         user_column_settings=user_column_settings.toUserColumnSettings(),
         can_use_api=user_info.role in API_ROLES,
         legacy_apitoken=is_legacy_apitoken(user_info.apitoken),
+        # the token is not printed: the page fetches it from admin.show_apitoken when
+        # asked, and at once, this one time, after a regenerate
+        show_apitoken_now=session.pop(SHOW_APITOKEN_NOW, False),
         registered_relative=format_relative_time(user_info.registered),
         last_login_formatted=user_info.last_login.strftime("%Y-%m-%d %H:%M UTC") if has_login else "Never",
         last_login_relative=format_relative_time(user_info.last_login) if has_login else None,
