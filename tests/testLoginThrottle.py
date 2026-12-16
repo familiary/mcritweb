@@ -264,3 +264,16 @@ def test_a_refused_attempt_still_names_a_real_account_whole(client, registered_u
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_counting_drops_aged_out_rows(client, registered_user, app):
+    """A typed username, often a mistyped password, must not sit in SQLite once it has aged
+    out, even if no further failure is ever written (#365)."""
+    burn_the_budget(client)
+    with app.app_context():
+        handle = db.get_db()
+        handle.execute("UPDATE login_attempt SET attempted_at = ?",
+                       (int(time.time()) - db.LOGIN_ATTEMPT_WINDOW - 60,))
+        handle.commit()
+        assert db.count_recent_login_failures("127.0.0.1") == 0
+        assert handle.execute("SELECT COUNT(*) FROM login_attempt").fetchone()[0] == 0

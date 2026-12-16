@@ -1085,6 +1085,12 @@ def count_recent_login_failures(remote_addr, username=None):
     """Failures from this address in the trailing window; optionally for one username."""
     since = int(time.time()) - LOGIN_ATTEMPT_WINDOW
     db = get_db()
+    # aged-out rows, typed usernames among them, go on a read too, not only when the next
+    # failure is written (#365)
+    # (looked for first, so that a read takes no write lock unless there is something to drop)
+    if db.execute("SELECT 1 FROM login_attempt WHERE attempted_at < ? LIMIT 1", (since,)).fetchone():
+        db.execute("DELETE FROM login_attempt WHERE attempted_at < ?", (since,))
+        db.commit()
     if username is None:
         row = db.execute(
             "SELECT COUNT(*) AS n FROM login_attempt WHERE remote_addr = ? AND attempted_at >= ?",

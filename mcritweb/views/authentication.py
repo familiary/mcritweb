@@ -498,6 +498,16 @@ def token_required(view):
     return wrapped_view
 
 
+def _forget_the_browser_copies(response):
+    """Tell the browser to drop what it cached of the signed-in pages (#365).
+
+    "cache" and "storage" only, never "cookies": the cookie carries the flashed message the
+    response redirects to. Clearing the session cookie alone leaves the pages in the cache.
+    """
+    response.headers["Clear-Site-Data"] = '"cache", "storage"'
+    return response
+
+
 @bp.route('/logout', methods=['GET', 'POST'])
 @login_required
 def logout():
@@ -520,7 +530,7 @@ def logout():
         flash('You\'re logged out now, in every browser. Your API token still works: if it may have been copied, issue a new one on Settings.', category='success')
     else:
         flash('You\'re logged out now', category='success')
-    return redirect(url_for('index'))
+    return _forget_the_browser_copies(redirect(url_for('index')))
 
 
 #: What the root account is told if it asks to be deleted. Its settings page offers no
@@ -581,4 +591,4 @@ def delete_account():
     g.user = None
     session.clear()
     flash('Your account was deleted, together with its settings and its API token.', category='success')
-    return redirect(url_for('authentication.login'))
+    return _forget_the_browser_copies(redirect(url_for('authentication.login')))

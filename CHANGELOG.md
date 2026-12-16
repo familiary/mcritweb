@@ -188,6 +188,14 @@ rather than reconstructing it from the commit log at release time.
 
 ### Security
 
+- Logout and account deletion send `Clear-Site-Data: "cache", "storage"` (not `"cookies"`, so the
+  flashed message survives), so Back after logout no longer restores a signed-in page from the HTTP
+  or back/forward cache (#365).
+- The registration link on the server page puts the token in the URL fragment
+  (`/register#token=...`), which a browser never sends, so it no longer lands in access logs (#365).
+  A script on the register page copies it into the field. Existing `?token=` links still work.
+- Reading the failed-login count also deletes rows that have aged out of the window, so a typed
+  username, often a mistyped password, does not sit in SQLite until the next failure (#365).
 - **Logging out ends every session of the account, in every browser, and everyone has to log in
   once more after upgrading** (#323, #284). The session is a signed cookie, so logging out cleared
   only the browser's own copy, and a copy taken from it (a shared machine, a proxy log, a browser

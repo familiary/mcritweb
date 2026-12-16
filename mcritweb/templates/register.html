@@ -55,4 +55,21 @@ Register
   </div>
 </div>
 
+{% if is_registration_token_required %}
+{# the link the admin copies carries the token after a #, which the browser never sends, so
+   it stays out of access logs (#365). Only fills an empty field: ?token= still works #}
+<script nonce="{{ csp_nonce() }}">
+(function () {
+  var field = document.getElementById('registrationToken');
+  var match = /^#token=([a-zA-Z0-9._\-]{3,36})$/.exec(window.location.hash);
+  if (field && match && !field.value) {
+    field.value = match[1];
+    if (window.history && history.replaceState) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }
+})();
+</script>
+{% endif %}
+
 {% endblock %}
