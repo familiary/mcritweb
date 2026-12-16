@@ -143,6 +143,10 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- On a touch screen, a swipe over the cross-compare sample list and the settings column lists
+  scrolls the page instead of doing nothing or reordering columns; the settings lists drag after
+  a 200 ms press. Buttons, pager links and menu items grow to 44 px and check boxes to 24 px for a
+  coarse pointer (`@media (pointer: coarse)`), and draggable items show a grab cursor (#374).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content

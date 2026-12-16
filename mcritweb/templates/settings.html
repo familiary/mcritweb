@@ -345,6 +345,14 @@ Settings
 
     <script nonce="{{ csp_nonce() }}" type="text/javascript">
       whenReady(function () {
+        {# a touch swipe on these lists is a scroll: a drag starts only after a 200 ms press, and a
+           mouse still drags at once. The calls below are left as they are; this stands in for
+           the Sortable they name so that every list gets the same touch options (#374) #}
+        var Sortable = (function (SortableJS) {
+          return function (element, options) {
+            return new SortableJS(element, Object.assign({delay: 200, delayOnTouchOnly: true}, options));
+          };
+        })(window.Sortable);
         // Family Table
         var familyTableActive = document.getElementById('family_table_active');
         var familyTableAvailable = document.getElementById('family_table_available');
