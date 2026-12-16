@@ -187,7 +187,7 @@ Results for Job: {{ job_info.job_id }}
             <label for="sample_is_library" class="col-form-label">Sample is Library?</label>
           </div>
           <div class="form-group mb-3">
-            <input type="checkbox" value="" name="sample_delete" id="sample_delete" onclick='toggle_delete_sample(this);'>
+            <input type="checkbox" value="" name="sample_delete" id="sample_delete" data-click="toggle_delete_sample">
             &nbsp;&nbsp;
             <label for="sample_delete" class="col-form-label">Delete Sample</label>
           </div>
@@ -236,8 +236,8 @@ Results for Job: {{ job_info.job_id }}
           </ul>
       </div>
       <div class="col-sm-auto align-self-center mb-3">
-        <button onclick="changeorder()"type="button" class="btn btn-primary ">Change order</button> 
-        <button onclick="window.location.href='{{ url_for('data.result', job_id=job_info.job_id) }}'" type="button" class="btn btn-primary ">Reset order</button> 
+        <button data-click="changeorder" type="button" class="btn btn-primary ">Change order</button> 
+        <button data-goto="{{ url_for('data.result', job_id=job_info.job_id) }}" type="button" class="btn btn-primary ">Reset order</button> 
       </div>
       <div class="col-sm-auto align-self-center mb-3">
         <div class="btn-group" role="group" aria-label="Order the samples by">
@@ -245,7 +245,7 @@ Results for Job: {{ job_info.job_id }}
               ("clustered", "clustered", "The order MCRIT's hierarchical clustering produced"),
               ("sample_id", "sample ID", "Ascending sample ID"),
               ("family", "family", "Family name, then version")] %}
-          <button onclick="window.location.href='{{ url_for('data.result', job_id=job_info.job_id, order=ordering) }}'" type="button" aria-pressed="{{ 'true' if active_order == ordering else 'false' }}" class="btn {{ 'btn-primary' if active_order == ordering else 'btn-outline-primary' }} hint--top" data-hint="{{ hint }}" aria-describedby="{{ ordering }}-order-explained">{{ label }}<span hidden id="{{ ordering }}-order-explained">{{ hint }}</span></button>
+          <button data-goto="{{ url_for('data.result', job_id=job_info.job_id, order=ordering) }}" type="button" aria-pressed="{{ 'true' if active_order == ordering else 'false' }}" class="btn {{ 'btn-primary' if active_order == ordering else 'btn-outline-primary' }} hint--top" data-hint="{{ hint }}" aria-describedby="{{ ordering }}-order-explained">{{ label }}<span hidden id="{{ ordering }}-order-explained">{{ hint }}</span></button>
           {% endfor %}
         </div>
       </div>

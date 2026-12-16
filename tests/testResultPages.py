@@ -48,7 +48,7 @@ SCRIPT_BLOCK = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.IGNORECASE | r
 #: The copy control and the textarea it copies, tied together: a helper wired to the
 #: wrong id is as broken as no helper. The control is a button holding the copy icon
 #: (#253); a click on the icon bubbles to it.
-COPY_ICON = re.compile(r"<(?:i|button)\b[^>]*onclick=\"copyTextAreaToClipboard\('#yara_text'\)\"")
+COPY_ICON = re.compile(r"<(?:i|button)\b[^>]*data-click=\"copyTextAreaToClipboard\"[^>]*data-click-arg=\"#yara_text\"")
 
 #: `// ...` to end of line. The helper's own comment names the old implementation on
 #: purpose, so the lint below reads the code with the comments taken out.
@@ -1733,8 +1733,8 @@ def matrix_orders(html):
 
 def active_ordering_button(html):
     """Which of the three ordering buttons is rendered as pressed, by the order its own
-    onclick asks for. `None` when none is - which is what a drag order looks like."""
-    pressed = re.findall(r"<button onclick=\"[^\"]*[?&;]order=(\w+)[^\"]*\"[^>]*aria-pressed=\"true\"", html)
+    data-goto asks for. `None` when none is - which is what a drag order looks like."""
+    pressed = re.findall(r"<button data-goto=\"[^\"]*[?&;]order=(\w+)[^\"]*\"[^>]*aria-pressed=\"true\"", html)
     assert len(pressed) <= 1, f"more than one ordering button is pressed: {pressed}"
     return pressed[0] if pressed else None
 
@@ -1766,7 +1766,7 @@ def test_the_reset_button_asks_for_the_page_without_an_order(client, as_role):
     reset, because the view falls back to the backend's clustered_sequence."""
     as_role("visitor")
     html = cross_compare_page(client)
-    assert f"window.location.href='/data/result/{job_id_of('cross_compare')}'" in html
+    assert f"data-goto=\"/data/result/{job_id_of('cross_compare')}\"" in html
     assert_page_is_ordered(html, CLUSTERED_ORDER)
 
 

@@ -69,7 +69,7 @@ function createJob() {
   window.location.href="/analyze/compare/"+params.selected+"?rematch="+params.rematch+"&minhashBandRange="+params.minhashBandRange;
 }
 
-// the pagination and sort links call this from onclick=, which a click can reach before
+// the pagination and sort links call this from base.html's listener, which a click can reach before
 // the deferred jQuery has run, so it reads the page without it (ADR-0018)
 function fetchState() {
   var checkedValue = document.getElementById("force_rematch").checked;
@@ -124,13 +124,13 @@ function handleSliderChange(val) {
       </div>
       <div class="col-sm-2" id="minhashBandRange-currentSelection">&nbsp;{{ minhash_slider_mapping[request.args.get('minhashBandRange', '2')|int] }}</div>
       <div class="col-sm-4">
-        <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" oninput="handleSliderChange(this.value)"/>
+        <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" data-input="handleSliderChange"/>
       </div>
     </div>
   </div>
   <input type='submit' hidden>
   <br>
-  <button type="button" {% if not selected  %}style="display:none"{% endif %} onclick="createJob()" id="button_match" class="btn btn-primary">Compare</button>
+  <button type="button" {% if not selected  %}style="display:none"{% endif %} data-click="createJob" id="button_match" class="btn btn-primary">Compare</button>
 </div>
 
 

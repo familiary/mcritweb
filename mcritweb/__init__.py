@@ -38,9 +38,10 @@ RESOURCE_POLICY = "; ".join([
 #: such a script adds to the page itself ('strict-dynamic'): the CFG viewer's libraries
 #: and its worker, Dropzone fetched on the first drag. 'self' would be ignored next to
 #: 'strict-dynamic', so a <script src> under static/ needs the nonce like an inline one.
-#: The onclick= and other handler attributes still run, until they are listeners, but
-#: an injected <script> does not.
-SCRIPT_POLICY = "script-src 'nonce-{nonce}' 'strict-dynamic' 'report-sample'; script-src-attr 'unsafe-inline'"
+#: No handler attribute (onclick= and the like) runs either: the templates have none, their
+#: controls are driven by listeners on document (base.html), and an injected one is as dead
+#: as an injected <script>.
+SCRIPT_POLICY = "script-src 'nonce-{nonce}' 'strict-dynamic' 'report-sample'; script-src-attr 'none'"
 
 #: Browser features no page of MCRITweb uses, refused to every page and to anything a page
 #: embeds, so that script injected into one cannot ask the user for them either. The

@@ -188,6 +188,14 @@ rather than reconstructing it from the commit log at release time.
 
 ### Security
 
+- No page carries an inline event handler any more, so the Content-Security-Policy now refuses
+  handler attributes (`script-src-attr 'none'`) and an injected `onerror=` or `onclick=` cannot run
+  (#367). The 41 `on*=` attributes in 14 templates became `data-*` attributes (`data-click`,
+  `data-input`, `data-goto`, `data-confirm-submit`, and `data-page-url`, `data-limit-url` and
+  `data-sort-url` on the pagination widgets) that a few listeners on `document` in `base.html` act
+  on, so a control works as soon as it is drawn. The paging URLs sit in the attribute, escaped as
+  markup, instead of inside a script string. `tests/testInlineHandlers.py` fails on any `on*=`
+  attribute in a template.
 - **Logging out ends every session of the account, in every browser, and everyone has to log in
   once more after upgrading** (#323, #284). The session is a signed cookie, so logging out cleared
   only the browser's own copy, and a copy taken from it (a shared machine, a proxy log, a browser
@@ -224,8 +232,8 @@ rather than reconstructing it from the commit log at release time.
   own scripts and injected markup cannot know, plus what those scripts load themselves
   (`'strict-dynamic'`): the graph viewer and its worker, and Dropzone. A `<script>` that slipped
   past autoescaping, as family names once could before #85, no longer runs, and neither does
-  `eval`. Handler attributes such as `onclick` still run for now
-  (`script-src-attr 'unsafe-inline'`), until they become listeners. Every page was walked in
+  `eval`. Handler attributes such as `onclick` do not run either
+  (`script-src-attr 'none'`, #367). Every page was walked in
   Chromium as each role and signed out under the new policy, with uploads, live search, the
   graphs, the comparison view, tabs, dialogs, sorting, the copy buttons and a running job's
   polling exercised, without a violation.

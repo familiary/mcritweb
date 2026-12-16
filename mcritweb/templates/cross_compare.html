@@ -91,7 +91,7 @@ Compare
     window.location.href="/analyze/cross_compare_from_hash_list";
   }
   // deleteSample, and fetchState below, which createJob, setSelected and the pagination
-  // and sort links call, run from onclick= - which a click can reach before the deferred
+  // and sort links call, run from base.html's listener - which a click can reach before the deferred
   // jQuery has run, so both read the page without it (ADR-0018)
   function deleteSample(element) {
     var del = element.closest("tr").querySelector("th.id").textContent;
@@ -158,7 +158,7 @@ function handleSliderChange(val) {
         <td valign="middle">{{ sample.getShortFilename() }}</td>
         <td align="right" valign="middle">{{ "%d"|format(sample.bitness) }}</td>
         <td align="right" valign="middle">{{ "%d"|format(sample.statistics['num_functions']) }}</td>
-        <td valign="middle"><button type="button" class="btn btn-link p-0 text-dark" aria-label="Remove sample" title="Remove sample" onclick="deleteSample(this)"><i class="fa-solid fa-xmark"></i></button></td>
+        <td valign="middle"><button type="button" class="btn btn-link p-0 text-dark" aria-label="Remove sample" title="Remove sample" data-click="deleteSample"><i class="fa-solid fa-xmark"></i></button></td>
 
       </tr>
       {% endfor %}
@@ -224,15 +224,15 @@ function handleSliderChange(val) {
         </div>
         <div class="col-sm-2" id="minhashBandRange-currentSelection">&nbsp;{{ minhash_slider_mapping[request.args.get('minhashBandRange', '2')|int] }}</div>
         <div class="col-sm-4">
-          <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" oninput="handleSliderChange(this.value)"/>
+          <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" data-input="handleSliderChange"/>
         </div>
       </div>
 </div>
       <br>
-      <button type="button" onclick="goInitCrossFromHashlist()" id="btn-hashlist" class="btn btn-outline-primary">Initialize from hash list</button>
-      <button type="button" onclick="setSelected()" id="btn-add-samples" class="btn btn-outline-primary">Add</button>
+      <button type="button" data-click="goInitCrossFromHashlist" id="btn-hashlist" class="btn btn-outline-primary">Initialize from hash list</button>
+      <button type="button" data-click="setSelected" id="btn-add-samples" class="btn btn-outline-primary">Add</button>
       {% if selected_ids %}
-      <button type="button" onclick="createJob()" id="btn-compare" class="btn btn-primary">Compare</button>
+      <button type="button" data-click="createJob" id="btn-compare" class="btn btn-primary">Compare</button>
       {% endif %}
   </div>
   {% else %}

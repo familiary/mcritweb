@@ -197,8 +197,8 @@ def problems_of(html):
     for element in page.all("a", "button"):
         if element.tag == "a" and "href" not in element.attrs:
             # without href an <a> has no role, and a name on a roleless element is prohibited
-            if "onclick" in element.attrs:
-                problems.append(f"<a {element.attrs}> navigates by onclick alone, not crawlable")
+            if "onclick" in element.attrs or "data-page-url" in element.attrs:
+                problems.append(f"<a {element.attrs}> navigates by script alone, not crawlable")
             if "aria-label" in element.attrs and "role" not in element.attrs:
                 problems.append(f"<a {element.attrs}> has aria-label but no href or role")
             continue

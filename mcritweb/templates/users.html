@@ -25,10 +25,10 @@ Users
 <div class="alert alert-warning" role="alert">
   <i class="fa-solid fa-key" aria-hidden="true"></i>
   {{ legacy_token_user_ids|length }} account{{ 's' if legacy_token_user_ids|length != 1 }} still hold{{ 's' if legacy_token_user_ids|length == 1 }} a pre-1.5.0 (32-character) API token - marked with the key icon below. These would have stayed valid forever had nobody regenerated (issue #250).
-  {# a write behind a confirmation, so postTo() runs from the confirm handler rather
-     than data-post firing unconditionally - see post_action.js #}
+  {# a write behind a confirmation, so base.html's listener asks first and then calls postTo(),
+     rather than data-post firing unconditionally - see post_action.js #}
   <button type="button" class="btn btn-outline-danger btn-sm"
-          onclick="if (confirm('Regenerate the API token of every account still holding a pre-1.5.0 (32-character) token? Anything using those tokens stops working.')) postTo('{{ url_for('admin.regenerate_legacy_apitokens') }}')">
+          data-confirm-post="{{ url_for('admin.regenerate_legacy_apitokens') }}" data-confirm-message="Regenerate the API token of every account still holding a pre-1.5.0 (32-character) token? Anything using those tokens stops working.">
     Regenerate all legacy tokens
   </button>
 </div>

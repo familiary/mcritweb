@@ -108,22 +108,14 @@ var mcritwebPageLoading = (function () {
     }
   }
 
-  /* The sortable table headers carry their navigation in an inline onclick, in one
-   * of two shapes (see the sortable_header_col macro): a direct assignment, whose
-   * target has to be read out of the attribute, or a pagination_js_helper() call,
-   * which raises the spinner itself. Reading the attribute rather than showing the
-   * spinner for any header click keeps the "does this actually load?" test on every
-   * path - a header rendered without a pagination gets an empty target, and would
-   * otherwise leave a spinner over a page that only reloaded itself. */
-  var HEADER_TARGET = /window\.location\.href\s*=\s*(['"])([\s\S]*?)\1/;
-
+  /* The sortable table headers carry their navigation in data-sort-url (see the
+   * sortable_header_col macro), which base.html's click listener follows: through
+   * pagination_js_helper(), which raises the spinner itself, when the header names a
+   * data-page-state, otherwise by assigning window.location.href, whose target is read
+   * from the attribute here. A header with no pagination has no data-sort-url and is
+   * not sortable, so there is nothing to load. */
   function headerTarget(element) {
-    var onclick = element.getAttribute("onclick");
-    if (!onclick) {
-      return null;
-    }
-    var match = HEADER_TARGET.exec(onclick);
-    return match === null ? null : match[2];
+    return element.hasAttribute("data-page-state") ? null : element.getAttribute("data-sort-url");
   }
 
   function isPlainLeftClick(event) {
@@ -153,7 +145,7 @@ var mcritwebPageLoading = (function () {
       return;
     }
     /* sortable table headers: .pointer is set only when the header really sorts */
-    var header = element.closest("th.pointer[onclick]");
+    var header = element.closest("th.pointer[data-sort-url]");
     if (header !== null) {
       showFor(headerTarget(header));
     }
