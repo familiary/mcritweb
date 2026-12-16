@@ -1,0 +1,30 @@
+{# The API reference (#448): the frame. The reference itself is api_docs_reference.html,
+   which views/api_docs.py renders once per document, role and address and hands in as
+   `reference`; this frame is rendered on every request, since base.html carries the
+   user's name, the CSRF token and the script nonce. #}
+{% extends 'base.html' %}
+{% block title %}API reference{% endblock %}
+{% block description %}The operations of the MCRITweb token API: parameters, responses, curl and McritClient examples, and a form to try each one.{% endblock %}
+
+{% block style %}
+{% if not failure %}
+{# deferred, after post_action.js, whose csrfToken() it reads for the token fetch #}
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='api_docs.js') }}"></script>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid api-docs">
+  {% if failure %}
+  <h1>API reference</h1>
+  <div class="alert alert-warning" role="alert">{{ failure }}</div>
+  <p>
+    The reference is read from the MCRIT backend. Until it can be, the
+    <a href="{{ url_for('help') }}">manual</a> describes the token API, and your token is on
+    <a href="{{ url_for('authentication.settings') }}">Settings</a>.
+  </p>
+  {% else %}
+  {{ reference }}
+  {% endif %}
+</div>
+{% endblock %}

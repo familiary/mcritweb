@@ -305,6 +305,12 @@ class CorpusMcritClient:
         self._record("getVersion", *args, **kwargs)
         return load("version")
 
+    def getOpenApiSpec(self, *args, **kwargs):
+        """A raw response, as RawMcritClient answers it: a backend without the document
+        answers 404, which /api/openapi.json has to tell from a failure."""
+        self._record("getOpenApiSpec", *args, **kwargs)
+        return RawResponse(200, load("openapi"))
+
     # --- families ----------------------------------------------------------------
 
     @staticmethod

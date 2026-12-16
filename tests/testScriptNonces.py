@@ -137,7 +137,7 @@ PAGES = [
     "/explore/statistics", "/data/jobs?active=getMatchesForSample", "/settings", "/help",
     "/analyze/compare", "/analyze/compare_versus", "/analyze/cross_compare", "/analyze/unique_blocks",
     "/analyze/query", "/data/submit", "/data/import", "/data/export", "/data/matches/function/84/943",
-    "/admin/users/", "/admin/server", "/logout",
+    "/admin/users/", "/admin/server", "/logout", "/api/docs",
 ] + [f"/data/result/{job_id_of(report)}" for report in
      ("matches_for_sample", "matches_for_sample_vs", "matches_for_query", "cross_compare", "unique_blocks")
      ] + [f"/data/jobs/{job_id_of('cross_compare')}", f"/data/linkhunt/{job_id_of('matches_for_sample_vs')}"]

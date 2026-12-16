@@ -26,6 +26,19 @@ class RawMcritClient(McritClient):
     def _handle(self, response):
         return response
 
+    def getOpenApiSpec(self, etag=None, timeout=None):
+        """GET /openapi.json, the backend's OpenAPI document (familiary/mcrit#335), as the
+        raw, unread response: an mcrit without one answers 404, which the caller has to
+        see, and the caller decides how much of the body it reads. With `etag`, asked
+        with If-None-Match, so that an unchanged document is answered 304.
+
+        No redirect is followed, as for the sample binary in api.stream_sample_binary: a
+        plain request would carry the backend token along to wherever it points. Sent
+        through the client's session, which keeps the connection to the backend open."""
+        headers = dict(self.headers, **({"If-None-Match": etag} if etag else {}))
+        return getattr(self, "_session", requests).get(f"{self.mcrit_server}/openapi.json", headers=headers,
+                                                        timeout=timeout or getattr(self, "timeout", None), allow_redirects=False, stream=True)
+
 
 def default_client_factory(username=None, **kwargs):
     """Build a client from the server settings stored in the local database."""

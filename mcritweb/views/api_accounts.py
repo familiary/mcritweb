@@ -51,6 +51,7 @@ def credentials(allowed, required):
 
 
 def login():
+    """POST auth/token: exchange a username and password for the account's API token."""
     require_json_body()
     fields = credentials(('username', 'password'), ('username', 'password'))
     username, password = fields['username'], fields['password']
@@ -81,6 +82,7 @@ def login():
 
 
 def register():
+    """POST auth/register: register an account, or configure a fresh instance as its first admin."""
     require_json_body()
     fields = credentials(('username', 'password', 'password_confirm', 'registration_token', 'mcrit_server_url',
                           'mcrit_server_token', 'operation_mode', 'registration_token_new'), ('username', 'password', 'password_confirm'))
@@ -135,10 +137,12 @@ def register():
 
 
 def profile(match):
+    """GET me: the token owner's identity and role, without credentials."""
     return ok(api_admin.user_data(g.api_user))
 
 
 def rename_user(match):
+    """PUT me/username: rename the account, with the current password."""
     fields = credentials(('username', 'password'), ('username', 'password'))
     try:
         rename(g.api_user, fields['username'], fields['password'])
@@ -148,6 +152,7 @@ def rename_user(match):
 
 
 def password(match):
+    """PUT me/password: change the password; answers the replacement API token."""
     fields = credentials(('current_password', 'password', 'password_confirm'), ('current_password', 'password', 'password_confirm'))
     try:
         change_password(g.api_user, fields['current_password'], fields['password'], fields['password_confirm'])
@@ -168,6 +173,7 @@ def rotate_user_token(user):
 
 
 def rotate_token(match):
+    """POST me/apitoken: replace the presented API token and answer the new one."""
     rotate_user_token(g.api_user)
     return ok({'apitoken': g.api_user.apitoken})
 
@@ -192,12 +198,14 @@ def delete_self(match):
 
 
 def logout(match):
+    """DELETE auth/token: revoke the presented token (an API logout); answers 204."""
     # A token has no browser session to clear. Revoke this credential instead.
     rotate_token(match)
     return Response(status=204)
 
 
 def set_theme(match):
+    """PUT me/theme: the colour theme, light, dark or system, as on the settings page."""
     theme = text_fields(('theme',), ('theme',))['theme']
     if theme not in THEMES:
         abort(400, f'The theme is one of {", ".join(THEMES)}.')
@@ -207,6 +215,7 @@ def set_theme(match):
 
 
 def get_filters(match):
+    """GET me/filters: the saved result filters the UI applies."""
     filters = UserFilters.fromDb(g.api_user.user_id) or UserFilters.fromDict(g.api_user.user_id, {})
     result = filters.toDict()
     result.pop('user_id', None)
@@ -216,6 +225,7 @@ def get_filters(match):
 
 
 def set_filters(match):
+    """PUT me/filters: change the saved result filters; omitted values are kept."""
     from mcritweb.views.api import boolean
     fields = api_admin.body_fields((*FILTER_BOOLEANS, *FILTER_INTEGERS))
     values = get_filters(match)['data']
@@ -236,11 +246,13 @@ def set_filters(match):
 
 
 def get_columns(match):
+    """GET me/columns: the table columns the UI shows, in order."""
     columns = UserColumnSettings.fromDb(g.api_user.user_id) or UserColumnSettings(g.api_user.user_id)
     return ok(columns.toUserColumnSettings())
 
 
 def set_columns(match):
+    """PUT me/columns: change the table columns the UI shows."""
     fields = api_admin.body_fields(('column_settings',))
     changes = fields.get('column_settings')
     if not isinstance(changes, dict):
@@ -263,5 +275,6 @@ def set_columns(match):
 
 
 def reset_columns(match):
+    """DELETE me/columns: reset the table columns to their defaults."""
     UserColumnSettings(g.api_user.user_id).saveToDb()
     return get_columns(match)

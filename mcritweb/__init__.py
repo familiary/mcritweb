@@ -130,7 +130,7 @@ def create_app(test_config=None, instance_path=None):
     from .search_highlighting import get_highlight_terms, split_search_matches
     from .secret_key import INSECURE_DEFAULT, load_or_create_secret_key
     from .theme import theme_context
-    from .views import administration, analyze, api, authentication, data, explore
+    from .views import administration, analyze, api, api_docs, authentication, data, explore
     from .views.client import get_client, get_family_entries, get_sample_entries, remember_samples
     from .views.matching_statistics import matching_statistics
     from .views.params import get_minhash_matching_label
@@ -357,6 +357,8 @@ def create_app(test_config=None, instance_path=None):
     app.register_blueprint(administration.bp)
     app.register_blueprint(data.bp)
     app.register_blueprint(api.bp)
+    # /api/docs and /api/openapi.json: pages of a signed-in user, not token routes (#448)
+    app.register_blueprint(api_docs.bp)
     # a failed backend call answers with a page saying so, not a stack trace (#43)
     backend_errors.register(app)
     app.config['MCRITWEB_VERSION'] = get_mcritweb_version()

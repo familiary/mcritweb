@@ -339,6 +339,7 @@ PAGES = {
     "jobs": ("/data/jobs", "table.table"),
     "a job": (f"/data/jobs/{RESULT['matches_for_sample']}", "h1, h2"),
     "help": ("/help", ".manual"),
+    "API reference": ("/api/docs", ".api-try:not([hidden])"),
     "statistics": ("/explore/statistics", "h1, h2"),
     "users": ("/admin/users/", "table.table"),
     "server settings": ("/admin/server", "form"),

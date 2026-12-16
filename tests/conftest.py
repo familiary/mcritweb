@@ -234,6 +234,13 @@ class FakeMcritClient:
         self._record("getVersion", *args, **kwargs)
         return "0.0.0-fake"
 
+    def getOpenApiSpec(self, *args, **kwargs):
+        """The backend's OpenAPI document (familiary/mcrit#335) from
+        tests/fixtures/openapi.json, as a raw response like RawMcritClient's."""
+        self._record("getOpenApiSpec", *args, **kwargs)
+        from fixtureData import RawResponse, load
+        return RawResponse(200, load("openapi"))
+
     def __getattr__(self, name):
         def _unimplemented(*args, **kwargs):
             raise NotImplementedError(

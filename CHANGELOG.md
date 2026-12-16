@@ -30,6 +30,17 @@ rather than reconstructing it from the commit log at release time.
   `docs/api.md`. **Upgrading:** the `user` table gains two columns for the management token, added
   on first start; scripts calling `admin/*` or `respawn` with an admin's regular token get 403 until
   they use one.
+- An API reference (#448): `/api/docs` lists every operation of the token API, grouped by area and
+  filterable, each with its parameters, responses, the role it needs, whether it schedules a job,
+  and curl and `McritClient` examples, under a stable anchor such as
+  `/api/docs#requestMatchesForSample`. A "Try it" form sends an operation through `/api` with your
+  own token, fetched only when you press "Use my API token" and kept in the page's memory; writes,
+  deletions and jobs are sent on the second press. `/api/openapi.json` is the same reference as
+  OpenAPI 3, adapted from the backend's document: its server is `/api`, it holds exactly the
+  operations MCRITweb forwards or answers, each with `x-mcritweb-role`, and is answered with an
+  ETag. Both need a signed-in account; `openapi.json` also takes a token. Settings links to the
+  page. The backend's document comes with mcrit's familiary/mcrit#335: against an mcrit without it,
+  both answer 404 and say so.
 
 ## [1.8.0] - 2026-12-15
 

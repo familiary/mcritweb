@@ -449,6 +449,7 @@ The token is not on the page until it is asked for: press "Show token" next to "
 Regenerating the token shows the new one straight away.
 This token can be used for API passthrough, using the MCRIT Web front-end as a relay when using the MCRIT python client to interact with (normally not exposed) MCRIT server.
 The [token API reference](https://github.com/familiary/mcritweb/blob/master/docs/api.md) documents the available operations, including admin maintenance and user management, and their role requirements.
+The link "API reference" below the token opens `/api/docs`, the same operations as this instance serves them: each with its parameters, its responses, the role it needs and curl and Python examples, and a "Try it" form that sends it with your token once you press "Use my API token". The token stays in that page and is never stored; a request that changes something or starts a job is sent only on a second press. The page and its OpenAPI document, `/api/openapi.json`, are read from the MCRIT backend, which serves them from the version that adds familiary/mcrit#335 on.
 A token issued before MCRITweb 1.5.0 has only 32 characters; the settings page marks it as deprecated and asks you to regenerate it, since a deployment may be configured to refuse such tokens.
 
 ![An example for the user information](images/user_info.png "An example for the user information")

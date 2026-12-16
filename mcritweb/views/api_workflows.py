@@ -74,6 +74,7 @@ def matching(job_id):
 
 
 def filtered_result(match):
+    """GET jobs/<id>/filtered: a matching result through the UI's filters, a page at a time."""
     job, result = matching(match['job_id'])
     result = data.result_matches_for_sample_or_query(job, result, as_api=True)
     samples = result.filtered_sample_matches
@@ -87,6 +88,7 @@ def filtered_result(match):
 
 
 def linkhunt(match):
+    """GET jobs/<id>/linkhunt: the LinkHunt links, clusters and filters of a matching result."""
     job, result = matching(match['job_id'])
     clusters, links, filters = data.linkhunt_for_sample_or_query(job, result, as_api=True)
     cluster_page = Pagination(request, len(clusters), limit=10, query_param='clup', limit_param='clul')
@@ -103,6 +105,7 @@ def linkhunt(match):
 
 
 def yara(match):
+    """GET jobs/<id>/yara: the YARA rule, cover and statistics of a unique-blocks result."""
     job, method, result = job_result(match['job_id'])
     if method != 'getUniqueBlocks':
         abort(400, 'This operation requires a unique-blocks result.')
@@ -114,6 +117,7 @@ def yara(match):
 
 
 def cross_result(match):
+    """GET jobs/<id>/cross: the matrix and sample metadata of a cross compare."""
     job, method, result = job_result(match['job_id'])
     if method != 'combineMatchesToCross':
         abort(400, 'This operation requires a cross-compare result.')
@@ -121,6 +125,7 @@ def cross_result(match):
 
 
 def diagram(match):
+    """GET jobs/<id>/diagram: the PNG match diagram, optionally of one family, sample or function."""
     job, result = matching(match['job_id'])
     selected = [(name, parse_integer_query_param(request, name)) for name in ('famid', 'samid', 'funid')]
     if any(name in request.args and value is None for name, value in selected):
@@ -141,6 +146,7 @@ def diagram(match):
 
 
 def dot(match):
+    """GET functions/<id>/graph: the function's control flow graph in DOT."""
     # The UI graph helper is already a data response; unwrap only its browser auth
     # and redirecting reachability decorators, after the table's token role gate.
     response = inspect.unwrap(explore.fetchDotGraph)(identifier(match['function_id']))
@@ -148,6 +154,7 @@ def dot(match):
 
 
 def diff(match):
+    """GET functions/<id>/diff/<other_id>: block colours and correspondences of two functions; format=dot for the combined graph."""
     left, right = identifier(match['function_id']), identifier(match['other_function_id'])
     if request.args.get('format') == 'dot':
         return Response(get_combined_dot_graph(left, right), mimetype='text/plain')
@@ -155,6 +162,7 @@ def diff(match):
 
 
 def loops(match):
+    """POST graphs/loops: the loops the UI's detector finds in a DOT graph sent as the body."""
     response = inspect.unwrap(explore.findLoops)()
     if isinstance(response, Response):
         response.mimetype = 'application/json'
@@ -163,6 +171,7 @@ def loops(match):
 
 
 def promote_query(match):
+    """POST jobs/<id>/promote: add a query's input to the corpus, without uploading it again."""
     fields = api_admin.body_fields(('family', 'version')) if request.content_length else {}
     if not all(isinstance(value, str) for value in fields.values()):
         abort(400, 'Promotion metadata must be strings.')
@@ -195,6 +204,7 @@ def retain_query_input(response, method):
 
 
 def function_analysis(match):
+    """POST functions/<id>/analyze: queue the matching of the function's sample, as the function page does."""
     from mcritweb.views.api import checked_response, handle_raw_response, invoke, matching_options
     backend = get_client(username=g.api_user.username, raw_responses=True)
     response = checked_response(backend.getFunctionById(identifier(match['function_id'])))
@@ -206,6 +216,7 @@ def function_analysis(match):
 
 
 def select_hashes(match):
+    """POST selections/samples/by-sha256: the samples with the given SHA-256 hashes, at most 250."""
     fields = api_admin.body_fields(('sha256',))
     hashes = fields.get('sha256')
     if isinstance(hashes, str):
@@ -229,6 +240,7 @@ def select_hashes(match):
 
 
 def specific_export(match):
+    """GET exports/<sample|family>/<id>: export one sample, or a family's samples."""
     from mcritweb.views.api import handle_raw_response
     backend = get_client(username=g.api_user.username, raw_responses=True)
     if match['kind'] == 'sample':
@@ -242,6 +254,7 @@ def specific_export(match):
 
 
 def delete_selection(match):
+    """POST jobs/delete-selection: delete the jobs selected by state, method or job ids."""
     fields = api_admin.body_fields(('state', 'method', 'job_ids'))
     options = {}
     if 'state' in fields:
@@ -271,6 +284,7 @@ def delete_selection(match):
 
 
 def download(match):
+    """GET jobs/<id>/download: the job's result JSON as an attachment."""
     # the UI's download serves the cached report straight from disk. Its failures are
     # pages, so the job is checked here first, and on a miss its report cached
     job_id = match['job_id'].lower()
@@ -283,11 +297,13 @@ def download(match):
 
 
 def status(match):
+    """GET jobs/<id>/status: the job's progress, as the job page polls it."""
     job = require_result(with_server_errors(client()).getJobData(match['job_id'].lower()), 'the job')
     return ok(data.job_overview_state(job))
 
 
 def upload_metadata(match):
+    """POST uploads/metadata: what the upload form reads from a file's name and header."""
     # This UI helper already validates malformed JSON and returns data, not HTML.
     if request.content_length is None or request.content_length > 1024 * 1024:
         abort(413)
@@ -297,6 +313,7 @@ def upload_metadata(match):
 
 
 def capabilities(match):
+    """GET capabilities: the operations the caller's role may use, and whether the installed client has them."""
     from mcritweb.views.api import ROUTES, route_available
     # management routes are listed for an admin with their role, which says they take
     # the management token (#345)
