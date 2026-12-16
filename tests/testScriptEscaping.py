@@ -271,11 +271,11 @@ def test_a_matrix_cell_carries_its_link_as_data_not_as_script(client, as_role, f
     as_role("visitor")
     page = client.get(f"/data/result/{job_id_of('cross_compare')}").get_data(as_text=True)
 
-    rows = re.findall(r'<tr class="sample-row".*?</tr>', page, re.DOTALL)
+    rows = re.findall(r'<tr class="sample-row[^"]*".*?</tr>', page, re.DOTALL)
     assert rows, "the matrix has no rows - not the page this test means"
     links = 0
     for row in rows:
-        job_id = re.search(r'<td class="result clickable"[^>]*>([^<]*)</td>', row).group(1)
+        job_id = re.search(r'<td class="result clickable[^"]*"[^>]*>([^<]*)</td>', row).group(1)
         for swatch in re.findall(r'<span[^>]*data-hint=[^>]*>', row):
             assert "onclick" not in swatch, swatch
             href = re.search(r'data-href="([^"]*)"', swatch)

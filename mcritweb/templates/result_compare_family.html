@@ -31,9 +31,9 @@ Results for Job: {{ job_info.job_id }}
 <p>total: {{ samp.max_value }}{% if samp.max_value > 0 %}, showing: {{ 1 + samp.start_index }} - {{ samp.end_index }}{% endif %} (filtered: {{ matching_result.num_original_sample_matches - samp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#family-matches" method='GET'>
   <div class="form-group row">
-    <input type="hidden" id="famid" name="famid" value="{{ famid }}">
-    <input type="hidden" id="samp" name="samp" value="{{ samp.page }}">
-    <input type="hidden" id="funp" name="funp" value="{{ funp.page }}">
+    <input type="hidden" name="famid" value="{{ famid }}">
+    <input type="hidden" name="samp" value="{{ samp.page }}">
+    <input type="hidden" name="funp" value="{{ funp.page }}">
     <label class="col-6">Filter results to (nonlib) direct score</label>
     <input class="col-3" type="text" name='filter_direct_min_score' id="filter_direct_min_score" aria-describedby="filter_direct_min_score" placeholder="regular (0-100)" {% if matching_result.getFilterValue("filter_direct_min_score") is not none %}value="{{matching_result.getFilterValue("filter_direct_min_score")}}"{% endif %}>
     <input class="col-3" type="text" name='filter_direct_nonlib_min_score' id="filter_direct_nonlib_min_score" aria-describedby="filter_direct_nonlib_min_score" placeholder="nonlib (0-100)" {% if matching_result.getFilterValue("filter_direct_nonlib_min_score") is not none %}value="{{matching_result.getFilterValue("filter_direct_nonlib_min_score")}}"{% endif %}>
@@ -60,70 +60,70 @@ Results for Job: {{ job_info.job_id }}
         {% elif column_type == "version" %}
           <th scope="col">Version</th>
         {% elif column_type == "sample_id" %}
-        <th style="text-align: right;" scope="col"><i class="fa-solid fa-virus" title="Sample ID" aria-hidden="true"></i><span class="visually-hidden">Sample ID</span></th>
+        <th class="text-end" scope="col"><i class="fa-solid fa-virus" title="Sample ID" aria-hidden="true"></i><span class="visually-hidden">Sample ID</span></th>
         {% elif column_type == "sha256" %}
-          <th style="text-align: right;" scope="col">SHA256</th>
+          <th class="text-end" scope="col">SHA256</th>
         {% elif column_type == "filename" %}
           <th scope="col">Filename</th>
         {% elif column_type == "bitness" %}
-          <th style="text-align: right;" scope="col">Bitness</th>
+          <th class="text-end" scope="col">Bitness</th>
         {% elif column_type == "num_functions" %}
-        <th style="text-align: right;" scope="col">FNs</th>
+        <th class="text-end" scope="col">FNs</th>
         {% elif column_type == "num_minhash" %}
-        <th style="text-align: right;" scope="col">Min#</th>
+        <th class="text-end" scope="col">Min#</th>
         {% elif column_type == "num_pichash" %}
-        <th style="text-align: right;" scope="col">Pic#</th>
+        <th class="text-end" scope="col">Pic#</th>
         {% elif column_type == "num_library" %}
-        <th style="text-align: right;" scope="col">Lib</th>
+        <th class="text-end" scope="col">Lib</th>
         {% elif column_type == "direct_score" %}
-        <th style="text-align: center;" colspan="2" scope="col">Direct</th>
+        <th class="text-center" colspan="2" scope="col">Direct</th>
         {% elif column_type == "frequency_score" %}
-        <th style="text-align: center;" colspan="2" scope="col">Frequency</th>
+        <th class="text-center" colspan="2" scope="col">Frequency</th>
         {% elif column_type == "uniq_score" %}
-        <th style="text-align: center;" scope="col">Uniq</th>
+        <th class="text-center" scope="col">Uniq</th>
         {% endif %}
       {% endfor %}
     </tr>
   </thead>
   <tbody>
     {% for matched_sample in matching_result.getSampleMatches(samp.start_index, samp.limit) %}
-      <tr style="background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_score_weighted') }}">
+      <tr class="tinted" style="--tint: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_score_weighted') }}">
         {% for column_type in ucs_famlib %}
           {% if column_type == "family_name" %}
             <td valign="middle" class="family">{{ format_family_name(matched_sample.family, matched_sample.family_id) }}&nbsp;<a aria-label="Filter by this family" title="Filter by this family" href="{{ url_for(request.endpoint, famid=matched_sample.family_id, samp=1, funp=1, **request.view_args) }}#sample-matches"><i class="fa-solid fa-filter"></i></a></td>
           {% elif column_type == "version" %}
             <td valign="middle">{{ matched_sample.version }}</td>
           {% elif column_type == "sample_id" %}
-            <td style="text-align: right;" valign="middle" scope="row" class="id"><a href="{{ url_for('explore.sample_by_id', sample_id=matched_sample.sample_id) }}">{{ matched_sample.sample_id }}</a>&nbsp;<a aria-label="Filter by this sample" title="Filter by this sample" href="{{ url_for(request.endpoint, samid=matched_sample.sample_id, funp=funp.page, **request.view_args) }}"><i class="fa-solid fa-filter"></i></a></td>
+            <td valign="middle" scope="row" class="id text-end"><a href="{{ url_for('explore.sample_by_id', sample_id=matched_sample.sample_id) }}">{{ matched_sample.sample_id }}</a>&nbsp;<a aria-label="Filter by this sample" title="Filter by this sample" href="{{ url_for(request.endpoint, samid=matched_sample.sample_id, funp=funp.page, **request.view_args) }}"><i class="fa-solid fa-filter"></i></a></td>
           {% elif column_type == "sha256" %}
-            <td style="text-align: right;" valign="middle" class="font-monospace">{{ matched_sample.getShortSha256() }}</td>
+            <td valign="middle" class="font-monospace text-end">{{ matched_sample.getShortSha256() }}</td>
           {% elif column_type == "filename" %}
             <td valign="middle">{{ matched_sample.getShortFilename(10) }}</td>
           {% elif column_type == "bitness" %}
-            <td style="text-align: right;" valign="middle">{{ matched_sample.bitness }}</td>
+            <td class="text-end" valign="middle">{{ matched_sample.bitness }}</td>
           {% elif column_type == "num_functions" %}
-            <td style="text-align: right;" valign="middle">{{ matched_sample.num_functions }}</td>
+            <td class="text-end" valign="middle">{{ matched_sample.num_functions }}</td>
           {% elif column_type == "num_minhash" %}
-            <td style="text-align: right;" valign="middle">{{ matched_sample.matched_functions_minhash }}</td>
+            <td class="text-end" valign="middle">{{ matched_sample.matched_functions_minhash }}</td>
           {% elif column_type == "num_pichash" %}
-            <td style="text-align: right;" valign="middle">{{ matched_sample.matched_functions_pichash }}</td>
+            <td class="text-end" valign="middle">{{ matched_sample.matched_functions_pichash }}</td>
           {% elif column_type == "num_library" %}
-            <td style="text-align: right;" valign="middle">{{ matched_sample.matched_functions_library }}</td>
+            <td class="text-end" valign="middle">{{ matched_sample.matched_functions_library }}</td>
           {% elif column_type == "direct_score" %}
             {% set hint %}Weighted Direct Score: &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_score_weighted) }} / {{ '%.2f'|format(divisors.matchable) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_score_weighted) }}%{% endset %}
-            <td style="text-align: right;" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_score_weighted) }}</span>{{ hint_copy(hint) }}</td>
+            <td class="text-end" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_score_weighted) }}</span>{{ hint_copy(hint) }}</td>
           {% elif column_type == "direct_nonlib_score" %}
             {% set hint %}Weighted Direct Score (Library Excluded): &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_nonlib_score_weighted) }} / {{ '%.2f'|format(divisors.nonlibrary) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_nonlib_score_weighted) }}%{% endset %}
-            <td style="text-align: right;" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_nonlib_score_weighted) }} </span>{{ hint_copy(hint) }}</td>
+            <td class="text-end" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_nonlib_score_weighted) }} </span>{{ hint_copy(hint) }}</td>
           {% elif column_type == "frequency_score" %}
             {% set hint %}Frequency Weighted Score: &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_frequency_weighted) }} / {{ '%.2f'|format(divisors.matchable) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_frequency_weighted) }}%{% endset %}
-            <td style="text-align: right; background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_frequency_weighted') }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_frequency_weighted) }}</span>{{ hint_copy(hint) }}</td>
+            <td class="text-end tinted" style="--tint: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_frequency_weighted') }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_frequency_weighted) }}</span>{{ hint_copy(hint) }}</td>
           {% elif column_type == "frequency_nonlib_score" %}
             {% set hint %}Frequency Weighted Score (Library Excluded): &#10;Bytes: {{ '%5.2f'|format(matched_sample.matched_bytes_nonlib_frequency_weighted) }} / {{ '%.2f'|format(divisors.nonlibrary) }} &#10;Percent: {{ '%5.2f'|format(matched_sample.matched_percent_nonlib_frequency_weighted) }}%{% endset %}
-            <td style="text-align: right; background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_nonlib_frequency_weighted') }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_nonlib_frequency_weighted) }}</span>{{ hint_copy(hint) }}</td>
+            <td class="text-end tinted" style="--tint: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_nonlib_frequency_weighted') }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ "%3.0f"|format(matched_sample.matched_percent_nonlib_frequency_weighted) }}</span>{{ hint_copy(hint) }}</td>
           {% elif column_type == "uniq_score" %}
             {% set hint %}Unique Matching Score: &#10;Functions: {{ '%4d'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['functions_matched']) }} &#10;Bytes: {{ '%2d'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['bytes_matched']) }} &#10;Percent: {{ '%5.2f'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}%{% endset %}
-            <td style="text-align: right; background-color: {{ scp.getUniqueTint(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ '%5.2f'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}%</span>{{ hint_copy(hint) }}</td>
+            <td class="text-end tinted" style="--tint: {{ scp.getUniqueTint(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}" valign="middle"><span class="hint--left" data-hint="{{ hint }}">{{ '%5.2f'|format(matching_result.getUniqueFamilyMatchInfoForSample(matched_sample.sample_id)['unique_score']) }}%</span>{{ hint_copy(hint) }}</td>
           {% endif %}
         {% endfor %}
       </tr>
@@ -142,9 +142,9 @@ Results for Job: {{ job_info.job_id }}
 <p>selection: {{ funp.max_value }}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }} (filtered: {{ num_original_aggregated_functions - funp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>
   <div class="form-group row">
-    <input type="hidden" id="famid" name="famid" value="{{ famid }}">
-    <input type="hidden" id="samp" name="samp" value="{{ samp.page }}">
-    <input type="hidden" id="funp" name="funp" value="{{ funp.page }}">
+    <input type="hidden" name="famid" value="{{ famid }}">
+    <input type="hidden" name="samp" value="{{ samp.page }}">
+    <input type="hidden" name="funp" value="{{ funp.page }}">
     <label class="col-4">Filter to match score</label>
     <input class="col-4" type="text" name='filter_function_min_score' id="filter_function_min_score" aria-describedby="filter_function_min_score" placeholder="min score (0-100)" {% if matching_result.getFilterValue("filter_function_min_score") is not none %}value="{{matching_result.getFilterValue("filter_function_min_score")}}"{% endif %}>
     <input class="col-4" type="text" name='filter_function_max_score' id="filter_function_max_score" aria-describedby="filter_function_max_score" placeholder="max score (0-100)" {% if matching_result.getFilterValue("filter_function_max_score") is not none %}value="{{matching_result.getFilterValue("filter_function_max_score")}}"{% endif %}>
@@ -173,41 +173,41 @@ Results for Job: {{ job_info.job_id }}
     {% if column_type == "matched_function_id" %}
     <th scope="col">Function ID</th>
     {% elif column_type == "offset" %}
-    <th style="text-align: right;" scope="col">Offset</th>
+    <th class="text-end" scope="col">Offset</th>
     {% elif column_type == "num_bytes" %}
-    <th style="text-align: right;" scope="col">Bytes</th>
+    <th class="text-end" scope="col">Bytes</th>
     {% elif column_type == "num_matched_families" %}
-    <th style="text-align: right;" scope="col">Matched Families</th>
+    <th class="text-end" scope="col">Matched Families</th>
     {% elif column_type == "num_matched_samples" %}
-    <th style="text-align: right;" scope="col">Matched Samples</th>
+    <th class="text-end" scope="col">Matched Samples</th>
     {% elif column_type == "num_matched_functions" %}
-    <th style="text-align: right;" scope="col">Matched Functions</th>
+    <th class="text-end" scope="col">Matched Functions</th>
     {% elif column_type == "best_score" %}
-    <th style="text-align: right;" scope="col">Best Score</th>
+    <th class="text-end" scope="col">Best Score</th>
     {% elif column_type == "num_minhash" %}
-    <th style="text-align: right;" scope="col">Min</th>
+    <th class="text-end" scope="col">Min</th>
     {% elif column_type == "num_pichash" %}
-    <th style="text-align: right;" scope="col">Pic</th>
+    <th class="text-end" scope="col">Pic</th>
     {% elif column_type == "is_library_match" %}
-    <th style="text-align: right;" scope="col">Lib</th>
+    <th class="text-end" scope="col">Lib</th>
     {% elif column_type == "is_unique_match" %}
-    <th style="text-align: right;" scope="col">Uniq</th>
+    <th class="text-end" scope="col">Uniq</th>
     {% endif %}
     {% endfor %}
     </tr>
   </thead>
   <tbody>
     {% for aggregate in function_rows %}
-      <tr style="background-color: {{ scp.getMatchTintByScore50(aggregate['best_score'] + aggregate['pichash_matches']) }}">
+      <tr class="tinted" style="--tint: {{ scp.getMatchTintByScore50(aggregate['best_score'] + aggregate['pichash_matches']) }}">
         {% for column_type in ucs_functions %}
           {% if column_type == "matched_function_id" %}
             <td valign="middle" scope="row" class="id"><a href="{{ url_for('explore.function_by_id', function_id=aggregate['function_id'] * -1 if matching_result.is_query else aggregate['function_id']) }}">{% if matching_result.is_query %}*{% endif %}{{ aggregate["function_id"] }}</a>&nbsp;<a aria-label="Filter by this function" title="Filter by this function" href="{{ url_for(request.endpoint, funid=aggregate['function_id'], samp=1, funp=1, **request.view_args) }}#function-matches"><i class="fa-solid fa-filter"></i></a></td>
           {% elif column_type == "offset" %}
-            <td style="text-align: right;" valign="middle">0x{{ "%x"|format(aggregate["offset"]) }}</td>
+            <td class="text-end" valign="middle">0x{{ "%x"|format(aggregate["offset"]) }}</td>
           {% elif column_type == "num_bytes" %}
-            <td style="text-align: right;" valign="middle">{{ "%d"|format(aggregate["num_bytes"]) }}</td>
+            <td class="text-end" valign="middle">{{ "%d"|format(aggregate["num_bytes"]) }}</td>
           {% elif column_type == "num_matched_families" %}
-            <td style="text-align: right;" valign="middle">
+            <td class="text-end" valign="middle">
               {% if aggregate["num_families_matched"] == 1 %}
                <span><i class="fa-solid fa-bug" title="Family ID"></i>&nbsp; {{ join_hint_strings(aggregate['families_matched']) }}</span>
               {% elif aggregate["num_families_matched"] in [2, 3, 4, 5] %}
@@ -218,19 +218,19 @@ Results for Job: {{ job_info.job_id }}
               {% endif %}
             </td>
           {% elif column_type == "num_matched_samples" %}
-            <td style="text-align: right;" valign="middle">{{ aggregate["num_samples_matched"] }}</td>
+            <td class="text-end" valign="middle">{{ aggregate["num_samples_matched"] }}</td>
           {% elif column_type == "num_matched_functions" %}
-            <td style="text-align: right;" valign="middle">{{ aggregate["num_functions_matched"] }}</td>
+            <td class="text-end" valign="middle">{{ aggregate["num_functions_matched"] }}</td>
           {% elif column_type == "best_score" %}
-            <td style="text-align: right;" valign="middle">{{ "%3.0f"|format(aggregate["best_score"]) }}</td>
+            <td class="text-end" valign="middle">{{ "%3.0f"|format(aggregate["best_score"]) }}</td>
           {% elif column_type == "num_minhash" %}
-            <td style="text-align: right;" valign="middle">{{ aggregate["minhash_matches"] }}</td>
+            <td class="text-end" valign="middle">{{ aggregate["minhash_matches"] }}</td>
           {% elif column_type == "num_pichash" %}
-            <td style="text-align: right;" valign="middle">{{ aggregate["pichash_matches"] }}</td>
+            <td class="text-end" valign="middle">{{ aggregate["pichash_matches"] }}</td>
           {% elif column_type == "is_library_match" %}
-            <td style="text-align: right;" valign="middle"><i {% if aggregate["library_matches"] %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
+            <td class="text-end" valign="middle"><i {% if aggregate["library_matches"] %} class="fa-solid fa-square-check status-yes" {% else %} class="fa-solid fa-times-circle status-no" {% endif %}></i></td>
           {% elif column_type == "is_unique_match" %}
-            <td style="text-align: right;" valign="middle"><i {% if aggregate["is_family_unique"] %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
+            <td class="text-end" valign="middle"><i {% if aggregate["is_family_unique"] %} class="fa-solid fa-square-check status-yes" {% else %} class="fa-solid fa-times-circle status-no" {% endif %}></i></td>
           {% endif %}
         {% endfor %}
       </tr>

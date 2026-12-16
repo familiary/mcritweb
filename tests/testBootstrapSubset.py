@@ -40,7 +40,18 @@ def selectors_in(css):
 
 def test_the_committed_subset_is_what_the_script_generates():
     words, prefixes = subset_bootstrap.used_names()
-    assert SUBSET.read_text() == subset_bootstrap.subset(WHOLE.read_text(), words, prefixes), "run scripts/subset_bootstrap.py"
+    generated = subset_bootstrap.in_vendor_layer(subset_bootstrap.subset(WHOLE.read_text(), words, prefixes))
+    assert SUBSET.read_text() == generated, "run scripts/subset_bootstrap.py"
+
+
+def test_the_subset_declares_the_vendor_layer_and_is_in_it():
+    """Issue #377: the project's stylesheets, in no layer, outrank Bootstrap's rules whatever
+    their specificity. The declaration comes first, so the layer is the lowest there is."""
+    css = SUBSET.read_text()
+    assert re.search(r"\*/\n@layer vendor;\n@layer vendor\{\n", css[:600]), css[:600]
+    assert css.endswith("}\n}\n")
+    assert subset_bootstrap.in_vendor_layer('@charset "UTF-8";\n/*! x */\n.a{b:1}\n') == (
+        '@charset "UTF-8";\n/*! x */\n@layer vendor;\n@layer vendor{\n.a{b:1}\n}\n')
 
 
 def test_base_loads_the_subset_and_not_the_whole_build():

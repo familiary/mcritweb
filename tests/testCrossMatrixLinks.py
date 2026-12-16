@@ -62,7 +62,7 @@ class _Cells(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == "tr" and attrs.get("class") == "sample-row":
+        if tag == "tr" and "sample-row" in (attrs.get("class") or "").split():
             self._row = None
             self._column = 0
         elif tag == "td" and "id" in (attrs.get("class") or "").split():

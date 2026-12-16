@@ -62,7 +62,7 @@ COPIES_THE_MARKUP = ("copyElementToClipboard", ".html()", ".innerHTML")
 
 #: The Block column of the unique blocks table: a `/* ... */` comment and then the
 #: hex sequence in braces, which is what a reader copies into a YARA file.
-BLOCK_CELL = re.compile(r"<code style=\"white-space:pre\">(.*?)</code>", re.DOTALL)
+BLOCK_CELL = re.compile(r"<code class=\"text-pre\">(.*?)</code>", re.DOTALL)
 
 #: One byte of a YARA hex string: a pair of hex digits, or `??` for a wildcarded
 #: one. Anything else - an odd-length run, most of all - is a syntax error.
@@ -1257,7 +1257,7 @@ def test_a_custom_order_naming_a_sample_twice_is_refused():
 def test_the_page_refuses_a_custom_order_with_a_repeated_sample(client, as_role):
     as_role("visitor")
     job_id = job_id_of("cross_compare")
-    sample_id = re.search(r'<td class="id clickable"[^>]*>\s*(\d+)\s*</td>', client.get(f"/data/result/{job_id}").data.decode()).group(1)
+    sample_id = re.search(r'<td class="id clickable[^"]*"[^>]*>\s*(\d+)\s*</td>', client.get(f"/data/result/{job_id}").data.decode()).group(1)
 
     response = client.get(f"/data/result/{job_id}?custom=" + ",".join([sample_id] * 200))
 
@@ -1720,7 +1720,7 @@ def matrix_orders(html):
     click from the page's `cross-lazy-panes` JSON, so their order is read from there."""
     panes = re.finditer(r'id="pills-(\w+)" role="tabpanel"(.*?)(?=<div class="tab-pane|\Z)', html, re.S)
     orders = {
-        pane.group(1): re.findall(r'<td class="id clickable"[^>]*>\s*(\d+)\s*</td>', pane.group(2))
+        pane.group(1): re.findall(r'<td class="id clickable[^"]*"[^>]*>\s*(\d+)\s*</td>', pane.group(2))
         for pane in panes
     }
     lazy = re.search(r'<script type="application/json" id="cross-lazy-panes">(.*?)</script>', html, re.S)

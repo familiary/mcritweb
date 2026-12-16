@@ -133,7 +133,7 @@ function handleSliderChange(val) {
 <h1>Compare Samples 1vs1</h1>
 <div class="row">
   <div class="col-12 col-lg-6 mb-3">
-    <form style="width:100%" id="compare_search_form_a">
+    <form class="w-100" id="compare_search_form_a">
       <input type="text" class="form-control shadow-none" name="query_a" id="Search_a" value="{{ query_a }}" placeholder="Search" autofocus autocomplete="on">
     </form>
     {{ set_pagination_params(pagination_a, _js_argument_provider="fetchState", _anchor="Search_a") }}
@@ -145,7 +145,7 @@ function handleSliderChange(val) {
     {% endif %}
   </div>
   <div class="col-12 col-lg-6 mb-3">
-    <form style="width:100%" id="compare_search_form_b">
+    <form class="w-100" id="compare_search_form_b">
       <input type="text" class="form-control shadow-none" name="query_b" id="Search_b" value="{{ query_b }}" placeholder="Search" autofocus autocomplete="on">
     </form>
     {{ set_pagination_params(pagination_b, _js_argument_provider="fetchState", _anchor="Search_b") }}

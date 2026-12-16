@@ -82,7 +82,7 @@
       <a aria-label="Last page" title="Last page" class="page-link" {{ _get_href_or_onclick(pagination.max_page, **kwargs) }}><i class="fa-solid fa-angles-right "></i></a>
     </li>
     <li class="page-item">
-      <select aria-label="Rows per page" class="form-select page-link" {{ _get_limit_onchange(**kwargs) }} style="border: none; background: transparent;">
+      <select aria-label="Rows per page" class="form-select page-link page-size-select" {{ _get_limit_onchange(**kwargs) }}>
         {% for limit_option in [10, 25, 50, 100, 250] %}
           <option value="{{ limit_option }}" {% if pagination.limit == limit_option %}selected{% endif %}>{{ limit_option }}</option>
         {% endfor %}
@@ -140,7 +140,7 @@
       </span>
     </li>
     <li class="page-item">
-      <select aria-label="Rows per page" class="form-select page-link" {{ _get_limit_onchange(**kwargs) }} style="border: none; background: transparent;">
+      <select aria-label="Rows per page" class="form-select page-link page-size-select" {{ _get_limit_onchange(**kwargs) }}>
         {% for limit_option in [10, 25, 50, 100, 250] %}
           <option value="{{ limit_option }}" {% if pagination.limit == limit_option %}selected{% endif %}>{{ limit_option }}</option>
         {% endfor %}
@@ -208,12 +208,15 @@
   {% set params = {} %}
   {{ params.update(pagination|getattr("_extra_pagination_params", {}))|silent }}
   <th style="text-align:{{align}};" scope="col" {% if pagination is not none %}class="pointer" role="button" tabindex="0" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }"{% endif %} onclick="{{ _get_onclick(**params).strip() }}">
-    <span>
-      {{ caller() }}
-    </span>
-    &nbsp;
-    <span style="float: right;">
-      {{ cursor_pagination_sort_symbol(pagination, sort_by) }}
+    {# label and icon are one flex row (.sort-heading, style.css): a floated icon dropped
+       under the label whenever the table gave the column less than both (#377) #}
+    <span class="sort-heading">
+      <span>
+        {{ caller() }}
+      </span>
+      <span>
+        {{ cursor_pagination_sort_symbol(pagination, sort_by) }}
+      </span>
     </span>
   </th>
 {%- endmacro -%}

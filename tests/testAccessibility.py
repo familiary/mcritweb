@@ -7,6 +7,11 @@ description, an `alt` and intrinsic size on every image, an accessible name on e
 link and button, text in every table header, a label on every form control, and no skipped
 heading level. Colour contrast and anything else that needs layout is not checked here.
 
+And that the markup is what a browser reads the way it was meant: no id on the page twice
+(a label, an aria reference or a getElementById finds the first only), no tag with the same
+attribute twice (a browser keeps the first and drops the other, as the job table's `class="id"`
+was), and no attribute named by a stray quote.
+
 Headings inside a modal or a dropdown menu are left out of the order check: they are
 hidden when the page loads, which is when the audit reads the page.
 """
@@ -76,6 +81,8 @@ class Element:
     def __init__(self, tag, attrs, parent):
         self.tag = tag
         self.attrs = dict(attrs)
+        #: every attribute as written, a repeated one included, which `attrs` keeps one of
+        self.written = [name for name, _ in attrs]
         self.parent = parent
         self.text = ""
         self.children = []
@@ -249,6 +256,16 @@ def problems_of(html):
             node = node.parent
         if node is None:
             problems.append(f"<{control.tag} {attrs}> has no label")
+    ids = {}
+    for element in page.elements:
+        for name in sorted({name for name in element.written if element.written.count(name) > 1}):
+            problems.append(f"<{element.tag} {element.attrs}> has {name} {element.written.count(name)} times")
+        for name in element.written:
+            if not re.fullmatch(r"[^\s\"'>/=]+", name):
+                problems.append(f"<{element.tag} {element.attrs}> has an attribute named {name!r}")
+        if element.attrs.get("id"):
+            ids[element.attrs["id"]] = ids.get(element.attrs["id"], 0) + 1
+    problems.extend(f"id {name!r} is on the page {count} times" for name, count in ids.items() if count > 1)
     previous = 0
     for heading in page.all("h1", "h2", "h3", "h4", "h5", "h6"):
         if heading.in_hidden_container():
@@ -325,6 +342,12 @@ def test_the_checker_catches_what_it_claims_to():
     twice = ('<!doctype html><html lang="en"><head><meta name="description" content="a">'
              '<meta name="description" content="b"></head><body><main></main></body></html>')
     assert "2 meta descriptions, expected one" in problems_of(twice)
+    malformed = ('<!doctype html><html lang="en"><body><main><div id="items"></div><div id="items"></div>'
+                 '<table><tr><th class="job-cell" class="id">1</th></tr></table>'
+                 "<form action='/modify'' method=\"POST\"></form></main></body></html>")
+    problems = "\n".join(problems_of(malformed))
+    for expected in ("id 'items' is on the page 2 times", "has class 2 times", "has an attribute named \"'\""):
+        assert expected in problems, expected
 
 
     headers = [problem for problem in problems_of(bad) if problem.startswith("<th ")]

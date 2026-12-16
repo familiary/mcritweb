@@ -93,15 +93,24 @@ html {
 }
   
 body {
+    font-family: sans-serif;
     max-width: 1824px;
     font-size: 0.9em;
     margin: 0 auto;
     background: var(--surface-page);
 }
   
-h1, h2, h3, h4, h5, h6 {
-    color: var(--accent);
-    margin: 1rem 0;
+/* The vendored stylesheets are in the cascade layer `vendor` and this one is in none, so a
+   rule here outranks theirs whatever its specificity (#377). The rules in `@layer vendor`
+   below are this file's defaults for plain elements, which Bootstrap's components restyle:
+   a heading in a modal title or a dropdown header, a link that is a button, a nav link or
+   a pager link, a divider in a menu. They have to keep losing to those, so they stay in
+   Bootstrap's layer, where its more specific selectors win as they always did. */
+@layer vendor {
+  h1, h2, h3, h4, h5, h6 {
+      color: var(--accent);
+      margin: 1rem 0;
+  }
 }
 
 /* headings moved to h2/h3 for a correct outline keep their old look through Bootstrap's
@@ -110,12 +119,15 @@ h2.h3, h2.h4, h3.h4 {
   margin: 1rem 0;
 }
   
-a {
-    color: var(--link);
-}
+/* in Bootstrap's layer: see the headings above */
+@layer vendor {
+  a {
+      color: var(--link);
+  }
 
-a:hover {
-    color: var(--link-hover);
+  a:hover {
+      color: var(--link-hover);
+  }
 }
 
 /* Settings' "Match my system" says which way the system leans right now, so it follows
@@ -134,9 +146,9 @@ a:hover {
     }
 }
 
-/* rows tinted inline by score, and picker rows in a state (see tr.row-selected), see
+/* rows tinted by score (.tinted), and picker rows in a state (see tr.row-selected), see
    --link-on-tint: --link falls below 4.5:1 on the palest of the 40% score tints */
-tr[style*="background-color"] a,
+tr.tinted a,
 tr.row-selected a,
 tr.row-pending a {
     color: var(--link-on-tint);
@@ -161,9 +173,12 @@ td > a:not(.btn) {
   line-height: 24px;
 }
   
-hr {
-    border: none;
-    border-top: 1px solid var(--accent);
+/* in Bootstrap's layer: see the headings above */
+@layer vendor {
+  hr {
+      border: none;
+      border-top: 1px solid var(--accent);
+  }
 }
 
 .content {
@@ -194,8 +209,11 @@ hr {
 tr.row-selected { background-color: var(--row-selected); }
 tr.row-pending { background-color: var(--row-pending); }
 
-.page-link {
-    color: var(--text-strong);
+/* in Bootstrap's layer, which keeps a disabled, hovered or focused pager link its colour */
+@layer vendor {
+  .page-link {
+      color: var(--text-strong);
+  }
 }
 .page-item.active .page-link {
     color: var(--text-strong);
@@ -324,6 +342,22 @@ table.table thead th {
   white-space: nowrap;
 }
 
+/* a sortable heading: its label and its sort icon, one row, the icon at the inline end.
+   The icon used to float, and a float is no part of the line it sits beside, so a column
+   the table squeezed below label + icon dropped the icon under the label (#377). A flex
+   row's minimum width holds both. The label takes the free space, so the cell's own
+   text-align still places it, against the icon in a right-aligned column. */
+.sort-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  white-space: nowrap;
+}
+
+.sort-heading > :first-child {
+  flex-grow: 1;
+}
+
 table.table td.buttons {
   white-space: nowrap;
 }
@@ -363,10 +397,14 @@ form.form-inline input {
   width: 100%;
   height: 100%;
 }
-/* a block on the other side that matched the hovered one */
-.node.matched rect {
-  stroke: var(--cfg-matched);
-  stroke-width: 9;
+/* a block on the other side that matched the hovered one; in Bootstrap's layer like the
+   headings above, so cfg_style.css's active, highlight and selected outlines still win on
+   the hovered block, which is marked matched too */
+@layer vendor {
+  .node.matched rect {
+    stroke: var(--cfg-matched);
+    stroke-width: 9;
+  }
 }
 #tooltip_c {
   position: absolute;
@@ -557,4 +595,216 @@ span[data-hint]:not(.score-swatch) {
 }
 .status-message .btn-close {
   margin: 0 0 0 auto;
+}
+
+/* What the templates used to write into style attributes (issue #377). A style attribute
+   outranks every rule, so a class taking its place has to outrank what the attribute did;
+   where one of these could lose to a rule above or in theme-dark.css, its selector says so.
+   Bootstrap's own utilities (text-end, w-100, float-end, m-0, text-muted ...) stand in where
+   they set exactly what the attribute did. */
+
+/* a cell or row painted by its score: the template sets the colour, as --tint, since it is
+   data (ScoreColorProvider, views/cross_compare.py) */
+.tinted {
+  background-color: var(--tint);
+}
+
+/* the tick and the cross of a yes/no column */
+.status-yes {
+  color: var(--status-yes);
+}
+.status-no {
+  color: var(--status-no);
+}
+
+.text-strong {
+  color: var(--text-strong);
+}
+.text-pre {
+  white-space: pre;
+}
+.list-style-none {
+  list-style: none;
+}
+.font-size-70 {
+  font-size: 0.7em;
+}
+.font-size-80 {
+  font-size: 0.8em;
+}
+.font-size-85 {
+  font-size: 0.85em;
+}
+.font-size-90 {
+  font-size: 0.9em;
+}
+
+/* widths Bootstrap 5.0 has no utility for */
+.w-60 {
+  width: 60%;
+}
+.w-66 {
+  width: 66%;
+}
+.w-80 {
+  width: 80%;
+}
+.w-99 {
+  width: 99%;
+}
+.mw-50 {
+  max-width: 50%;
+}
+.mw-500 {
+  max-width: 500px;
+}
+.mw-600 {
+  max-width: 600px;
+}
+
+/* table columns: the row actions, and the jobs' finishing time */
+.actions-column {
+  min-width: 90px;
+}
+.finished-column {
+  min-width: 150px;
+}
+
+/* the rows-per-page select of the pagination widget, which sits in the pager as a page link.
+   This was an inline style, which outranks every rule; the dark theme paints .form-select and
+   .page-link, hovered and focused too, more specifically than this class, and !important
+   keeps the select bare in every state, as the inline style did (#377) */
+.page-size-select {
+  border: none !important;
+  background: transparent !important;
+}
+
+/* the hex of a function's MinHash, which has nowhere to break */
+.minhash-hex {
+  word-break: break-all;
+  font-size: 0.85em;
+}
+
+/* the YARA rule of the unique blocks result */
+.yara-text {
+  font-family: monospace;
+  min-width: 100%;
+}
+
+/* the cross compare matrix (result_cross.html) */
+.cross-head {
+  font-size: 13px;
+  color: var(--text-strong);
+  font-weight: normal;
+}
+.cross-index {
+  font-size: 10px;
+  color: var(--text-strong);
+}
+.cross-row {
+  border: 0;
+  line-height: 0.7em;
+}
+.cross-sha {
+  font-size: 13px;
+  min-width: 100px;
+}
+.cross-cell {
+  padding: 0 5px;
+  font-size: 13px;
+}
+.cross-edit {
+  padding: 1px;
+  width: 25px;
+  height: 25px;
+}
+.score-swatch {
+  width: 25px;
+  height: 25px;
+}
+
+/* the CFG viewer's toolbar and notes (single_function.html, result_compare_function_vs.html) */
+.cfg-toolbar {
+  height: 60px;
+}
+.cfg-toolbar-duo {
+  min-height: 90px;
+}
+.cfg-view-options {
+  gap: 4px 12px;
+}
+.cfg-control {
+  margin: 3px;
+}
+.cfg-option {
+  margin: 3px;
+  padding: 3px;
+}
+.cfg-loop-option {
+  margin: 3px;
+  padding: 1px;
+  background-color: var(--cfg-loop-label);
+}
+.cfg-message {
+  margin: 20px;
+}
+.cfg-error {
+  color: var(--text-danger);
+}
+.cfg-note {
+  margin-left: 20px;
+  margin-top: 400px;
+  font-size: x-large;
+  color: var(--text-progress);
+}
+.cfg-note-failed {
+  color: var(--status-no);
+}
+
+/* the colour key of the block matching (table/function_details.html): each swatch paints the
+   --cfg-* property its class is named after, the one the graphs are drawn in */
+.cfg-legend {
+  font-size: 0.85em;
+}
+.swatch-full-picblock {
+  background: var(--cfg-full-picblock);
+}
+.swatch-adhoc-picblock {
+  background: var(--cfg-adhoc-picblock);
+}
+.swatch-escaped-match {
+  background: var(--cfg-escaped-match);
+}
+.swatch-levenshtein-0 {
+  background: var(--cfg-levenshtein-0);
+}
+.swatch-levenshtein-1 {
+  background: var(--cfg-levenshtein-1);
+}
+.swatch-levenshtein-2 {
+  background: var(--cfg-levenshtein-2);
+}
+.swatch-levenshtein-3 {
+  background: var(--cfg-levenshtein-3);
+}
+.swatch-unmatched {
+  background: var(--cfg-unmatched);
+}
+.swatch-only-in-b {
+  background: var(--cfg-only-in-b);
+}
+/* the edit distances 1 to 3 sit flush against 0, as one scale */
+.cfg-legend span.swatch.swatch-joined {
+  margin-left: 0;
+}
+.cfg-legend span.edge-swatch.edge-both {
+  border-color: var(--cfg-edge-both);
+}
+.cfg-legend span.edge-swatch.edge-only-a {
+  border-color: var(--cfg-edge-only-a);
+  border-top-style: dashed;
+}
+.cfg-legend span.edge-swatch.edge-only-b {
+  border-color: var(--cfg-edge-only-b);
+  border-top-style: dashed;
 }

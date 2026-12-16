@@ -8,7 +8,7 @@
    hide. Sort symbols follow the ones cursor_pagination_sort_symbol renders. #}
 {%- macro sortable_column(label, sort_type, align='left') -%}
   <th style="text-align: {{ align }};" scope="col" class="pointer" data-sort="{{ sort_type }}">
-    <span>{{ label }}</span>&nbsp;<span style="float: right;"><i class="fa fa-sort"></i></span>
+    <span class="sort-heading"><span>{{ label }}</span><span><i class="fa fa-sort"></i></span></span>
   </th>
 {%- endmacro -%}
 {% block title%}
@@ -175,11 +175,11 @@ Unique Blocks for {{ sample_ids|length }} Samples
         <tbody>
           {% for sid, stats_entry in statistics["by_sample_id"].items() %}
           <tr>
-            <td style="text-align: right;" valign="middle" scope="row" class="id" data-sort-value="{{ stats_entry["sample_id"] }}">{{ format_sample_id(stats_entry["sample_id"]) }}</td>
+            <td valign="middle" scope="row" class="id text-end" data-sort-value="{{ stats_entry["sample_id"] }}">{{ format_sample_id(stats_entry["sample_id"]) }}</td>
             <td valign="middle">{{ sample_versions.get(stats_entry["sample_id"]) or "" }}</td>
-            <td style="text-align: right;" valign="middle" data-sort-value="{{ stats_entry["total_blocks"] }}">{{ stats_entry["total_blocks"] }}</td>
-            <td style="text-align: right;" valign="middle" data-sort-value="{{ stats_entry["characteristic_blocks"] }}">{{ stats_entry["characteristic_blocks"] }} ({% if stats_entry["total_blocks"] > 0 %}{{ "%5.2f"|format(stats_entry["characteristic_blocks"] / stats_entry["total_blocks"] * 100) }}%{%else%}0%{%endif%})</td>
-            <td style="text-align: right;" valign="middle" data-sort-value="{{ stats_entry["unique_blocks"] }}">{{ stats_entry["unique_blocks"] }} ({% if stats_entry["total_blocks"] > 0 %}{{ "%5.2f"|format(stats_entry["unique_blocks"] / stats_entry["total_blocks"] * 100) }}%{%else%}0%{%endif%})</td>
+            <td class="text-end" valign="middle" data-sort-value="{{ stats_entry["total_blocks"] }}">{{ stats_entry["total_blocks"] }}</td>
+            <td class="text-end" valign="middle" data-sort-value="{{ stats_entry["characteristic_blocks"] }}">{{ stats_entry["characteristic_blocks"] }} ({% if stats_entry["total_blocks"] > 0 %}{{ "%5.2f"|format(stats_entry["characteristic_blocks"] / stats_entry["total_blocks"] * 100) }}%{%else%}0%{%endif%})</td>
+            <td class="text-end" valign="middle" data-sort-value="{{ stats_entry["unique_blocks"] }}">{{ stats_entry["unique_blocks"] }} ({% if stats_entry["total_blocks"] > 0 %}{{ "%5.2f"|format(stats_entry["unique_blocks"] / stats_entry["total_blocks"] * 100) }}%{%else%}0%{%endif%})</td>
          </tr>
           {% endfor %}
         </tbody>
@@ -204,26 +204,26 @@ Unique Blocks for {{ sample_ids|length }} Samples
     <table class="table table-hover">
         <thead class="table-light">
           <tr>
-            <th style="text-align: right;" scope="col">Score</th>
+            <th class="text-end" scope="col">Score</th>
             <th scope="col">PicBlockHash</th>
             {# `family_id` is never passed to this template and Jinja reads an
                undefined name as `is not none`, so the guard that used to be here
                never hid anything - and the cell below was unconditional anyway. #}
-            <th style="text-align: right;" scope="col">Samples</th>
-            <th style="text-align: right;" scope="col">Instructions</th>
-            <th style="text-align: right;" scope="col">Function ID</th>
-            <th style="text-align: center;" scope="col">Block</th>
+            <th class="text-end" scope="col">Samples</th>
+            <th class="text-end" scope="col">Instructions</th>
+            <th class="text-end" scope="col">Function ID</th>
+            <th class="text-center" scope="col">Block</th>
           </tr>
         </thead>
         <tbody>
           {% for block in results %}
           <tr>
-            <td style="text-align: right;" valign="middle">{{ "%5.2f"|format(block["score"]) }}</td>
+            <td class="text-end" valign="middle">{{ "%5.2f"|format(block["score"]) }}</td>
             <td valign="middle" scope="row" class="id">{{ block["key"] }}</td>
-            <td style="text-align: right;" valign="middle">{{ block["samples"]|length }} / {{ statistics["num_samples"] }}</td>
-            <td style="text-align: right;" valign="middle">{{ block["length"] }}</td>
-            <td style="text-align: right;" valign="middle">{{ format_function_id(block["function_id"]) }}</td>
-            <td style="text-align: left;" valign="middle"><code style="white-space:pre">{{ block["yarafied"] }}</code></td>
+            <td class="text-end" valign="middle">{{ block["samples"]|length }} / {{ statistics["num_samples"] }}</td>
+            <td class="text-end" valign="middle">{{ block["length"] }}</td>
+            <td class="text-end" valign="middle">{{ format_function_id(block["function_id"]) }}</td>
+            <td class="text-start" valign="middle"><code class="text-pre">{{ block["yarafied"] }}</code></td>
          </tr>
           {% endfor %}
         </tbody>
@@ -260,7 +260,7 @@ Unique Blocks for {{ sample_ids|length }} Samples
     <div class="mb-2">
       <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copyTextAreaToClipboard('#yara_text')"><i class="fa-regular fa-copy"></i> Copy YARA rule to clipboard</button>
     </div>
-    <textarea aria-label="YARA rule" style="font-family:monospace; min-width: 100%" id="yara_text" name="yara_text" 
+    <textarea aria-label="YARA rule" class="yara-text" id="yara_text" name="yara_text" 
         rows="50">{{yara_rule}}</textarea>
     {% endif %}
   </div>

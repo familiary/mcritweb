@@ -15,7 +15,7 @@ Import
 {% block content %}
 <div class="d-flex flex-column align-items-center">
     {{ dropzone.create(action= url_for('data.import_view')) }}
-    <div id="import-status" class="alert alert-info" role="status" aria-live="polite" style="display:none; width:60%;">
+    <div id="import-status" class="alert alert-info w-60" role="status" aria-live="polite" style="display:none">
       <span id="import-status-spinner" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
       <span id="import-status-text"></span>
     </div>

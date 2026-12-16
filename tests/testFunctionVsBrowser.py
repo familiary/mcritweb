@@ -1365,6 +1365,34 @@ def test_in_the_dark_theme_a_hovered_or_matched_block_is_outlined_in_the_dark_co
     assert got["edge active"] == expect["--cfg-highlight"]
 
 
+def test_a_hovered_or_selected_block_keeps_its_own_outline_when_it_also_matched(app, browser_page, live_server):
+    """Hovering a block marks it `active` and, when it has partners, `matched` too. The
+    vendored stylesheet's active, highlight and selected outlines tie with our matched
+    rule on specificity and used to win by coming later; with the vendored sheet in a
+    cascade layer, the matched rule has to sit in that layer to keep losing (#377)."""
+    use_theme(app, "light")
+    open_comparison(browser_page, live_server)
+    strokes = browser_page.evaluate(
+        """() => {
+            const block = document.querySelector('#graphContainer_a g.node.enter');
+            const rect = block.querySelector('rect');
+            const result = {};
+            for (const state of ['matched', 'active', 'highlight', 'selected']) {
+                for (const both of [false, true]) {
+                    block.classList.remove('active', 'matched', 'highlight', 'selected');
+                    block.classList.add(state);
+                    if (both) { block.classList.add('matched'); }
+                    result[state + (both ? '+matched' : '')] = getComputedStyle(rect).stroke;
+                }
+            }
+            return result;
+        }"""
+    )
+    assert tuple(int(c) for c in parse_rgb(strokes["matched"])) == hex_to_rgb("#ff7f00")
+    for state in ("active", "highlight", "selected"):
+        assert strokes[state + "+matched"] == strokes[state], (state, strokes)
+        assert strokes[state] != strokes["matched"], (state, strokes)
+
 def test_in_the_dark_theme_cycle_colors_keep_the_text_readable(app, browser_page, live_server):
     """`Show Cycles` writes one of sixteen saturated colours into each block inline and
     puts fill="white" on the block's group. Orange and yellow ones leave white text at

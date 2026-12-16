@@ -212,7 +212,7 @@ def test_the_rendered_matrix_has_the_shape_the_script_clones_from(client, as_rol
     fifths = [cell["text"].strip() for cell in rows[1]["cells"] if "align" in cell["attrs"]]
     assert fifths == [order[(k + 1) * 5 - 1] for k in range(len(order) // 5)]
     sample_rows = rows[2:]
-    assert [row["attrs"].get("class") for row in sample_rows] == ["sample-row"] * len(order)
+    assert ["sample-row" in row["attrs"].get("class", "").split() for row in sample_rows] == [True] * len(order)
     num_leading = len(sample_rows[0]["cells"]) - len(order)
     for row_id, row in zip(order, sample_rows):
         # td.id names the row's sample

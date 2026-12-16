@@ -1118,7 +1118,7 @@ MASTER_LIGHT = {
     "--accent": "#377ba8",
     # a (:27)
     "--link": "#377ba8",
-    # tr[style*="background-color"] a (:33)
+    # tr.tinted a (:33)
     "--link-on-tint": "#17466b",
     # table.html:24 and unique_blocks.html:176 `color: #0d6efd`
     "--link-plain": "#0d6efd",
@@ -1298,9 +1298,16 @@ def names_used_outside_the_dark_stylesheet():
     return used
 
 
+#: Custom properties that carry data rather than a colour of the palette: the template sets
+#: one on the element it renders (`style="--tint: ..."`, a score tint) and a class paints it
+#: (`.tinted`, #377), so no :root block defines it.
+DATA_PROPERTIES = {"--tint"}
+
+
 def test_every_var_the_light_theme_writes_names_a_token_style_css_defines():
     used = names_used_outside_the_dark_stylesheet()
-    undefined = {name: sorted(files) for name, files in used.items() if name not in light_properties() and not name.startswith(("--bs-", "--fa-"))}
+    undefined = {name: sorted(files) for name, files in used.items()
+                 if name not in light_properties() and name not in DATA_PROPERTIES and not name.startswith(("--bs-", "--fa-"))}
 
     assert undefined == {}, f"var() of a name no :root block of style.css defines (the light theme resolves it to nothing): {undefined}"
     assert len(used) >= 30, "the scan found hardly any var(): it has stopped looking"
@@ -1350,6 +1357,8 @@ def test_every_rule_after_the_palette_starts_at_root():
     for rule in rules:
         if rule.selector in (":root", "::selection") and not rule.context:
             continue
+        if rule.selector == VENDOR_LAYER and not rule.context:
+            continue
         for selector in themeCss.selectors_of(rule):
             if not re.match(r":root\s+\S", selector):
                 offenders.append(selector)
@@ -1365,11 +1374,18 @@ def test_the_dark_stylesheet_has_a_part_two_marker_and_the_palette_is_before_it(
     assert css.index(":root {") < css.index("part two")
 
 
+#: The one at-rule the dark stylesheet may hold: the vendored stylesheets' cascade layer, for
+#: the overrides that have to contest Bootstrap's rules by specificity, as they did before
+#: the vendored CSS went into the layer (#377). Its rules start at :root like the others.
+VENDOR_LAYER = "@layer vendor"
+
+
 def test_the_dark_stylesheet_has_no_at_rule_that_could_hide_a_light_rule():
     rules = dark_rules()
 
-    assert [rule.context for rule in rules if rule.context] == [], "an @media or @supports block: its rules have to start with ':root ' too, and be checked"
-    assert not [rule.selector for rule in rules if rule.selector.startswith("@")]
+    assert [rule.context for rule in rules if rule.context not in ((), (VENDOR_LAYER,))] == [], "an @media or @supports block: its rules have to start with ':root ' too, and be checked"
+    assert not [rule.selector for rule in rules if rule.selector.startswith("@") and rule.selector != VENDOR_LAYER]
+    assert any(rule.context == (VENDOR_LAYER,) for rule in rules), "the layer is gone: drop VENDOR_LAYER"
 
 
 # --- 5. contrast, measured from the values ----------------------------------------------------
@@ -2016,9 +2032,11 @@ def test_every_template_is_free_of_colour_literals_and_the_scan_looked():
     assert problems == [], "a colour written into a template; give it a name in static/style.css and static/theme-dark.css:\n" + "\n".join(problems)
     # what it looked at on the day this was written was 67 templates, 468 style attributes, 572
     # declarations, 439 script strings and 2046 Jinja strings: a third of that is a floor a scan
-    # that has stopped looking falls below, and ordinary edits do not
+    # that has stopped looking falls below, and ordinary edits do not. #377 moved the static
+    # styles into classes, which left 40 style attributes and 51 declarations, so those two
+    # floors are a third of what was left
     assert len(paths) >= 50
-    assert counts["style attributes"] >= 150 and counts["declarations"] >= 190 and counts["script strings"] >= 140 and counts["Jinja strings"] >= 680, counts
+    assert counts["style attributes"] >= 13 and counts["declarations"] >= 17 and counts["script strings"] >= 140 and counts["Jinja strings"] >= 680, counts
 
 
 def test_every_project_stylesheet_is_free_of_colour_literals_outside_the_palette():
@@ -2055,7 +2073,7 @@ def test_the_data_colours_allowed_to_stay_are_still_there_and_still_dimmed():
     assert all(reason for _name, _pattern, reason in ALLOWED_DATA_COLOURS)
     # what lets a data colour stay the same in both themes: the dark theme dims the squares
     cross = (TEMPLATES / "result_cross.html").read_text(encoding="utf-8")
-    assert re.search(r'class="[^"]*\bscore-swatch\b[^"]*"[^>]*\n?\s*style="background-color: #\{\{ score_to_color\(', cross), "the matrix square lost its class"
+    assert re.search(r'class="[^"]*\bscore-swatch\b[^"]*"[^>]*\n?\s*style="--tint: #\{\{ score_to_color\(', cross), "the matrix square lost its class"
     assert any(":root .score-swatch" in selector for rule in dark_rules() for selector in themeCss.selectors_of(rule)), "the dark theme no longer dims the squares"
 
 

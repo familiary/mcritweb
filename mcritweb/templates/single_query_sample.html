@@ -24,7 +24,7 @@ Query Sample: *{{ entry.sample_id|abs }}
       </button>
     </h2>
     <div id="flush-collapseOne" class="accordion-collapse collapse" aria-labelledby="flush-headingOne" data-bs-parent="#accordionFlushExample">
-      <table class="table table-sm table-borderless" style="width:50%;">
+      <table class="table table-sm table-borderless w-50">
         {% for key in entry.toDict() %}
           {% if loop.index <= 12 %}
             <tr>
@@ -45,13 +45,13 @@ Query Sample: *{{ entry.sample_id|abs }}
     </div>
   </div>
   <div class="accordion-item">
-    <h2 class="accordion-header" id="flush-headingTwo"style="margin:0">
+    <h2 class="accordion-header m-0" id="flush-headingTwo">
       <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flush-collapseTwo" aria-expanded="false" aria-controls="flush-collapseTwo">
         Statistics
       </button>
     </h2>
     <div id="flush-collapseTwo" class="accordion-collapse collapse" aria-labelledby="flush-headingTwo" data-bs-parent="#accordionFlushExample">
-      <table class="table table-sm table-borderless" style="width:50%;">
+      <table class="table table-sm table-borderless w-50">
         {% for key in entry.statistics%}
         <tr>
           <th class="align-middle">{{ key.replace('_', ' ')|capitalize_all  }}</th>

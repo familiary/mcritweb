@@ -11,7 +11,10 @@
    5.3) and paints its components with literals, and hint.css, Dropzone and the CFG viewer
    do the same. The vendored files are not edited (AGENTS.md); they are overridden from
    here. Every such rule starts at :root, which outranks the vendored selector whatever
-   order the stylesheets end up linked in.
+   order the stylesheets end up linked in. Since #377 the vendored stylesheets are also in
+   the cascade layer `vendor` and this file is in none, which outranks them in any case;
+   the few rules that have to contest a vendored one by specificity, as all of them did
+   before the layer, are in `@layer vendor` here as well, each saying why.
 
    The ground is a blue-grey slate rather than black, so long sessions are easy on the eye
    and the elevation steps stay visible; text reaches 12:1 on it and the accent 7.8:1. Every
@@ -154,52 +157,57 @@
   color: #e3b386;
 }
 
-:root .text-muted {
-  color: var(--text-muted) !important;
-}
+/* Bootstrap's colour utilities are !important, and an !important declaration in a cascade
+   layer outranks one in none. So these, which only answer them, go into Bootstrap's layer,
+   where specificity decides between the two as it did before the layer (issue #377) */
+@layer vendor {
+  :root .text-muted {
+    color: var(--text-muted) !important;
+  }
 
-:root .text-dark {
-  color: var(--text-strong) !important;
-}
+  :root .text-dark {
+    color: var(--text-strong) !important;
+  }
 
-:root .text-primary {
-  color: var(--link-plain) !important;
-}
+  :root .text-primary {
+    color: var(--link-plain) !important;
+  }
 
-:root .text-secondary {
-  color: var(--text-muted) !important;
-}
+  :root .text-secondary {
+    color: var(--text-muted) !important;
+  }
 
-:root .text-success {
-  color: var(--status-yes) !important;
-}
+  :root .text-success {
+    color: var(--status-yes) !important;
+  }
 
-:root .text-danger {
-  color: var(--text-danger) !important;
-}
+  :root .text-danger {
+    color: var(--text-danger) !important;
+  }
 
-:root .text-warning {
-  color: #f5c75a !important;
-}
+  :root .text-warning {
+    color: #f5c75a !important;
+  }
 
-:root .text-info {
-  color: #7fd3f0 !important;
-}
+  :root .text-info {
+    color: #7fd3f0 !important;
+  }
 
-:root .bg-light {
-  background-color: var(--surface-chrome) !important;
-}
+  :root .bg-light {
+    background-color: var(--surface-chrome) !important;
+  }
 
-:root .bg-white {
-  background-color: var(--surface-raised) !important;
-}
+  :root .bg-white {
+    background-color: var(--surface-raised) !important;
+  }
 
-:root .border,
-:root .border-top,
-:root .border-bottom,
-:root .border-start,
-:root .border-end {
-  border-color: var(--border) !important;
+  :root .border,
+  :root .border-top,
+  :root .border-bottom,
+  :root .border-start,
+  :root .border-end {
+    border-color: var(--border) !important;
+  }
 }
 
 /* the navbar: the chrome colour comes from style.css; a hairline of the accent under it
@@ -374,9 +382,13 @@
   opacity: 1;
 }
 
-:root .form-check-input {
-  background-color: var(--surface-input);
-  border-color: var(--border-control);
+/* in Bootstrap's layer, as the utilities above, so that an indeterminate checkbox keeps
+   Bootstrap's colour (issue #377) */
+@layer vendor {
+  :root .form-check-input {
+    background-color: var(--surface-input);
+    border-color: var(--border-control);
+  }
 }
 
 :root .form-check-input:checked {
@@ -635,9 +647,13 @@
   color: var(--text-muted);
 }
 
-:root .accordion-item {
-  background-color: var(--surface-page);
-  border-color: var(--border);
+/* in Bootstrap's layer, so that its .accordion-flush rules, which take the first and last
+   item's outer border away with `border-top: 0`, colour included, still outrank this (#377) */
+@layer vendor {
+  :root .accordion-item {
+    background-color: var(--surface-page);
+    border-color: var(--border);
+  }
 }
 
 :root .accordion-body {

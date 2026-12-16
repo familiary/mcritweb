@@ -1,5 +1,7 @@
-
-
+/* mcritweb: wrapped in the cascade layer `vendor` (issue #377), so that the project's own
+   stylesheets, which are in no layer, outrank every rule in here whatever its specificity.
+   Nothing inside the layer is changed. */
+@layer vendor {
 .split {
     -webkit-box-sizing: border-box;
        -moz-box-sizing: border-box;
@@ -460,4 +462,5 @@ tspan.taint{
   fill:white;
 
   /* font-weight: bold; */
+}
 }
