@@ -16,6 +16,29 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- The control flow graphs zoom and pan without a mouse (#383). The toolbar above a function's graph
+  has Zoom in, Zoom out and Fit buttons, the comparison page has Zoom in and Zoom out next to Reset
+  view, and a drawn graph is a tab stop that takes `+` and `-` to zoom, the arrow keys to pan and
+  `0` to fit or reset it. Zooming stops at a twentieth of the fitted size and at twenty times
+  full size. The controls above the graphs are a labelled toolbar of buttons: Show Cycles and Show
+  Loops say whether they are on by `aria-pressed` instead of rewriting their label, only one of
+  them is on at a time, and a checkbox waiting for the graph looks disabled. On a function's page
+  the toolbar grows when it wraps, at phone width or with larger text, instead of going under the
+  graph (#375).
+
+## [1.8.0] - 2026-12-15
+
+**Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
+(#323), and the session cookie is renamed to `__Host-session` (#361). Two migrations run on the
+first start and need nothing from the operator: the `user` table gains `session_generation` and
+`theme`. MCRITweb now sends a Content Security Policy and, on secure requests, HSTS; behind a
+reverse proxy that already sends HSTS (docker-mcrit's nginx does), set
+`STRICT_TRANSPORT_SECURITY = None` in `instance/config.py` so the header is sent once, and keep
+`TRUSTED_PROXY_COUNT` set so MCRITweb knows the request came in over HTTPS. Graphs above 500 blocks
+are drawn only when asked, and reruns are offered to contributors and admins only.
+
+### Added
+
 - A function's page has a "Referenced APIs" section listing the APIs the function references, each
   with the offset of the referencing instruction, its library and its name (#350). SMDA takes them
   from a file's import table; for a memory dump the backend resolves them only when it has an
@@ -65,15 +88,6 @@ rather than reconstructing it from the commit log at release time.
   recorded this shows nothing. Neither does any sample while the `mcrit` package installed with
   MCRITweb predates the field, since MCRITweb reads samples through its `SampleEntry`: nothing
   breaks, the marker appears once the package is upgraded.
-- The control flow graphs zoom and pan without a mouse (#383). The toolbar above a function's graph
-  has Zoom in, Zoom out and Fit buttons, the comparison page has Zoom in and Zoom out next to Reset
-  view, and a drawn graph is a tab stop that takes `+` and `-` to zoom, the arrow keys to pan and
-  `0` to fit or reset it. Zooming stops at a twentieth of the fitted size and at twenty times
-  full size. The controls above the graphs are a labelled toolbar of buttons: Show Cycles and Show
-  Loops say whether they are on by `aria-pressed` instead of rewriting their label, only one of
-  them is on at a time, and a checkbox waiting for the graph looks disabled. On a function's page
-  the toolbar grows when it wraps, at phone width or with larger text, instead of going under the
-  graph (#375).
 
 ### Changed
 
@@ -364,6 +378,8 @@ Recorded as they were written in the README at the time, newest first.
  * 2022-11-03 v0.9.1: Improved Unique Blocks Isolation and added YARA generation.
  * 2022-10-14 v0.9.0: Initial public beta release.
 
-[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/fkie-cad/mcritweb/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/fkie-cad/mcritweb/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/fkie-cad/mcritweb/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/fkie-cad/mcritweb/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/fkie-cad/mcritweb/compare/v1.4.8...v1.5.0
