@@ -68,6 +68,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- MCRITweb declares `rapidfuzz`, which the function diff imports, instead of `levenshtein`, which
+  only pulled it in, and no longer lists `numpy`, `scipy` and `fastcluster`, which it never imports;
+  mcrit still brings them along (#425).
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).
