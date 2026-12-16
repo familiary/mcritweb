@@ -38,7 +38,7 @@ def test_the_server_page_after_a_change_is_not_stored(client, as_role):
     assert "no-store" in page.headers.get("Cache-Control", "")
 
 
-@pytest.mark.parametrize("path", ["/explore/samples", "/help", "/data/submit", "/settings"])
+@pytest.mark.parametrize("path", ["/explore/samples", "/help", "/data/ingest/submit", "/settings"])
 def test_a_page_without_a_secret_keeps_its_caching(client, as_role, path):
     """no-store keeps a page out of the back/forward cache, which makes Back slower; only
     the pages that need it pay that."""
