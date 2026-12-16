@@ -1,4 +1,5 @@
 import datetime
+import json
 import os
 import re
 import secrets
@@ -406,6 +407,7 @@ def delete_user(user_id):
         if reason is None:
             database.execute("DELETE FROM user_filters WHERE user_id = ?;", (user_id,))
             database.execute("DELETE FROM user_column_settings WHERE user_id = ?;", (user_id,))
+            database.execute("DELETE FROM passkey WHERE user_id = ?;", (user_id,))
             database.execute("DELETE FROM user WHERE id = ?;", (user_id,))
         return reason
     return _under_write_lock(delete)
@@ -904,6 +906,8 @@ def init_db():
         db.executescript(f.read().decode('utf8'))
     with current_app.open_resource('sql' + os.sep + 'create_table_query_upload.sql') as f:
         db.executescript(f.read().decode('utf8'))
+    with current_app.open_resource('sql' + os.sep + 'create_table_passkey.sql') as f:
+        db.executescript(f.read().decode('utf8'))
 
 @click.command('init-db')
 @with_appcontext
@@ -1047,6 +1051,13 @@ def migrate(app_context):
             with app_context.open_resource('sql' + os.sep + 'create_table_query_upload.sql') as f:
                 db.executescript(f.read().decode('utf8'))
             print("EXECUTED MIGRATION: CREATED TABLE QUERY_UPLOAD")
+        # since users can sign in with a passkey (#391), ensure the table exists
+        try:
+            db.execute('SELECT * FROM passkey').fetchone()
+        except sqlite3.OperationalError:
+            with app_context.open_resource('sql' + os.sep + 'create_table_passkey.sql') as f:
+                db.executescript(f.read().decode('utf8'))
+            print("EXECUTED MIGRATION: CREATED TABLE PASSKEY")
 
         db.commit()
     finally:
@@ -1214,3 +1225,71 @@ def get_query_filename(job_id):
     cursor = db.cursor()
     record = cursor.execute("SELECT filename FROM query_upload WHERE job_id = ?;", (str(job_id),)).fetchone()
     return record["filename"] if record is not None else None
+
+
+#: A passkey's name is its owner's label for it on the settings page, nothing more.
+MAX_PASSKEY_NAME_LENGTH = 64
+
+#: What a passkey added or renamed without a name is called.
+DEFAULT_PASSKEY_NAME = "Passkey"
+
+
+def passkey_name(name):
+    """A name as typed, reduced to what the settings page shows: printable, trimmed and capped."""
+    if not isinstance(name, str):
+        name = ""
+    name = "".join(character for character in name if character.isprintable()).strip()[:MAX_PASSKEY_NAME_LENGTH]
+    return name or DEFAULT_PASSKEY_NAME
+
+
+def add_passkey(user_id, credential_id, public_key, sign_count, name, transports=()):
+    """Store a verified passkey for `user_id`, with the transports the browser reported it
+    on. Raises sqlite3.IntegrityError if the credential is stored already, for this account
+    or another."""
+    db = get_db()
+    db.execute(
+        "INSERT INTO passkey (user_id, credential_id, public_key, sign_count, name, added, transports) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?);",
+        (user_id, credential_id, public_key, sign_count, passkey_name(name), format_timestamp(utc_now()),
+         json.dumps(list(transports))),
+    )
+    db.commit()
+
+
+def get_passkeys(user_id):
+    """The account's passkeys, oldest first, as dicts with `id`, `credential_id`, `name`,
+    `added` (a datetime) and `transports` (a list)."""
+    records = get_db().execute(
+        "SELECT id, credential_id, name, added, transports FROM passkey WHERE user_id = ? ORDER BY id;",
+        (user_id,)).fetchall()
+    return [{"id": record["id"], "credential_id": record["credential_id"], "name": record["name"],
+             "added": parse_timestamp(record["added"]), "transports": json.loads(record["transports"] or "[]")}
+            for record in records]
+
+
+def get_passkey_by_credential_id(credential_id):
+    """The stored row for a credential id, whoever owns it, or None."""
+    return get_db().execute("SELECT * FROM passkey WHERE credential_id = ?;", (credential_id,)).fetchone()
+
+
+def update_passkey_sign_count(passkey_id, sign_count):
+    db = get_db()
+    db.execute("UPDATE passkey SET sign_count = ? WHERE id = ?;", (sign_count, passkey_id))
+    db.commit()
+
+
+def rename_passkey(user_id, passkey_id, name):
+    """Rename one of `user_id`'s passkeys. False if the account has no passkey by that id."""
+    db = get_db()
+    cursor = db.execute("UPDATE passkey SET name = ? WHERE id = ? AND user_id = ?;",
+                        (passkey_name(name), passkey_id, user_id))
+    db.commit()
+    return cursor.rowcount == 1
+
+
+def remove_passkey(user_id, passkey_id):
+    """Remove one of `user_id`'s passkeys. False if the account has no passkey by that id."""
+    db = get_db()
+    cursor = db.execute("DELETE FROM passkey WHERE id = ? AND user_id = ?;", (passkey_id, user_id))
+    db.commit()
+    return cursor.rowcount == 1

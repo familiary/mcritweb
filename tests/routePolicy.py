@@ -112,6 +112,10 @@ ROUTE_POLICY = {
     "authentication.login": (PUBLIC, WRITES_ON_POST),
     # multi_user only blocks registration in single-user mode, it is not an auth gate
     "authentication.register": (PUBLIC, WRITES_ON_POST),
+    # passkey sign-in (#391), POST only and 404 while PASSKEY_ORIGIN is unset. The options
+    # only put a challenge in the session; the sign-in records a failure or a login
+    "passkeys.sign_in_options": (PUBLIC, READ_ONLY),
+    "passkeys.sign_in": (PUBLIC, WRITES_ON_POST),
     "static": (PUBLIC, READ_ONLY),
     "dropzone.static": (PUBLIC, READ_ONLY),
 
@@ -129,6 +133,12 @@ ROUTE_POLICY = {
     "admin.regenerate_apitoken": (LOGGED_IN, WRITES_ON_POST),   # only ever the caller's own row
     # the caller's own account, with its password typed again; the root account is refused
     "authentication.delete_account": (LOGGED_IN, WRITES_ON_POST),
+    # the caller's own passkeys (#391); adding one asks for the password, and a wrong one
+    # is recorded like a failed login
+    "passkeys.registration_options": (LOGGED_IN, WRITES_ON_POST),
+    "passkeys.register": (LOGGED_IN, WRITES_ON_POST),
+    "passkeys.rename": (LOGGED_IN, WRITES_ON_POST),
+    "passkeys.remove": (LOGGED_IN, WRITES_ON_POST),
     "admin.regenerate_legacy_apitokens": (ADMIN, WRITES_ON_POST),  # rotates every pre-1.5.0 (32-char) token - issue #250
 
     # --- visitor and above -------------------------------------------------------

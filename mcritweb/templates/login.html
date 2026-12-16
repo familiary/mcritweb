@@ -2,7 +2,10 @@
 {% block title%}
 Login
 {% endblock %}
-{% block style %}  <link href="{{ url_for('static', filename='signin.css') }}" rel="stylesheet">{% endblock %}
+{% block style %}  <link href="{{ url_for('static', filename='signin.css') }}" rel="stylesheet">
+{% if config.PASSKEY_ORIGIN %}
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='passkeys.js') }}"></script>
+{% endif %}{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-center">
     <form class="form-signin" method='POST'>
@@ -17,6 +20,14 @@ Login
             <input type="password" name='inputPassword' id="inputPassword" class="form-control" placeholder="Password" required>
         </div>
         <button class="btn btn-lg btn-primary w-100 mb-2" type="submit">Sign in</button>
+        {# shown by static/passkeys.js, and only where the browser can use passkeys #}
+        {% if config.PASSKEY_ORIGIN %}
+        <div id="passkey-sign-in" hidden data-options="{{ url_for('passkeys.sign_in_options') }}" data-verify="{{ url_for('passkeys.sign_in') }}">
+            <button class="btn btn-lg btn-outline-primary w-100 mb-2" type="button">Sign in with a passkey</button>
+            <button class="btn btn-outline-secondary w-100 mb-2" type="button" data-hint="hybrid" hidden>Use a phone (QR code)</button>
+            <div role="status" class="small text-danger text-center"></div>
+        </div>
+        {% endif %}
         {% if g.operation_mode == 'multi' %}
         <div class="text-center">
             <a class="mono-font d-inline-block mt-2 py-1" href="{{ url_for('authentication.register') }}">Click here to register</a>

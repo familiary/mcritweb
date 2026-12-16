@@ -328,19 +328,30 @@ def login():
         elif not check_password_hash(user_info.password, password):
             error = LOGIN_FAILED
         if error is None:
-            session.clear()
-            session['user_id'] = user_info.user_id
-            user_info.last_login = utc_now()
             verified_password = user_info.password
             rehashed = _rehash_if_stale(user_info, password)
             # after the rehash, which puts a new hash for the same password in user_info
-            session[PASSWORD_MARK] = password_mark(user_info)
-            user_info.saveLogin(verified_password=verified_password if rehashed else None)
-            db.clear_login_failures(request.remote_addr, username)
+            start_session(user_info, verified_password=verified_password if rehashed else None)
             return redirect(url_for('index'))
         db.record_failed_login(request.remote_addr, username)
         flash(error, category='error')
     return render_template('login.html')
+
+
+def start_session(user_info, verified_password=None):
+    """Sign this browser in to `user_info`'s account: what a password login and a passkey
+    sign-in (views/passkeys.py) both end with, so that the session they leave behind is the
+    same one, carrying the mark load_logged_in_user checks.
+
+    `verified_password` is the stored hash login() checked, when it rehashed the password,
+    for saveLogin.
+    """
+    session.clear()
+    session['user_id'] = user_info.user_id
+    user_info.last_login = utc_now()
+    session[PASSWORD_MARK] = password_mark(user_info)
+    user_info.saveLogin(verified_password=verified_password)
+    db.clear_login_failures(request.remote_addr, user_info.username)
 
 
 #: The session key holding `password_mark()` of the account as the session logged in.
@@ -430,7 +441,9 @@ def settings():
     # the token is not printed: the page fetches it from admin.show_apitoken when asked,
     # and at once, this one time, after a regenerate
     show_apitoken_now = session.pop(SHOW_APITOKEN_NOW, False)
-    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id), show_apitoken_now=show_apitoken_now)
+    # the Passkeys tab is there only where passkeys are switched on (PASSKEY_ORIGIN)
+    passkeys = db.get_passkeys(user_id) if current_app.config.get('PASSKEY_ORIGIN') else None
+    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id), show_apitoken_now=show_apitoken_now, passkeys=passkeys)
 
 def admin_required(view):
     @functools.wraps(view)

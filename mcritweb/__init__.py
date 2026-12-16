@@ -1,7 +1,9 @@
 import datetime
+import ipaddress
 import mimetypes
 import os
 import secrets
+from urllib.parse import urlsplit
 
 from flask import Flask, g, redirect, render_template, request, send_from_directory, url_for
 
@@ -82,6 +84,40 @@ def _trusted_proxy_count(configured, logger):
     return value
 
 
+def _passkey_origin(configured, logger):
+    """Validate PASSKEY_ORIGIN, the origin browsers reach this instance at, or None -
+    passkeys off - if a browser would not offer passkeys there.
+
+    A browser offers passkeys only to a page served over HTTPS, or from localhost, and
+    only for a domain name: the relying party id is the origin's host, and an IP address
+    cannot be one. The value is checked against every passkey response, so it has to be
+    exactly scheme, host and, if not the default, port - `https://mcrit.example.org`.
+    """
+    if configured in (None, ""):
+        return None
+    try:
+        parts = urlsplit(configured.strip().rstrip("/")) if isinstance(configured, str) else None
+        host = parts.hostname if parts else None
+        port = parts.port if parts else None
+    except ValueError:
+        parts = host = port = None
+    problem = None
+    if not host or parts.path or parts.query or parts.fragment or parts.username or parts.password:
+        problem = "is not an origin, like https://mcrit.example.org"
+    elif not (parts.scheme == "https" or (parts.scheme == "http" and host == "localhost")):
+        problem = "is not served over HTTPS"
+    else:
+        try:
+            ipaddress.ip_address(host)
+            problem = "names an IP address rather than a domain name"
+        except ValueError:
+            pass
+    if problem:
+        logger.warning("PASSKEY_ORIGIN=%r %s; passkeys are switched off", configured, problem)
+        return None
+    return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
+
+
 #: What RESULT_CACHE_MAX_BYTES and RESULT_CACHE_MAX_FILES fall back to when the
 #: configured value is not a bound.
 RESULT_CACHE_DEFAULTS = {'RESULT_CACHE_MAX_BYTES': 1024 * 2**20, 'RESULT_CACHE_MAX_FILES': 1000}
@@ -130,7 +166,7 @@ def create_app(test_config=None, instance_path=None):
     from .search_highlighting import get_highlight_terms, split_search_matches
     from .secret_key import INSECURE_DEFAULT, load_or_create_secret_key
     from .theme import theme_context
-    from .views import administration, analyze, api, authentication, data, explore
+    from .views import administration, analyze, api, authentication, data, explore, passkeys
     from .views.client import get_client, get_family_entries, get_sample_entries, remember_samples
     from .views.matching_statistics import matching_statistics
     from .views.params import get_minhash_matching_label
@@ -222,6 +258,12 @@ def create_app(test_config=None, instance_path=None):
         # reverse proxy that sends HSTS itself (docker-mcrit's NGINX does, with `preload`)
         # set this to None, so the header is sent once.
         STRICT_TRANSPORT_SECURITY='max-age=31536000; includeSubDomains',
+        # The origin browsers reach this instance at, e.g. 'https://mcrit.example.org',
+        # which passkey sign-in (#391) checks every response against and takes its
+        # relying party id from. None leaves passkeys off and their buttons hidden. Only
+        # HTTPS and a domain name are accepted, as only those get a browser to offer
+        # passkeys at all; see _passkey_origin.
+        PASSKEY_ORIGIN=None,
     )
 
     if test_config is None:
@@ -236,6 +278,7 @@ def create_app(test_config=None, instance_path=None):
     # every cache write - see _result_cache_bound
     for name in RESULT_CACHE_DEFAULTS:
         app.config[name] = _result_cache_bound(name, app.config.get(name), app.logger)
+    app.config['PASSKEY_ORIGIN'] = _passkey_origin(app.config.get('PASSKEY_ORIGIN'), app.logger)
 
     # Behind a reverse proxy - and the recommended deployment, docker-mcrit, terminates
     # TLS in NGINX in front of this app - the only peer the WSGI server ever sees is the
@@ -349,6 +392,7 @@ def create_app(test_config=None, instance_path=None):
     app.register_blueprint(administration.bp)
     app.register_blueprint(data.bp)
     app.register_blueprint(api.bp)
+    app.register_blueprint(passkeys.bp)
     # a failed backend call answers with a page saying so, not a stack trace (#43)
     backend_errors.register(app)
     app.config['MCRITWEB_VERSION'] = get_mcritweb_version()

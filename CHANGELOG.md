@@ -65,6 +65,17 @@ rather than reconstructing it from the commit log at release time.
   recorded this shows nothing. Neither does any sample while the `mcrit` package installed with
   MCRITweb predates the field, since MCRITweb reads samples through its `SampleEntry`: nothing
   breaks, the marker appears once the package is upgraded.
+- Signing in with a passkey (#391). A "Passkeys" tab under Settings adds one, after the current
+  password, and renames or removes them; the login page offers "Sign in with a passkey" where the
+  browser supports it. A passkey on a phone signs in from any computer through the QR code the
+  browser shows ("Use a phone (QR code)"; Bluetooth on). A passkey is another way in, not instead of
+  the password: every account keeps its password, and a passkey sign-in ends as a password login
+  does, so the login throttle, "sign out everywhere" and a password change end its sessions too.
+  Browsers offer passkeys only over HTTPS and on a domain name, so they are off until
+  `PASSKEY_ORIGIN` names the address users reach the instance at, such as
+  `PASSKEY_ORIGIN = "https://mcrit.example.org"` in `instance/config.py`. **Upgrading:** a new
+  dependency, `webauthn`, so run `pip install -r requirements.txt`; the database gains a `passkey`
+  table on first start, through an idempotent migration.
 
 ### Changed
 

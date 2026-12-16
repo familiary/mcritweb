@@ -1,0 +1,305 @@
+"""Passkeys: another way to sign in to an account, beside its password (#391).
+
+The password stays. Every account keeps one, an admin can still reset it, and a session
+stays tied to it through `password_mark()`, so a passkey sign-in ends exactly as a password
+login does (`authentication.start_session`) and "sign out everywhere" and a password change
+end its sessions too. The `webauthn` library checks the browser's answers; this module keeps
+the challenges and the stored keys.
+
+Each ceremony is two POSTs. The first answers the options for `navigator.credentials` and
+puts their challenge in the session; the second takes the browser's answer, removes the
+challenge from the session before looking at the answer, so that it is used once whatever
+the outcome, and has it checked against that challenge, PASSKEY_ORIGIN and the relying party
+id taken from it. User verification (a PIN or a fingerprint, not only a touch) is required
+both times. The session is a signed cookie, so a copy taken before the second POST still
+holds the challenge; a challenge is therefore also refused once CHALLENGE_LIFETIME has
+passed, and a counting authenticator's sign count has to go up.
+
+A passkey on a phone works from any computer: the browser shows a QR code, the phone scans
+it and answers over Bluetooth (WebAuthn's "hybrid" transport). Nothing here draws the code;
+the options only leave the phone in - no authenticator attachment, no list of credentials
+to sign in with - and the "Use a phone" buttons add the hint that goes straight to it.
+
+Without PASSKEY_ORIGIN (see `mcritweb._passkey_origin`) every route here answers 404 and
+the pages show no passkey controls. The origin comes from the setting, never from the
+request, so a reverse proxy in front changes nothing.
+"""
+
+import json
+import sqlite3
+import time
+from urllib.parse import urlsplit
+
+from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, request, session, url_for
+from webauthn import (
+    generate_authentication_options,
+    generate_registration_options,
+    options_to_json,
+    verify_authentication_response,
+    verify_registration_response,
+)
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
+from webauthn.helpers.structs import (
+    AuthenticatorSelectionCriteria,
+    AuthenticatorTransport,
+    PublicKeyCredentialDescriptor,
+    ResidentKeyRequirement,
+    UserVerificationRequirement,
+)
+
+from mcritweb import db
+from mcritweb.db import UserInfo
+from mcritweb.views.administration import _password_checks_out
+from mcritweb.views.authentication import TOO_MANY_ATTEMPTS, _throttled, login_required, start_session
+
+bp = Blueprint('passkeys', __name__, url_prefix='/passkeys')
+
+#: The session keys the two ceremonies keep their challenge under.
+REGISTRATION_CHALLENGE = 'passkey_registration'
+SIGN_IN_CHALLENGE = 'passkey_sign_in'
+
+#: Seconds a challenge is good for, and what the browser is told to wait at most.
+CHALLENGE_LIFETIME = 120
+
+#: What a failed passkey sign-in is told, whatever failed: like LOGIN_FAILED, it names no
+#: account and says nothing about whether the passkey is known here.
+SIGN_IN_FAILED = 'Signing in with this passkey did not work. Sign in with your password instead.'
+CHALLENGE_EXPIRED = 'The passkey request has expired. Please try again.'
+NOT_ADDED = 'The passkey could not be verified. No passkey was added.'
+WRONG_PASSWORD = 'Incorrect password. No passkey was added.'
+
+
+def _relying_party():
+    """The origin and relying party id passkeys are checked against; 404 while they are off."""
+    origin = current_app.config.get('PASSKEY_ORIGIN')
+    if not origin:
+        abort(404)
+    return origin, urlsplit(origin).hostname
+
+
+def _keep_challenge(key, challenge, **bound):
+    session[key] = dict(bound, challenge=bytes_to_base64url(challenge), issued=int(time.time()))
+
+
+def _take_challenge(key):
+    """Remove the challenge kept under `key` from the session, and return it, or None if
+    there is none or it has expired. Taken before the answer is looked at, so it is gone
+    however the check of the answer goes."""
+    pending = session.pop(key, None)
+    if not isinstance(pending, dict) or not 0 <= time.time() - pending.get('issued', 0) <= CHALLENGE_LIFETIME:
+        return None
+    return pending
+
+
+def _options(options):
+    """The options as JSON, with the WebAuthn level 3 hint `hybrid` when the page's "Use a
+    phone (QR code)" button asked for them: the browser then goes straight to the QR code a
+    phone scans. Without it the browser still offers a phone among its choices, and one that
+    does not know hints ignores them."""
+    answer = json.loads(options_to_json(options))
+    if request.form.get('hint') == 'hybrid':
+        answer['hints'] = ['hybrid']
+    return current_app.response_class(json.dumps(answer), mimetype='application/json')
+
+
+#: Every transport the library knows, by its name in the JSON.
+KNOWN_TRANSPORTS = {transport.value: transport for transport in AuthenticatorTransport}
+
+
+def _transports(credential):
+    """The transports the browser reported a new passkey on (`getTransports()`), the ones
+    this library knows, in order and once each."""
+    reported = credential.get('response', {}).get('transports')
+    if not isinstance(reported, list):
+        return []
+    return list(dict.fromkeys(value for value in reported if isinstance(value, str) and value in KNOWN_TRANSPORTS))
+
+
+def _descriptor(passkey):
+    """A stored passkey as the browser is told about it: with the transports it was added
+    on, and "hybrid" too, since a passkey synced to a phone is reachable from there whatever
+    the computer that added it reported. A passkey with none reported is sent without any,
+    which means every transport."""
+    transports = passkey['transports']
+    if transports and 'hybrid' not in transports:
+        transports = transports + ['hybrid']
+    return PublicKeyCredentialDescriptor(
+        id=base64url_to_bytes(passkey['credential_id']),
+        transports=[KNOWN_TRANSPORTS[value] for value in transports if value in KNOWN_TRANSPORTS] or None,
+    )
+
+
+def _refused(message, status=400):
+    return jsonify(error=message), status
+
+
+def _answer():
+    """The browser's answer, as the JSON object the library takes, or None; and the rest
+    of the request body."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        body = {}
+    credential = body.get('credential')
+    if not isinstance(credential, dict) or not isinstance(credential.get('id'), str):
+        credential = None
+    return credential, body
+
+
+def _user_handle(user_id):
+    """The user handle a passkey of this account carries: its id, which says nothing
+    about the person."""
+    return str(user_id).encode()
+
+
+@bp.route('/register/options', methods=('POST',))
+@login_required
+def registration_options():
+    """Start adding a passkey. The current password is asked for first, as for every other
+    change to how the account signs in: a stolen session must not be able to add a way in
+    of its own that outlives a password change."""
+    _origin, rp_id = _relying_party()
+    user_info = g.user
+    session.pop(REGISTRATION_CHALLENGE, None)
+    if _throttled(user_info.username):
+        return _refused(TOO_MANY_ATTEMPTS, 429)
+    password = request.form.get('password', '')
+    # an empty password is a wrong one, as at /login, whatever the account holds
+    if not password:
+        db.record_failed_login(request.remote_addr, user_info.username)
+        return _refused(WRONG_PASSWORD)
+    if not _password_checks_out(user_info, password):
+        return _refused(WRONG_PASSWORD)
+    options = generate_registration_options(
+        rp_id=rp_id,
+        rp_name='MCRITweb',
+        user_name=user_info.username,
+        user_id=_user_handle(user_info.user_id),
+        timeout=CHALLENGE_LIFETIME * 1000,
+        # discoverable, so that signing in needs no username. No authenticator attachment:
+        # "platform" would leave out a phone reached through a QR code, and a security key
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED,
+            user_verification=UserVerificationRequirement.REQUIRED,
+        ),
+        exclude_credentials=[_descriptor(passkey) for passkey in db.get_passkeys(user_info.user_id)],
+        # no supported_pub_key_algs, here or in register(): the library's defaults are the
+        # algorithms it can verify, newer ones first, so a new one is offered once it can
+    )
+    _keep_challenge(REGISTRATION_CHALLENGE, options.challenge, user_id=user_info.user_id)
+    return _options(options)
+
+
+@bp.route('/register', methods=('POST',))
+@login_required
+def register():
+    origin, rp_id = _relying_party()
+    pending = _take_challenge(REGISTRATION_CHALLENGE)
+    if pending is None or pending.get('user_id') != g.user.user_id:
+        return _refused(CHALLENGE_EXPIRED)
+    credential, body = _answer()
+    try:
+        verified = verify_registration_response(
+            credential=credential,
+            expected_challenge=base64url_to_bytes(pending['challenge']),
+            expected_rp_id=rp_id,
+            expected_origin=origin,
+            require_user_verification=True,
+        )
+    # the answer is the browser's to write, and the library raises more than its own
+    # exceptions on one it cannot read; whatever it is, no passkey is added
+    except Exception as error:
+        current_app.logger.info("passkey registration for user %s refused: %s", g.user.user_id, error)
+        return _refused(NOT_ADDED)
+    name = db.passkey_name(body.get('name'))
+    try:
+        db.add_passkey(g.user.user_id, bytes_to_base64url(verified.credential_id), verified.credential_public_key,
+                       verified.sign_count, name, _transports(credential))
+    except sqlite3.IntegrityError:
+        return _refused('This passkey is registered already.')
+    flash(f'Passkey "{name}" added. You can sign in with it from now on.', category='success')
+    return jsonify(redirect=url_for('authentication.settings'))
+
+
+@bp.route('/sign_in/options', methods=('POST',))
+def sign_in_options():
+    _origin, rp_id = _relying_party()
+    # no list of credentials: the passkeys are discoverable, and the browser offers the
+    # ones it holds for this site, and a phone through a QR code, so the page needs no
+    # username and learns none
+    options = generate_authentication_options(
+        rp_id=rp_id,
+        timeout=CHALLENGE_LIFETIME * 1000,
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    _keep_challenge(SIGN_IN_CHALLENGE, options.challenge)
+    return _options(options)
+
+
+@bp.route('/sign_in', methods=('POST',))
+def sign_in():
+    """Sign in with a passkey, the way login() signs in with a password: the same throttle,
+    the same failures recorded, and the same session at the end."""
+    origin, rp_id = _relying_party()
+    pending = _take_challenge(SIGN_IN_CHALLENGE)
+    if session.get('user_id') is not None and not g.first_user:
+        flash('You are logged in.', category='info')
+        return jsonify(redirect=url_for('index'))
+    if _throttled():
+        return _refused(TOO_MANY_ATTEMPTS, 429)
+    credential, _body = _answer()
+    stored = db.get_passkey_by_credential_id(credential['id']) if credential else None
+    user_info = UserInfo.fromDb(user_id=stored['user_id']) if stored else None
+    verified = None
+    if pending is None:
+        reason = "no challenge, or an expired one"
+    elif user_info is None:
+        reason = "unknown credential"
+    else:
+        try:
+            response = credential.get('response')
+            user_handle = response.get('userHandle') if isinstance(response, dict) else None
+            if not isinstance(user_handle, str) or base64url_to_bytes(user_handle) != _user_handle(user_info.user_id):
+                raise ValueError("the user handle is not the credential owner's")
+            verified = verify_authentication_response(
+                credential=credential,
+                expected_challenge=base64url_to_bytes(pending['challenge']),
+                expected_rp_id=rp_id,
+                expected_origin=origin,
+                credential_public_key=stored['public_key'],
+                credential_current_sign_count=stored['sign_count'],
+                require_user_verification=True,
+            )
+            reason = None
+        # as in register(): an answer the library cannot read is a failed sign-in too
+        except Exception as error:
+            reason = str(error)
+    if verified is None:
+        username = user_info.username if user_info is not None else ""
+        db.record_failed_login(request.remote_addr, username)
+        current_app.logger.info("passkey sign-in from %s failed: %s", request.remote_addr, reason)
+        return _refused(SIGN_IN_FAILED)
+    db.update_passkey_sign_count(stored['id'], verified.new_sign_count)
+    start_session(user_info)
+    return jsonify(redirect=url_for('index'))
+
+
+@bp.route('/rename/<int:passkey_id>', methods=('POST',))
+@login_required
+def rename(passkey_id):
+    _relying_party()
+    if db.rename_passkey(g.user.user_id, passkey_id, request.form.get('name', '')):
+        flash('Passkey renamed.', category='success')
+    else:
+        flash('There is no such passkey on your account.', category='error')
+    return redirect(url_for('authentication.settings'))
+
+
+@bp.route('/remove/<int:passkey_id>', methods=('POST',))
+@login_required
+def remove(passkey_id):
+    _relying_party()
+    if db.remove_passkey(g.user.user_id, passkey_id):
+        flash('Passkey removed. It can no longer sign in to this account.', category='success')
+    else:
+        flash('There is no such passkey on your account.', category='error')
+    return redirect(url_for('authentication.settings'))
