@@ -325,6 +325,8 @@ var FunctionCompare = (function () {
       if (attributes.fillcolor) {
         node.select("rect").style("fill", attributes.fillcolor);
       }
+      node.classed("dashed", attributes.style === "dashed");
+      node.classed("dotted", attributes.style === "dotted");
       node.classed("only-in-" + attributes.side, attributes.side === "a" || attributes.side === "b");
     });
     d3.selectAll("#graphContainer_c g.edgePath.enter").each(function (edgeId) {
@@ -338,6 +340,7 @@ var FunctionCompare = (function () {
         edge.select("path").style("stroke", attributes.color);
       }
       edge.classed("dashed", attributes.style === "dashed");
+      edge.classed("dotted", attributes.style === "dotted");
     });
     d3.selectAll("#graphContainer_c g.edgeLabel.enter").each(function (edgeId) {
       if (!graph.hasEdge(edgeId)) {

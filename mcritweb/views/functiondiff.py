@@ -64,6 +64,14 @@ EDGE_COLOR_BOTH = "var(--cfg-edge-both)"
 EDGE_COLOR_ONLY_A = "var(--cfg-edge-only-a)"
 EDGE_COLOR_ONLY_B = "var(--cfg-edge-only-b)"
 
+# The line styles say what the colours say, for readers who cannot tell the colours apart
+# (#380): blocks and edges only in A are dashed, those only in B dotted, the rest solid.
+# function_compare.js turns them into the `dashed` and `dotted` classes of cfg_style.css.
+LINE_STYLE_ONLY_A = "dashed"
+LINE_STYLE_ONLY_B = "dotted"
+NODE_STYLE_ONLY_A = LINE_STYLE_ONLY_A
+NODE_STYLE_ONLY_B = LINE_STYLE_ONLY_B
+
 
 def node_id(offset):
     return f"Node0x{offset:x}"
@@ -429,19 +437,22 @@ def build_combined_dot_graph(smda_function_a, smda_function_b, pairs, node_color
             # B's code travels along only where it differs from A's - compared with
             # addresses and immediates escaped, since those differ between any two
             # binaries without making the code different
-            if _escaped_sequence(escaped_blocks_b[offset_b]) != _escaped_sequence(escaped_blocks_a[block.offset]):
+            differs = _escaped_sequence(escaped_blocks_b[offset_b]) != _escaped_sequence(escaped_blocks_a[block.offset])
+            if differs:
                 comment = _dot_label(_block_lines(smda_function_b, block_b))
+            # the text says what the fill says, for readers who cannot tell the fills apart
+            lines[0] += " (differs)" if differs else " (identical)"
         else:
             # a block that matched several candidates but lost them all in the
             # one-to-one reduction is drawn as A-only, in the A-only colour
             color = COLOR_UNMATCHED
             lines = [f"A 0x{block.offset:x} only"] + lines
-        dot_graph += f'  {node_id(block.offset)} [shape=record,side="{"ab" if block.offset in a_to_b else "a"}",fillcolor="{color}",comment="{comment}",label="{_dot_label(lines)}"];\n'
+        dot_graph += f'  {node_id(block.offset)} [shape=record,side="{"ab" if block.offset in a_to_b else "a"}",{"" if block.offset in a_to_b else f"style={NODE_STYLE_ONLY_A},"}fillcolor="{color}",comment="{comment}",label="{_dot_label(lines)}"];\n'
     for block in smda_function_b.getBlocks():
         if block.offset in b_to_a:
             continue
         lines = [f"B 0x{block.offset:x} only"] + _block_lines(smda_function_b, block)
-        dot_graph += f'  {combined_id("b", block.offset)} [shape=record,side="b",fillcolor="{COLOR_ONLY_IN_B}",comment="",label="{_dot_label(lines)}"];\n'
+        dot_graph += f'  {combined_id("b", block.offset)} [shape=record,side="b",style={NODE_STYLE_ONLY_B},fillcolor="{COLOR_ONLY_IN_B}",comment="",label="{_dot_label(lines)}"];\n'
     edges_a = set()
     for source, targets in smda_function_a.blockrefs.items():
         for target in targets:
@@ -454,9 +465,9 @@ def build_combined_dot_graph(smda_function_a, smda_function_b, pairs, node_color
         if (source, target) in edges_a and (source, target) in edges_b:
             attributes = f'color="{EDGE_COLOR_BOTH}",side="ab"'
         elif (source, target) in edges_a:
-            attributes = f'color="{EDGE_COLOR_ONLY_A}",style=dashed,side="a"'
+            attributes = f'color="{EDGE_COLOR_ONLY_A}",style={LINE_STYLE_ONLY_A},side="a"'
         else:
-            attributes = f'color="{EDGE_COLOR_ONLY_B}",style=dashed,side="b"'
+            attributes = f'color="{EDGE_COLOR_ONLY_B}",style={LINE_STYLE_ONLY_B},side="b"'
         dot_graph += f"  {source} -> {target} [{attributes}];\n"
     dot_graph += "}"
     return dot_graph
