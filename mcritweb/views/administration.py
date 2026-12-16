@@ -358,7 +358,8 @@ def server():
     operation_mode_str = "Multi-User" if server_info.operation_mode == "multi" else "Single-User"
     running_server_version = current_app.config['MCRITWEB_VERSION']
     client = get_client()
-    mcrit_version = backend_version(client)
+    # read afresh: this is the page an admin checks an upgrade on
+    mcrit_version = backend_version(client, fresh=True)
     return render_template('admin_server.html', operation_mode=operation_mode_str, server_info=server_info, running_version=running_server_version, mcrit_version=mcrit_version)
 
 
@@ -391,7 +392,8 @@ def change_server():
     operation_mode_str = "Multi-User" if server_info.operation_mode == "multi" else "Single-User"
     running_server_version = current_app.config['MCRITWEB_VERSION']
     client = get_client()
-    mcrit_version = backend_version(client)
+    # read afresh: this is the page an admin checks an upgrade on
+    mcrit_version = backend_version(client, fresh=True)
     return render_template('admin_server.html', operation_mode=operation_mode_str, server_info=server_info, running_version=running_server_version, mcrit_version=mcrit_version)
 
 

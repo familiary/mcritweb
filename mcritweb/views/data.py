@@ -1,3 +1,4 @@
+import collections
 import copy
 import hashlib
 import inspect
@@ -6,6 +7,7 @@ import re
 import types
 import uuid
 from datetime import datetime
+from operator import attrgetter
 from urllib.parse import quote, urlencode
 
 from flask import Blueprint, Response, current_app, flash, g, json, redirect, render_template, request, send_from_directory, session, url_for
@@ -208,8 +210,13 @@ def load_cached_result(app, job_id):
     parse of its report per cached copy. Matching the id against exactly the part of
     the name it occupies, and reading only the newest hit, fixes both. See issue #68.
     """
+    return read_cached_result(app, job_id)[0]
+
+
+def cached_result_paths(app, job_id):
+    """The cached reports of `job_id`, newest first."""
     if not is_cacheable_job_id(job_id):
-        return {}
+        return []
     cache_path = os.sep.join([app.instance_path, "cache", "results"])
     suffix = f"-{job_id}.json"
     # the length test is what keeps a *partial* id from matching on a dash boundary,
@@ -218,16 +225,154 @@ def load_cached_result(app, job_id):
     expected_length = CACHE_TIMESTAMP_LENGTH + len(suffix)
     cached = [name for name in os.listdir(cache_path) if len(name) == expected_length and name.endswith(suffix)]
     # the timestamp prefix is fixed-width, so lexical order is chronological order
-    for name in sorted(cached, reverse=True):
-        path = os.sep.join([cache_path, name])
+    return [os.sep.join([cache_path, name]) for name in sorted(cached, reverse=True)]
+
+
+def file_identity(path, stat):
+    """What tells one version of a cached file from another: a report written again
+    under the same name gets a new mtime, and almost certainly a new size."""
+    return (path, stat.st_mtime_ns, stat.st_size)
+
+
+def read_cached_result(app, job_id):
+    """`load_cached_result`, plus the identity of the file the report was read from,
+    or None with the {} of a miss. The identity is taken from the open file, so it is
+    that of the bytes parsed even if the file is replaced while they are read."""
+    for path in cached_result_paths(app, job_id):
         try:
             with open(path) as fin:
-                return json.load(fin)
+                identity = file_identity(path, os.fstat(fin.fileno()))
+                return json.load(fin), identity
         except (OSError, ValueError):
             # a cache file we cannot read is not a reason to fail the page - fall
             # through to the next one, and ultimately to fetching from the backend
             app.logger.exception("Ignoring unreadable cached result %s", path)
-    return {}
+    return {}, None
+
+
+def cached_result_identity(app, job_id):
+    """The identity of the newest cached report of `job_id`, or None if there is none."""
+    for path in cached_result_paths(app, job_id):
+        try:
+            return file_identity(path, os.stat(path))
+        except FileNotFoundError:
+            # evicted by trim_result_cache since the listing
+            continue
+    return None
+
+
+#: How much parsed matching report `matching_report` keeps per process - issue #441,
+#: counted in bytes of the cached JSON it was parsed from. Parsing is most of a result
+#: page: at 95,650 matches `json.load` and `MatchingResult.fromDict` took about half a
+#: second of every view, and every page of a table, every filter and every drill-down is
+#: one. Parsed, a report takes about four times its file's size (22 MB for a 5.5 MB
+#: file), so this holds roughly 100 MB per process at most: a few large jobs someone is
+#: clicking through, or many small ones. A report over the bound is not kept.
+MATCHING_REPORT_MEMO_BYTES = 24 * 1024 * 1024
+#: What a small report counts as, so that the number of entries stays bounded too.
+MATCHING_REPORT_MEMO_MIN_BYTES = 64 * 1024
+
+#: A parsed matching report and the diagram size worked out from its JSON, which
+#: MatchingResult does not keep the instruction counts for.
+MatchingReport = collections.namedtuple("MatchingReport", "matching_result diagram_size")
+
+
+def parse_matching_report(result_json):
+    return MatchingReport(MatchingResult.fromDict(result_json), match_diagram_size(result_json))
+
+
+def matching_report(app, job_id, result_json=None, identity=None):
+    """The parsed report of `job_id`, shared: hand `own_matching_result` of it to
+    anything that filters or writes to it.
+
+    Memoized per job and cached file, so a report the cache holds is parsed once
+    rather than on every view. With no `result_json`, the newest cached file is looked
+    up, and read and parsed on a miss; None if the cache holds none. A `result_json`
+    already in hand is parsed and, if it came from a cached file (`identity`), kept for
+    the views after this one. Keyed on the file's identity, so a report written again
+    is parsed again rather than answered from memory.
+
+    The link hunt parses its own: `getLinkHuntResults` writes a score to every entry it
+    looks at, so it would need a copy of each, which costs about what the parse does.
+    """
+    if result_json is None:
+        report = remembered_matching_report(app, job_id)
+        if report is not None:
+            return report
+        result_json, identity = read_cached_result(app, job_id)
+        if not result_json:
+            return None
+    report = parse_matching_report(result_json)
+    if identity is not None:
+        prepare_for_sharing(report.matching_result)
+        _matching_report_memo(app).store(
+            (job_id,) + identity, report, weight=max(identity[-1], MATCHING_REPORT_MEMO_MIN_BYTES))
+    return report
+
+
+def remembered_matching_report(app, job_id):
+    """The memoized report of `job_id`'s newest cached file, or None, without reading
+    the file. Only `matching_report` stores one, so this answers for matching reports
+    only."""
+    identity = cached_result_identity(app, job_id)
+    if identity is None:
+        return None
+    return _matching_report_memo(app).lookup((job_id,) + identity)
+
+
+def _matching_report_memo(app):
+    return app_memo(app, "matching_reports", MATCHING_REPORT_MEMO_BYTES)
+
+
+def prepare_for_sharing(matching_result):
+    """Work out up front what MatchingResult computes on first use and every result
+    view asks for, so that it is computed once per report rather than once per view
+    on each view's own copy - and never written to the shared report by a request.
+    Both are pure functions of the unfiltered report."""
+    matching_result.getFamilyNameByFamilyId(None)
+    try:
+        # about a sixth of a second at 95,650 matches
+        matching_result.getUniqueFamilyMatchInfoForSample(None)
+    except (ArithmeticError, TypeError):
+        # a reference sample without a usable binweight: leave it to the view that
+        # asks, which fails the way it always has
+        matching_result.unique_family_scores_per_sample = None
+
+
+def own_matching_result(matching_result):
+    """A copy of a shared MatchingResult that one request may filter.
+
+    Shallow, which is enough because of how MatchingResult filters: every filter
+    rebinds `filtered_*` and the `is_*` flags rather than changing a list or an entry
+    in place, and `setFilterValues` rebinds `filter_values`. The few places in this
+    module that do write to an entry or to the reference sample copy it first - see
+    `own_function_matches` and `name_query_sample`. A copy costs microseconds.
+    """
+    own = copy.copy(matching_result)
+    own.resetFilters()
+    own.filter_values = {}
+    return own
+
+
+def own_function_matches(function_matches):
+    """Copies of `function_matches`, for a request that writes to them.
+
+    A MatchedFunctionEntry is copied slot by slot: `copy.copy` of a slotted object goes
+    through `__reduce_ex__` and is about three times slower. At 95,650 matches that
+    took a `?samid=` view from 75 ms to 135 ms.
+    """
+    if not all(type(function_match) is MatchedFunctionEntry for function_match in function_matches):
+        return [copy.copy(function_match) for function_match in function_matches]
+    slots = MatchedFunctionEntry.__slots__
+    read_slots = attrgetter(*slots)
+    new = object.__new__
+    copies = []
+    for function_match in function_matches:
+        function_match_copy = new(MatchedFunctionEntry)
+        for name, value in zip(slots, read_slots(function_match)):
+            setattr(function_match_copy, name, value)
+        copies.append(function_match_copy)
+    return copies
 
 
 def find_cached_result_filename(app, job_id):
@@ -394,10 +539,11 @@ def render_missing_match_diagram(app, filename_match):
     own <img> request, so the work belongs here: the page now returns immediately
     and the browser fetches the diagram alongside it.
 
-    The report is re-read rather than passed along, which is sound because the
-    renderer only ever looks at the unfiltered `function_matches`, `library_matches`
-    and `reference_sample_entry` - the filtering the view applies before rendering
-    today does not reach any of them. tests/testMatchDiagrams.py pins that down.
+    The report is looked up again rather than passed along, which is sound because
+    the renderer only ever looks at the unfiltered `function_matches`,
+    `library_matches` and `reference_sample_entry` - the filtering the view applies
+    before rendering today does not reach any of them. tests/testMatchDiagrams.py pins
+    that down. The page has just parsed it, so it comes from `matching_report`'s memo.
     """
     job_id = filename_match.group("job_id")
     filter_kind = filename_match.group("filter_kind")
@@ -405,13 +551,13 @@ def render_missing_match_diagram(app, filename_match):
     # the palette comes from the name that was asked for and from nothing else - not
     # from who is asking: this file is cached under that name for everyone
     variant = filename_match.group("variant") or DEFAULT_DIAGRAM_VARIANT
-    client = get_client()
-    result_json = load_cached_result(app, job_id)
-    if not result_json:
-        result_json = client.getResultForJob(job_id)
-    if not isinstance(result_json, dict) or not result_json:
-        return
-    matching_result = MatchingResult.fromDict(result_json)
+    report = matching_report(app, job_id)
+    if report is None:
+        result_json = get_client().getResultForJob(job_id)
+        if not isinstance(result_json, dict) or not result_json:
+            return
+        report = parse_matching_report(result_json)
+    matching_result = own_matching_result(report.matching_result)
     # only a family or sample this report matched, which is every filter the result
     # page offers a link for - so a hand-written URL cannot fill the unbounded diagram
     # cache with one render per family or sample in the corpus for each job. The
@@ -819,6 +965,18 @@ def download_result(job_id):
                 f"attachment; filename=mcrit_result_{job_id}.json"})
 
 
+#: The job types whose report is a MatchingResult, which `data.result` shows with
+#: `result_matches_for_sample_or_query`. "getMatchesForSample" covers
+#: "getMatchesForSampleVs" too; both are named for the reader.
+MATCHING_REPORT_METHODS = (
+    "getMatchesForSampleVs",
+    "getMatchesForSample",
+    "getMatchesForSmdaReport",
+    "getMatchesForMappedBinary",
+    "getMatchesForUnmappedBinary",
+)
+
+
 @bp.route('/result/<job_id>')
 @visitor_required
 @mcrit_server_required
@@ -828,43 +986,38 @@ def result(job_id):
         return render_template("result_invalid.html", job_id=job_id)
     job_id = job_id.lower()
     client = get_client()
+    # a matching report an earlier view parsed, while the cached file it was parsed
+    # from is still the newest: then the file is neither read nor parsed again (#441)
+    report = remembered_matching_report(current_app, job_id)
     # check if we have the respective report already locally cached
-    result_json = load_cached_result(current_app, job_id)
+    result_json, identity = ({}, None) if report is not None else read_cached_result(current_app, job_id)
     job_info = with_server_errors(client).getJobData(job_id)
     # kept separate from result_json because the tail of this view needs to tell an
     # empty report ({}) from one that could not be fetched (None), and truthiness
     # cannot. load_cached_result answers {} on a miss, and cache_result only ever
     # writes a truthy report, so a falsy result_json always means we got here.
     fetched = None
-    if not result_json:
+    if report is None and not result_json:
         # otherwise obtain result report from remote
         result_json = fetched = client.getResultForJob(job_id)
         if result_json and job_info is not None:
             cache_result(current_app, job_info, result_json)
-    if result_json:
+    if report is not None or result_json:
         # TODO validation - only parse to matching_result if this data type is appropriate 
         # re-format result report for visualization and choose respective template
         if job_info is None:
             return render_template("result_invalid.html", job_id=job_id)
-        # the diagram's size, while the raw report is still in hand - MatchingResult
-        # drops the per-function instruction counts it is worked out from
-        diagram_size = match_diagram_size(result_json)
-        if job_info.parameters.startswith("getMatchesForSampleVs"):
-            matching_result = MatchingResult.fromDict(result_json)
-            return result_matches_for_sample_or_query(job_info, matching_result, diagram_size)
-        elif job_info.parameters.startswith("getMatchesForSample"):
-            matching_result = MatchingResult.fromDict(result_json)
-            return result_matches_for_sample_or_query(job_info, matching_result, diagram_size)
-        elif job_info.parameters.startswith("getMatchesForSmdaReport"):
-            matching_result = MatchingResult.fromDict(result_json)
-            return result_matches_for_sample_or_query(job_info, matching_result, diagram_size)
-        elif job_info.parameters.startswith("getMatchesForMappedBinary"):
-            matching_result = MatchingResult.fromDict(result_json)
-            return result_matches_for_sample_or_query(job_info, matching_result, diagram_size)
-        elif job_info.parameters.startswith("getMatchesForUnmappedBinary"):
-            matching_result = MatchingResult.fromDict(result_json)
-            return result_matches_for_sample_or_query(job_info, matching_result, diagram_size)
-        elif job_info.parameters.startswith("combineMatchesToCross"):
+        if job_info.parameters.startswith(MATCHING_REPORT_METHODS):
+            if report is None:
+                if fetched:
+                    # filed under the cache file just written, for the next view to find
+                    identity = cached_result_identity(current_app, job_id)
+                report = matching_report(current_app, job_id, result_json, identity)
+            return result_matches_for_sample_or_query(job_info, own_matching_result(report.matching_result), report.diagram_size)
+        if report is not None:
+            # only a matching report is remembered, and this job's is not one
+            result_json = load_cached_result(current_app, job_id)
+        if job_info.parameters.startswith("combineMatchesToCross"):
             return result_matches_for_cross(job_info, result_json)
         # NOTE: 'updateMinHashes' is the start of 'updateMinHashesForSample'.
         # For this reason, these two elif clauses should not be reordered
@@ -1182,7 +1335,8 @@ def count_aggregated_function_matches(matching_result, unfiltered=False):
 
 
 def assign_matched_offsets(client, function_matches):
-    """Attach the offset of each matched function, in place.
+    """Attach the offset of each matched function, in place - so on a report from
+    `matching_report`, to entries copied with `own_function_matches`.
 
     Returns False when the backend no longer has every function the result names.
     `getFunctionsByIds` answers only the entries that still exist, and a stored
@@ -1259,7 +1413,8 @@ def recover_score_divisors(matching_result):
 
 
 def name_query_sample(job_info, matching_result: MatchingResult):
-    """Fill in the filename of a queried binary, in place.
+    """Fill in the filename of a queried binary, on a copy of the reference sample
+    entry: the report itself is shared with other requests (`matching_report`).
 
     A query is matched without being stored, so the backend has no sample of its own
     to name and sends `filename: ""` back in the report - the result page showed "-"
@@ -1275,6 +1430,7 @@ def name_query_sample(job_info, matching_result: MatchingResult):
     if sample_entry is None or sample_entry.sample_id is None or sample_entry.sample_id >= 0:
         return
     if not sample_entry.filename:
+        sample_entry = matching_result.reference_sample_entry = copy.copy(sample_entry)
         sample_entry.filename = get_query_filename(job_info.job_id) or ""
 
 
@@ -1402,6 +1558,7 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
         matching_result.filterToSampleId(filtered_sample_id)
         matching_result.other_sample_entry = filtered_sample_entry
         # get offsets for matched functions
+        matching_result.filtered_function_matches = own_function_matches(matching_result.filtered_function_matches)
         if not assign_matched_offsets(client, matching_result.filtered_function_matches):
             return render_template("result_corrupted.html", reason=MISSING_ENTRIES_REASON, job_info=job_info)
         sample_pagination = Pagination(request, 1, limit=10, query_param="samp", limit_param="sampl")
@@ -1417,6 +1574,7 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
         matching_result.filterToFunctionId(filtered_function_id)
         matching_result.filtered_function_matches = sorted(matching_result.filtered_function_matches, key=lambda x: (x.matched_score, x.match_is_pichash, x.matched_family_id, x.matched_sample_id, x.matched_function_id), reverse=True)
         # pull all function_entries, as we want to have their offsets
+        matching_result.filtered_function_matches = own_function_matches(matching_result.filtered_function_matches)
         if not assign_matched_offsets(client, matching_result.filtered_function_matches):
             return render_template("result_corrupted.html", reason=MISSING_ENTRIES_REASON, job_info=job_info)
         # set up pagination
@@ -1426,6 +1584,7 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
     # 1 vs 1 result
     elif job_info.parameters.startswith("getMatchesForSampleVs("):
         # get offsets for matched functions
+        matching_result.filtered_function_matches = own_function_matches(matching_result.filtered_function_matches)
         if not assign_matched_offsets(client, matching_result.filtered_function_matches):
             return render_template("result_corrupted.html", reason=MISSING_ENTRIES_REASON, job_info=job_info)
         # we need to slice function matches ourselves based on pagination

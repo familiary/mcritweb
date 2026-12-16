@@ -13,7 +13,7 @@ from mcritweb.autocomplete import autocomplete_items
 from mcritweb.backend_errors import BACKEND_FAILURES, require_result, with_server_errors
 from mcritweb.statistics import statistics_page
 from mcritweb.views.authentication import contributor_required, visitor_required
-from mcritweb.views.client import backend_version, get_client, get_sample_entries, remember_samples
+from mcritweb.views.client import backend_version, get_client, get_sample_entries, remember_samples, remembered_version, version_string
 from mcritweb.views.cursor_pagination import CursorPagination
 from mcritweb.views.data import JOB_ID_PATTERN
 from mcritweb.views.functiondiff import get_combined_dot_graph
@@ -720,15 +720,15 @@ def can_modify_functions(client):
     be talking to an older server, so the server's own version decides.
 
     `getVersion()` answers with the dict mcrit builds, `{"version": "1.10.0"}`, as
-    `administration.backend_version` describes; the bare string is accepted as well."""
+    `administration.backend_version` describes; the bare string is accepted as well.
+    Asked on every view of a function, so the answer is remembered for a minute
+    (`remembered_version`)."""
     if not callable(getattr(client, "modifyFunction", None)):
         return False
     try:
-        version = client.getVersion()
+        version = version_string(remembered_version(client))
     except Exception:
         return False
-    if isinstance(version, dict):
-        version = version.get("version")
     version = _version_tuple(version) if version else None
     return version is not None and version >= FIRST_MCRIT_WITH_FUNCTION_RENAME
 

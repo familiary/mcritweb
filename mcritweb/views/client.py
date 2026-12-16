@@ -8,10 +8,13 @@ collapses the repeated per-view ServerInfo lookups into one instance per request
 See issue #88.
 """
 
+import time
+
 import requests
-from flask import current_app, g
+from flask import current_app, g, has_app_context
 from mcrit.client.McritClient import McritClient
 
+from mcritweb.views.memo import app_memo
 from mcritweb.views.utility import get_server_token, get_server_url, get_username
 
 
@@ -105,8 +108,9 @@ def _entries_by_id(kind, entry_ids, fetch_many, fetch_one):
     return {entry_id: known[entry_id] for entry_id in entry_ids}
 
 
-def backend_version(client):
-    """The MCRIT backend's version as a string, or "unknown".
+def backend_version(client, fresh=False):
+    """The MCRIT backend's version as a string, or "unknown". From
+    `remembered_version`, read afresh if `fresh`.
 
     `McritClient.getVersion()` answers with the dict mcrit's own
     `MinHashIndex.getVersion` builds - `{"version": "1.4.3"}` - not a bare string, so
@@ -114,7 +118,7 @@ def backend_version(client):
     the backend could not be reached or refused, which is not a version either.
     """
     try:
-        version = client.getVersion()
+        version = remembered_version(client, fresh=fresh)
     except requests.RequestException:
         # An unreachable backend is exactly when an admin needs this page: it carries the
         # form for correcting the server URL, and `backend_unavailable.html` sends them
@@ -122,6 +126,53 @@ def backend_version(client):
         # dead end - the one page that can fix the outage is the one the outage breaks.
         # Only the transport family is caught; anything else here is our own bug.
         return "unknown"
-    if isinstance(version, dict):
-        version = version.get("version")
-    return version if isinstance(version, str) and version else "unknown"
+    return version_string(version) or "unknown"
+
+
+def version_string(answer):
+    """The version in a getVersion answer, or None if it holds none."""
+    if isinstance(answer, dict):
+        answer = answer.get("version")
+    return answer if isinstance(answer, str) and answer else None
+
+
+#: How long a backend's version is believed without asking it again, in seconds -
+#: issue #441. The function page asks on every view, to decide whether it can offer the
+#: rename (explore.can_modify_functions), and the statistics page shows it; it only
+#: changes when the backend is upgraded.
+BACKEND_VERSION_TTL = 60.0
+
+#: The clock the TTL is measured on, here so a test can move it.
+_clock = time.monotonic
+
+#: How many backend addresses' versions are remembered: one, unless the admin changes it.
+BACKEND_VERSION_MEMO_ENTRIES = 8
+
+
+def remembered_version(client, fresh=False):
+    """`client.getVersion()`'s answer, remembered per backend address for
+    BACKEND_VERSION_TTL seconds; `fresh` asks the backend and remembers its answer.
+
+    A failure is not remembered: an exception goes to the caller as it did, and an
+    answer without a version - None is what the client answers for an unreachable or
+    refusing backend - is asked again next time, so a backend that comes back is seen
+    to at once. Outside an app there is no app to remember it in, and the backend is
+    asked every time.
+    """
+    if not has_app_context():
+        return client.getVersion()
+    memo = app_memo(current_app, "backend_version", BACKEND_VERSION_MEMO_ENTRIES)
+    address = get_server_url()
+    if not fresh:
+        remembered = memo.lookup(address)
+        if remembered is not None and _clock() < remembered[1]:
+            return remembered[0]
+    version = client.getVersion()
+    if version_string(version) is not None:
+        memo.store(address, (version, _clock() + BACKEND_VERSION_TTL))
+    return version
+
+
+def forget_backend_versions(app=None):
+    """Forget every remembered backend version, e.g. once a test swapped the backend."""
+    app_memo(app or current_app, "backend_version", BACKEND_VERSION_MEMO_ENTRIES).clear()
