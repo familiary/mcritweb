@@ -68,6 +68,10 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- Registration and a password change now refuse a password shorter than 8 characters, and the
+  password fields carry `minlength` and an "At least 8 characters" hint. The sign-in page tells
+  someone who forgot their password to ask an administrator of the instance (#364). Existing short
+  passwords keep working until they are changed: sign-in is not held to the minimum.
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).

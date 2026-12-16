@@ -17,6 +17,7 @@ Login
             <input type="password" name='inputPassword' id="inputPassword" class="form-control" placeholder="Password" required>
         </div>
         <button class="btn btn-lg btn-primary w-100 mb-2" type="submit">Sign in</button>
+        <div class="text-center form-text">Forgot your password? Ask an administrator of this instance.</div>
         {% if g.operation_mode == 'multi' %}
         <div class="text-center">
             <a class="mono-font d-inline-block mt-2 py-1" href="{{ url_for('authentication.register') }}">Click here to register</a>

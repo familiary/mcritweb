@@ -275,7 +275,7 @@ def test_mismatched_new_passwords_are_refused_before_the_password_check(app, cli
     checked = _count_password_checks(monkeypatch)
 
     client.post("/admin/change_password",
-                data={"inputPassword2": "password", "inputPassword3": "new-one", "inputPassword4": "other"})
+                data={"inputPassword2": "password", "inputPassword3": "new-one-ok", "inputPassword4": "other-one"})
 
     assert _flashes(client) == ["The entered passwords do not match!"]
     assert checked == []
@@ -287,7 +287,7 @@ def test_a_wrong_old_password_changes_nothing(app, client, as_role):
     user_id = as_role("contributor")
 
     client.post("/admin/change_password",
-                data={"inputPassword2": "wrong", "inputPassword3": "new-one", "inputPassword4": "new-one"})
+                data={"inputPassword2": "wrong", "inputPassword3": "new-one-ok", "inputPassword4": "new-one-ok"})
 
     assert _flashes(client) == ["Incorrect password!"]
     with app.app_context():
@@ -298,18 +298,18 @@ def test_changing_the_password(app, client, as_role):
     user_id = as_role("contributor")
 
     response = client.post("/admin/change_password",
-                           data={"inputPassword2": "password", "inputPassword3": "new-one", "inputPassword4": "new-one"})
+                           data={"inputPassword2": "password", "inputPassword3": "new-one-ok", "inputPassword4": "new-one-ok"})
 
     assert response.status_code == 302
     assert _flashes(client) == ["Password successfully changed. Your API token was replaced too; "
                                 "anything using the old one has to be updated."]
     with app.app_context():
-        assert check_password_hash(UserInfo.fromDb(user_id=user_id).password, "new-one")
+        assert check_password_hash(UserInfo.fromDb(user_id=user_id).password, "new-one-ok")
 
 
 @pytest.mark.parametrize("path,data", [
     ("/admin/change_username", {"username": "renamed.user", "inputPassword1": "password"}),
-    ("/admin/change_password", {"inputPassword2": "password", "inputPassword3": "new-one", "inputPassword4": "new-one"}),
+    ("/admin/change_password", {"inputPassword2": "password", "inputPassword3": "new-one-ok", "inputPassword4": "new-one-ok"}),
     ("/admin/regenerate_apitoken", {}),
 ])
 def test_a_session_for_a_deleted_user_writes_nothing(app, client, as_role, make_user, path, data):
