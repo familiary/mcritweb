@@ -503,6 +503,7 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 .flex-column{flex-direction:column!important}
 .flex-grow-1{flex-grow:1!important}
 .flex-wrap{flex-wrap:wrap!important}
+.gap-2{gap:0.5rem!important}
 .gap-4{gap:1.5rem!important}
 .justify-content-end{justify-content:flex-end!important}
 .justify-content-center{justify-content:center!important}
@@ -522,6 +523,7 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 .mb-3{margin-bottom:1rem!important}
 .mb-4{margin-bottom:1.5rem!important}
 .p-0{padding:0!important}
+.p-3{padding:1rem!important}
 .px-2{padding-right:0.5rem!important;padding-left:0.5rem!important}
 .py-1{padding-top:0.25rem!important;padding-bottom:0.25rem!important}
 .font-monospace{font-family:var(--bs-font-monospace)!important}
