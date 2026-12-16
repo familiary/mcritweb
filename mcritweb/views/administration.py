@@ -1,19 +1,44 @@
 import json
 import sqlite3
 
-import requests
-from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
-from mcritweb.db import UserColumnSettings, UserFilters, UserInfo, generate_apitoken
-from mcritweb.views.authentication import KNOWN_ROLES, admin_required, login_required, multi_user
-from mcritweb.views.client import get_client
+from mcritweb.compression import no_store, uncompressed
+from mcritweb.db import THEMES, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken
+from mcritweb.views.authentication import (
+    KNOWN_ROLES,
+    SHOW_APITOKEN_NOW,
+    TOO_MANY_ATTEMPTS,
+    _throttled,
+    admin_required,
+    login_required,
+    multi_user,
+    visitor_required,
+)
+from mcritweb.views.client import backend_version, get_client
 from mcritweb.views.memo import clear_app_memos
 from mcritweb.views.params import parse_checkbox_post_param, parse_integer_post_param
 from mcritweb.views.utility import forget_server_probe, get_session_user_id, mcrit_server_required
 
 bp = Blueprint('admin', __name__, url_prefix='/admin')
+
+
+def _password_checks_out(user_info, password):
+    """Check the signed-in caller's current password, metered as a login is.
+
+    A settings form that asks for the password is a password guess like one at /login:
+    whoever holds a stolen or copied session could otherwise try password after password
+    here, unthrottled, and learn one that may open other accounts too. So a wrong one is
+    recorded against the same per-address budget, and a right one clears this account's
+    failures, as a successful login does.
+    """
+    if check_password_hash(user_info.password, password):
+        db.clear_login_failures(request.remote_addr, user_info.username)
+        return True
+    db.record_failed_login(request.remote_addr, user_info.username)
+    return False
 
 @bp.route('/change_username' , methods=('POST',))
 @login_required
@@ -29,7 +54,9 @@ def change_username():
         error_msg = "Username has invalid format."
     elif db.is_reserved_username(new_username):
         error_msg = "Username is reserved."
-    elif not check_password_hash(user_info.password, password):
+    elif _throttled(user_info.username):
+        error_msg = TOO_MANY_ATTEMPTS
+    elif not _password_checks_out(user_info, password):
         error_msg = 'Incorrect Password!'
     elif UserInfo.fromDb(username=new_username) is not None:
         error_msg = 'Username is already taken!'
@@ -59,9 +86,14 @@ def change_password():
     old_password = request.form['inputPassword2']
     user_info = g.user
     error_msg = None
-    if not new_password == request.form['inputPassword4']:
+    # as registration asks: an empty password would sign in with an empty password field
+    if not new_password:
+        error_msg = 'Password is required.'
+    elif not new_password == request.form['inputPassword4']:
         error_msg = 'The entered passwords do not match!'
-    elif not check_password_hash(user_info.password, old_password):
+    elif _throttled(user_info.username):
+        error_msg = TOO_MANY_ATTEMPTS
+    elif not _password_checks_out(user_info, old_password):
         error_msg = 'Incorrect password!'
     if error_msg is None:
         user_info.password = generate_password_hash(new_password)
@@ -111,6 +143,21 @@ def change_default_filter():
     user_filters = UserFilters.fromDict(user_id, filter_values)
     user_filters.saveToDb()
     flash('Default filters successfully changed', category='success')
+    return redirect(url_for('authentication.settings'))
+
+
+@bp.route('/change_theme', methods=('POST',))
+@login_required
+def change_theme():
+    theme = request.form.get('theme')
+    if theme not in THEMES:
+        flash('Unknown theme requested', category='error')
+        return redirect(url_for('authentication.settings'))
+    # login_required has settled that g.user holds this session's row
+    user_info = g.user
+    user_info.theme = theme
+    user_info.saveToDb()
+    flash('Theme changed', category='success')
     return redirect(url_for('authentication.settings'))
 
 @bp.route('/change_column_settings' , methods=('GET', 'POST'))
@@ -173,8 +220,49 @@ def regenerate_apitoken():
     user_info = g.user
     user_info.apitoken = generate_apitoken()
     user_info.saveToDb()
+    # the settings page this leads back to used to print the new token; it is not on the
+    # page any more, so the page asks for it as soon as it has loaded, this once
+    session[SHOW_APITOKEN_NOW] = True
     flash('A new API token was generated. Anything using the old one has to be updated.', category='success')
     return redirect(url_for('authentication.settings'))
+
+@bp.route('/show_apitoken', methods=('POST',))
+@visitor_required
+@uncompressed
+@no_store
+def show_apitoken():
+    """The caller's API token, for the settings page's "Show token" button.
+
+    The page used to print it, which kept the whole page uncompressed and out of every
+    cache for a value most visits never look at. Only this answer carries it now. POST
+    only, so it is never fetched by a link, an <img> or a prefetch, and it needs the CSRF
+    token, so another site cannot have a browser post here either. The user comes from
+    the session, so it only ever answers with the caller's own token. A visitor and up,
+    as the API is: a pending account has a token the API does not accept.
+    """
+    return jsonify(apitoken=g.user.apitoken)
+
+@bp.route('/regenerate_legacy_apitokens', methods=('POST',))
+@admin_required
+def regenerate_legacy_apitokens():
+    """Replace every pre-1.5.0 (32-character) API token with a fresh one.
+
+    The pre-1.5.0 tokens stay valid until their owner happens to regenerate, and
+    nothing used to move them on - issue #250. This is the admin-side bulk answer for
+    the cutover moment: it rotates all of them at once. That breaks whatever uses the
+    tokens, which is why the button that leads here asks for confirmation first.
+    """
+    rotated = 0
+    for user_info in db.get_all_user_info():
+        if is_legacy_apitoken(user_info.apitoken):
+            user_info.apitoken = generate_apitoken()
+            user_info.saveToDb()
+            rotated += 1
+    if rotated:
+        flash(f'{rotated} pre-1.5.0 API token(s) were regenerated. Anything using them has to be updated.', category='success')
+    else:
+        flash('No account holds a pre-1.5.0 API token.', category='info')
+    return redirect(url_for('admin.users'))
 
 @bp.route('/users/')
 @bp.route('/users/<tab>')
@@ -183,9 +271,27 @@ def regenerate_apitoken():
 def users(tab = None):
     g.all_users = get_users()
     g.users_by_role = group_users_by_role(g.all_users)
-    if tab is None:
-        return render_template("users.html", active='all')    
-    return render_template("users.html", active=tab)
+    # pre-1.5.0 (32-character) API tokens stay valid until their owner regenerates, and
+    # nothing used to tell anyone about them - issue #250. The template marks the rows
+    # and offers a regenerate-all action for the ones nobody has moved on yet.
+    legacy_token_user_ids = {user_info.user_id for user_info in g.all_users if is_legacy_apitoken(user_info.apitoken)}
+    # the menu leaves out the role changes and the delete that db.change_role and
+    # db.delete_user would refuse, and says why instead
+    kept = {}
+    for user_info in g.all_users:
+        role_kept = db.why_role_kept(user_info.user_id)
+        delete_kept = db.why_account_kept(user_info.user_id)
+        if role_kept or delete_kept:
+            kept[user_info.user_id] = (role_kept, delete_kept, KEPT_NOTES.get(delete_kept or role_kept))
+    return render_template("users.html", active=tab or 'all', legacy_token_user_ids=legacy_token_user_ids, kept=kept)
+
+
+#: What the users page says in place of the actions db.KEPT_* leaves out.
+KEPT_NOTES = {
+    db.KEPT_ROOT: "The first account registered keeps its role and cannot be deleted.",
+    db.KEPT_LAST_ADMIN: "The only administrator keeps its role and cannot be deleted.",
+    db.KEPT_LAST_ACCOUNT: "The only account left cannot be deleted.",
+}
 
 
 def get_users():
@@ -216,55 +322,37 @@ def change_user_role(user_id, role, tab):
         return redirect(url_for('admin.users', tab=tab))
     # others can be changed - but the account may have been deleted since this page
     # was rendered, and fromDb answers None rather than raising. See issue #95.
-    user_info = UserInfo.fromDb(user_id=user_id)
-    if user_info is None:
-        flash('That user no longer exists.', category='error')
-        return redirect(url_for('admin.users', tab=tab))
-    user_info.role = role
-    user_info.saveToDb()
+    # and the one admin left keeps the role, its own account included (db.change_role)
+    flash_kept(db.change_role(user_id, role), 'keeps the administrator role')
     return redirect(url_for('admin.users', tab=tab))
+
+
+def flash_kept(reason, kept):
+    """Tell the admin why db.delete_user or db.change_role left an account as it was."""
+    if reason == db.GONE:
+        flash('That user no longer exists.', category='error')
+    elif reason == db.KEPT_ROOT:
+        flash(f'The first account registered here {kept}, so that the instance always has an administrator.', category='error')
+    elif reason == db.KEPT_LAST_ADMIN:
+        flash(f'The only administrator {kept}, as the instance needs one. Make another account an administrator first.', category='error')
+    elif reason == db.KEPT_LAST_ACCOUNT:
+        flash(f'The only account left {kept}: with none, the next registration would make whoever sends it an administrator.', category='error')
 
 
 @bp.route('/delete_user/<int:user_id>', methods=('POST',))
 @bp.route('/delete_user/<int:user_id>/<tab>', methods=('POST',))
 @admin_required
 def delete_user(user_id, tab = None):
-    # root user is not deletable
-    if user_id == 1:
-        return redirect(url_for('admin.users', tab=tab))
-    # others can be deleted, along with everything keyed to them
-    database = db.get_db()
-    database.execute("DELETE FROM user_filters WHERE user_id = ?;", (user_id,))
-    database.execute("DELETE FROM user_column_settings WHERE user_id = ?;", (user_id,))
-    database.execute("DELETE FROM user WHERE id = ?;", (user_id,))
-    database.commit()
+    # the root account, the one admin left and the one account left are not deleted, which
+    # db.delete_user decides under the write lock; others go with everything keyed to them
+    flash_kept(db.delete_user(user_id), 'cannot be deleted')
     return redirect(url_for('admin.users', tab=tab))
-
-
-def backend_version(client):
-    """The MCRIT backend's version as a string, or "unknown".
-
-    `McritClient.getVersion()` answers with the dict mcrit's own
-    `MinHashIndex.getVersion` builds - `{"version": "1.4.3"}` - not a bare string, so
-    rendering it directly put `{'version': '1.4.3'}` on the page. It answers None when
-    the backend could not be reached or refused, which is not a version either.
-    """
-    try:
-        version = client.getVersion()
-    except requests.RequestException:
-        # An unreachable backend is exactly when an admin needs this page: it carries the
-        # form for correcting the server URL, and `backend_unavailable.html` sends them
-        # here to do it. Letting the transport failure out turns that instruction into a
-        # dead end - the one page that can fix the outage is the one the outage breaks.
-        # Only the transport family is caught; anything else here is our own bug.
-        return "unknown"
-    if isinstance(version, dict):
-        version = version.get("version")
-    return version if isinstance(version, str) and version else "unknown"
 
 
 @bp.route('/server')
 @admin_required
+@uncompressed
+@no_store
 def server():
     server_info = db.get_server_info()
     operation_mode_str = "Multi-User" if server_info.operation_mode == "multi" else "Single-User"
@@ -276,10 +364,17 @@ def server():
 
 @bp.route('/change_server' , methods=('POST',))
 @admin_required
+@uncompressed
+@no_store
 def change_server():
     server_info = db.get_server_info()
     new_url = request.form.get('mcrit_server_url', '')
-    new_token = request.form.get('mcrit_server_token', '')
+    # the page never shows the token (AGENTS.md), so its field comes back empty unless a
+    # new one was typed: empty keeps the stored token, and removing it is a button of its own
+    if request.form.get('remove_server_token'):
+        new_token = ''
+    else:
+        new_token = request.form.get('mcrit_server_token', '') or server_info.server_token
     if server_info.url != new_url or server_info.server_token != new_token:
         server_info.url = new_url
         server_info.server_token = new_token

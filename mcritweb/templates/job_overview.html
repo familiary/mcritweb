@@ -12,7 +12,7 @@ Overview for Job: {{ job_info.job_id }}
    page asks data.job_status instead and reloads only once there is something new to
    show. Without it, this is the whole mechanism. See issue #183. #}
 <noscript><meta http-equiv="refresh" content="{{ auto_refresh }}"></noscript>
-<script>
+<script nonce="{{ csp_nonce() }}">
   (function () {
     const statusUrl = {{ url_for('data.job_status', job_id=job_info.job_id)|tojson }};
     const shown = {{ job_state|tojson }};
@@ -38,7 +38,16 @@ Overview for Job: {{ job_info.job_id }}
             return;
           }
           const progress = document.getElementById("job-progress");
-          if (progress && state.started) {
+          if (progress && progress.dataset.progressOf === "dependencies") {
+            // a job waiting on sub-jobs has not started, and the cell shows their
+            // average; the state carries it, unless none of them could be read
+            if (typeof state.dependency_progress === "number") {
+              const count = document.createElement("span");
+              count.className = "text-muted";
+              count.textContent = "(across " + state.dependencies + " dependencies)";
+              progress.replaceChildren((100 * state.dependency_progress).toFixed(2) + "% ", count);
+            }
+          } else if (progress && state.started) {
             progress.textContent = (100 * state.progress).toFixed(2) + "%";
           }
           window.setTimeout(poll, interval);
@@ -59,7 +68,21 @@ Overview for Job: {{ job_info.job_id }}
 {% block content %}
 <h1>Job overview: {{ job_info.method|job_name }}</h1>
 
-{{ job_column_table(job_info, show_progress=True, progress_id="job-progress") }}
+{{ job_column_table(job_info, show_progress=True, child_progress=child_progress, child_jobs=child_jobs, progress_id="job-progress") }}
+
+{% if can_rerun %}
+  {# a write, so it posts rather than links - see static/post_action.js and issue #84 #}
+  <button type="button" class="btn btn-outline-dark btn-sm" data-post="{{ url_for('data.rerun_job_by_id', job_id=job_info.job_id) }}">
+    <i class="fa-solid fa-rotate-right"></i> Rerun job
+  </button>
+{% endif %}
+{% if configuration_url %}
+  {# unlike the rerun this queues nothing - it only reopens the form the job came from,
+     with the same samples and matching selected - so a plain link is right #}
+  <a class="btn btn-outline-dark btn-sm" href="{{ configuration_url }}">
+    <i class="fa-solid fa-sliders"></i> Modify configuration
+  </a>
+{% endif %}
 
 
 {# a shorter list on its own would misreport the job - a cross compare would look like

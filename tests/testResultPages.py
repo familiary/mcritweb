@@ -45,9 +45,10 @@ def fake_mcrit(corpus_mcrit):
 #: that defines the clipboard helper, so an unrelated script is never the offender.
 SCRIPT_BLOCK = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL)
 
-#: The copy icon and the textarea it copies, tied together: a helper wired to the
-#: wrong id is as broken as no helper.
-COPY_ICON = re.compile(r"<i\b[^>]*onclick=\"copyTextAreaToClipboard\('#yara_text'\)\"")
+#: The copy control and the textarea it copies, tied together: a helper wired to the
+#: wrong id is as broken as no helper. The control is a button holding the copy icon
+#: (#253); a click on the icon bubbles to it.
+COPY_ICON = re.compile(r"<(?:i|button)\b[^>]*onclick=\"copyTextAreaToClipboard\('#yara_text'\)\"")
 
 #: `// ...` to end of line. The helper's own comment names the old implementation on
 #: purpose, so the lint below reads the code with the comments taken out.
@@ -226,6 +227,46 @@ def test_linkhunt_for_a_job_id_nobody_knows_says_it_was_not_found(client, as_rol
     response = client.get("/data/linkhunt/ffffffffffffffffffffffff")
     assert response.status_code == 200
     assert b"was not found in the system" in response.data
+
+
+# --- the result of adding a binary ----------------------------------------------
+
+@pytest.fixture
+def binary_result(app, client, as_role):
+    def _binary_result(result_json):
+        job_data = _job_like("addBinarySample")
+        app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: OneJob(job_data, result_json)
+        as_role("visitor")
+        return client.get(f"/data/result/{job_data['_id']}")
+    return _binary_result
+
+
+def _flashes(client):
+    with client.session_transaction() as session:
+        return [message for _category, message in session.get("_flashes", [])]
+
+
+def test_the_result_of_an_added_binary_leads_to_its_sample(binary_result):
+    response = binary_result({"sample_info": {"sample_id": 3}})
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/explore/samples/3")
+
+
+@pytest.mark.parametrize("result_json", [
+    # mcrit's answer for a sample deleted while its binary replaced its analysis
+    # (familiary/mcrit#306), which carries the sample id in `verification` instead
+    {"sample_info": None, "verification": {"status": "sample_deleted", "sample_id": 3}},
+    # a result without the key, as an older one may be
+    {"verification": {"status": "sample_deleted", "sample_id": 3}},
+    {"sample_info": {}},
+], ids=["none", "missing", "no-sample-id"])
+def test_the_result_of_a_binary_whose_sample_is_gone_does_not_fail(binary_result, client, result_json):
+    response = binary_result(result_json)
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/explore/samples")
+    assert _flashes(client) == ["The sample this job added is no longer in the collection."]
 
 
 def test_result_page_applies_a_score_filter(client, as_role):
@@ -1437,8 +1478,9 @@ def test_cached_result_lookup_matches_whole_job_ids_only(app):
     assert find_cached_result_filename(app, "f8b8d2c6f836649a") is None
     assert find_cached_result_filename(app, "") is None
 
-    # a local queue's uuid4 ids have dashes of their own, so the tail of one is also a
-    # "-<id>.json" suffix of the file - only the length tells them apart
+    # the uuid4 ids a local queue issued before mcrit 1.14 have dashes of their own, so
+    # the tail of one is also a "-<id>.json" suffix of the file - only the length tells
+    # them apart
     uuid_job_id = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
     (cache_path / f"20260808-104636-{uuid_job_id}.json").write_text("{}")
     assert find_cached_result_filename(app, uuid_job_id) == f"20260808-104636-{uuid_job_id}.json"
@@ -1547,6 +1589,66 @@ def test_a_sample_edit_does_not_look_up_a_crafted_redirect_job(client, as_role, 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/explore/samples")
     assert _job_calls(corpus_mcrit) == []
+
+
+def _finds_either_case(corpus_mcrit, monkeypatch):
+    """mcrit finds a job by an upper-case id too - ObjectId() parses either, and since
+    1.14 JobResource lower-cases it first - and answers with the lower-case one it
+    minted. The corpus matches ids exactly, so lower-case them on the way in."""
+    for name in ("getJobData", "getResultForJob"):
+        lookup = getattr(corpus_mcrit, name)
+        monkeypatch.setattr(corpus_mcrit, name,
+                            lambda job_id, *args, _lookup=lookup, **kwargs: _lookup(job_id.lower(), *args, **kwargs))
+
+
+@pytest.mark.parametrize("route", ["/data/result/{}", "/data/result/{}/download", "/data/linkhunt/{}"])
+def test_an_upper_case_job_id_reads_the_report_cached_for_it(app, client, as_role, corpus_mcrit, monkeypatch, route):
+    """The gate lets upper-case hex through, and the backend finds the job by it, but
+    a report is cached under the id the backend answers with. So an upper-case URL
+    missed the cache on every visit, and fetched and wrote the report once more."""
+    as_role("visitor")
+    _finds_either_case(corpus_mcrit, monkeypatch)
+    job_id = job_id_of("matches_for_sample")
+    client.get(f"/data/result/{job_id}")
+    corpus_mcrit.calls.clear()
+
+    response = client.get(route.format(job_id.upper()))
+
+    assert response.status_code == 200
+    assert "getResultForJob" not in [call[0] for call in corpus_mcrit.calls], "the cached report was fetched again"
+    assert len(list((pathlib.Path(app.instance_path) / "cache" / "results").iterdir())) == 1
+
+
+@pytest.mark.parametrize("method, route, data", [
+    ("get", "/data/result/{}", None),
+    ("get", "/data/result/{}/download", None),
+    ("get", "/data/linkhunt/{}", None),
+    ("get", "/data/jobs/{}", None),
+    ("get", "/data/jobs/{}/status", None),
+    ("post", "/data/promote_query/{}", {"family": "f", "version": "1"}),
+    ("post", "/explore/modifySample", {"sample_id": "1", "redirection_job_id": "{}"}),
+])
+def test_an_upper_case_job_id_reaches_the_backend_lower_cased(client, as_role, corpus_mcrit, method, route, data):
+    as_role("contributor")
+    job_id = job_id_of("matches_for_sample")
+    if data is not None:
+        data = {key: value.format(job_id.upper()) for key, value in data.items()}
+
+    getattr(client, method)(route.format(job_id.upper()), data=data)
+
+    asked = [call[1][0] for call in _job_calls(corpus_mcrit)]
+    assert asked, "the job was never looked up"
+    assert set(asked) == {job_id}
+
+
+def test_an_upper_case_job_id_is_deleted_lower_cased(client, as_role, corpus_mcrit, monkeypatch):
+    as_role("contributor")
+    deleted = []
+    monkeypatch.setattr(corpus_mcrit, "deleteJob", deleted.append, raising=False)
+
+    client.post(f"/data/jobs/{job_id_of('cross_compare').upper()}/delete")
+
+    assert deleted == [job_id_of("cross_compare")]
 
 #: One function from each reference sample - the only pool that keeps a control flow
 #: graph, so the only one the comparison page can build its two panels from.
@@ -1751,6 +1853,112 @@ def test_a_custom_order_naming_a_sample_outside_the_job_says_which_job(client, a
     assert response.status_code == 200
     assert b"are corrupted" in response.data
     assert job_id_of("cross_compare").encode() in response.data
+
+
+STYLESHEET = pathlib.Path(__file__).resolve().parents[1] / "mcritweb" / "static" / "style.css"
+
+
+def stylesheet_rules(path=STYLESHEET):
+    """{selector: declarations} for every innermost rule of a stylesheet, those inside an
+    at-rule included, each selector of a list on its own and its whitespace collapsed."""
+    text = re.sub(r"/\*.*?\*/", "", path.read_text(), flags=re.S)
+    rules = collections.defaultdict(dict)
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        declarations = dict(
+            (name.strip(), value.strip()) for name, _, value in (part.partition(":") for part in body.split(";")) if value.strip()
+        )
+        for selector in selectors.split(","):
+            rules[" ".join(selector.split())].update(declarations)
+    return rules
+
+
+def test_a_hint_tooltip_takes_room_only_while_it_is_shown():
+    """hint.css keeps every tooltip laid out while it hides it, so a hint nobody pointed at
+    widened the cross compare pages to 1120px, and the two boxes behind each square of a
+    large matrix were most of the time it took to draw one. Its one line of text (`white-
+    space: pre`) also ran off a phone's screen. hint.css is vendored, so style.css answers
+    it, with selectors that win over hint.css's, which is linked after it.
+
+    A lint, because `tests/testBrowserScoreTooltips.py`, which measures both in Chromium,
+    skips where playwright is not installed, CI included."""
+    rules = stylesheet_rules()
+    for pseudo in ("::before", "::after"):
+        # one plain selector: a :not() chain here is matched against every hinted element,
+        # tens of thousands on a large matrix, and cost more at load than the boxes it saved
+        assert f"[data-hint]:not(:hover):not(:focus-visible){pseudo}" not in rules
+        idle = rules.get(f"[data-hint]{pseudo}", {})
+        assert idle.get("display") == "none", f"an idle hint's {pseudo} is still laid out"
+        for state in (":hover", ":focus-visible"):
+            assert rules.get(f"[data-hint]{state}{pseudo}", {}).get("display") == "block", f"a hint's {pseudo} is not shown on {state}"
+    shown = rules.get(":root [data-hint]:hover::after", {})
+    assert shown.get("white-space") == "pre-wrap", "the tooltip text does not wrap"
+    assert "100vw" in shown.get("max-width", ""), "the tooltip is not held to the width of the window"
+
+
+#: An element with a hint.css tooltip, its content, and a visually hidden copy right after it
+#: if it has one. No element that carries a hint nests another of its own kind.
+HINTED = re.compile(
+    r"<(?P<tag>span|button)\b(?P<attrs>[^>]*\sdata-hint=\"(?P<hint>[^\"]*)\"[^>]*)>(?P<content>.*?)</(?P=tag)>"
+    r"(?:<span class=\"visually-hidden\">(?P<copy>.*?)</span>)?",
+    re.S,
+)
+
+
+def hint_words(text):
+    return " ".join(html.unescape(re.sub(r"<[^>]*>", "", text)).split())
+
+
+def hints_out_of_reach(page):
+    """Every tooltip on a rendered page that only a pointer can reach: its element takes no
+    focus, or takes it and is not described by the tooltip's text, and no visually hidden
+    copy of the text follows it. The cross compare matrix squares are left to their own
+    change, which turns them into links."""
+    unreachable = []
+    for match in HINTED.finditer(page):
+        attrs, hint = match.group("attrs"), hint_words(match.group("hint"))
+        if "score-swatch" in attrs or match.group("hint").startswith("MCRIT: "):
+            continue
+        if match.group("copy") is not None and hint in hint_words(match.group("copy")):
+            continue
+        focusable = match.group("tag") == "button" or re.search(r'\stabindex="0"', attrs)
+        described = re.search(r'\saria-describedby="([^"]+)"', attrs)
+        if focusable and described:
+            target = re.search(r'<(\w+)\b[^>]*\sid="' + re.escape(described.group(1)) + r'"[^>]*>(.*?)</\1>', page, re.S)
+            if target and hint_words(target.group(2)) == hint:
+                continue
+        unreachable.append(hint[:60])
+    return unreachable
+
+
+#: A page for each template that writes a tooltip: the score cells and matched families of
+#: the result pages, the filtered statistics table, the cross compare order
+#: buttons and the sample picker's details.
+HINT_PAGES = [(report, query) for report, query, _ in RESULT_PAGES] + [("cross_compare", ""), ("/analyze/compare", "")]
+
+
+@pytest.mark.parametrize("report,query", HINT_PAGES)
+def test_no_tooltip_is_reachable_only_with_a_mouse(client, as_role, report, query):
+    """hint.css draws a tooltip on hover or focus, and no element with one could take the
+    focus, so the score fractions, a sample's details, the matched families and what
+    "Total (since queued)" measures were there for a mouse and for nobody else. A tooltip
+    that stands alone (one per page) now takes the focus and describes its element; one
+    per table cell is followed by a visually hidden copy, which a screen reader reads with
+    the cell, rather than adding a Tab stop to every cell.
+
+    A lint, because `tests/testBrowserScoreTooltips.py`, which presses Tab in Chromium,
+    skips where playwright is not installed, CI included."""
+    as_role("visitor")
+    if report.startswith("/"):
+        path = report
+    elif report.startswith("job:"):
+        path = f"/data/jobs/{job_id_of(report[4:])}"
+    else:
+        path = f"/data/result/{job_id_of(report)}{query}"
+    response = client.get(path)
+    assert response.status_code == 200
+    page = response.data.decode()
+    assert HINTED.search(page), f"{path} has no tooltip to check"
+    assert hints_out_of_reach(page) == [], f"{path}: tooltips only a mouse can reach"
 
 
 if __name__ == "__main__":
