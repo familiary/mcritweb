@@ -255,11 +255,13 @@ def test_a_rerun_forces_a_recalculation(client, as_role, fake_mcrit):
 
 
 def test_a_rerun_lands_on_the_new_job_and_polls_it(client, as_role):
+    """And goes on to the new job's result once it is done, as a fresh analysis does
+    (#435)."""
     as_role("contributor")
     response = client.post(f"/data/jobs/{job_id_of('matches_for_sample')}/rerun")
 
     assert response.status_code == 302
-    assert response.headers["Location"] == f"/data/jobs/{NEW_JOB_ID}?refresh=3"
+    assert response.headers["Location"] == f"/data/jobs/{NEW_JOB_ID}?refresh=3&forward=1"
 
 
 # --- what a rerun refuses to submit ----------------------------------------------
@@ -586,7 +588,7 @@ def test_a_backend_that_reruns_jobs_is_asked_to_rerun_the_job(client, as_role, s
 
     assert server_reruns_asked(server_rerun) == [("requestJobRerun", (job_id,), {})]
     assert queued_calls(server_rerun) == []
-    assert response.headers["Location"] == f"/data/jobs/{NEW_JOB_ID}?refresh=3"
+    assert response.headers["Location"] == f"/data/jobs/{NEW_JOB_ID}?refresh=3&forward=1"
 
 
 def test_a_rerun_the_backend_refuses_stays_on_the_job_and_says_so(client, as_role, server_rerun):
@@ -687,7 +689,7 @@ def test_a_capped_role_reruns_a_query_of_their_own(app, client, as_role, server_
 
     assert rerun_button_for(page, job_id)
     assert server_reruns_asked(server_rerun) == [("requestJobRerun", (job_id,), {})]
-    assert response.headers["Location"] == f"/data/jobs/{NEW_JOB_ID}?refresh=3"
+    assert response.headers["Location"] == f"/data/jobs/{NEW_JOB_ID}?refresh=3&forward=1"
 
 
 @pytest.mark.parametrize("username", ["someone else", None])

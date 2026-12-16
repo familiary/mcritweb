@@ -148,6 +148,38 @@ def test_compare_versus_moves_the_chosen_row_of_each_table_by_class(browser_page
     assert "row-pending" in classes(rows_a.nth(2)) and "row-pending" not in classes(rows_a.nth(0))
     assert "row-pending" in classes(rows_b.nth(0)) and "row-pending" not in classes(rows_b.nth(1))
     assert page.locator("tr.row-pending").count() == 2, "choosing in one table moved the choice of the other"
+
+
+def test_compare_versus_offers_compare_only_once_both_sides_are_picked(browser_page, live_server):
+    """With one side picked, Compare built `/analyze/compare/<a>/` and that is a bare
+    404. The button waits for the other side now, and a hint names it. Issue #435."""
+    page = browser_page
+    page.goto(f"{live_server}/analyze/compare_versus")
+    button = page.locator("#button_match")
+    hint = page.locator("#compare_pick_hint")
+    assert button.is_hidden() and hint.inner_text() == "Pick sample A and sample B"
+
+    click(page.locator("tr.parent_table_sample_a").nth(0))
+    assert button.is_hidden(), "Compare is offered with only sample A picked"
+    assert hint.is_visible() and hint.inner_text() == "Pick sample B"
+
+    click(page.locator("tr.parent_table_sample_b").nth(1))
+    assert button.is_visible()
+    assert hint.is_hidden()
+    assert button.get_attribute("style") is None
+
+
+def test_compare_versus_opened_with_sample_a_waits_for_sample_b(browser_page, live_server, fake_mcrit):
+    """How "New: 1 vs 1" in a sample's menu opens it."""
+    page = browser_page
+    sample_id = first_ids(fake_mcrit, 1)[0]
+    page.goto(f"{live_server}/analyze/compare_versus?selected_a={sample_id}")
+    button = page.locator("#button_match")
+    assert button.is_hidden()
+    assert page.locator("#compare_pick_hint").inner_text() == "Pick sample B"
+
+    click(page.locator("tr.parent_table_sample_b").nth(0))
+    assert button.is_visible()
     assert page.locator("tr[style]").count() == 0
 
 

@@ -34,24 +34,22 @@ whenReady(function(){
 
   // the tint of a chosen row is the class `row-pending` (style.css), so the theme paints it
   $("tr.parent_table_sample_a").click(function(){
-    if (selected_column_a === null) {
-      document.getElementById("button_match").style.display = "initial";
-    } else {
+    if (selected_column_a !== null) {
       selected_column_a.classList.remove("row-pending");
     }
     selected_column_a = this;
     selected_a = $(selected_column_a).children("th.sample-id").text();
     this.classList.add("row-pending");
+    showCompareWhenBothPicked();
   });
   $("tr.parent_table_sample_b").click(function(){
-    if (selected_column_b === null) {
-      document.getElementById("button_match").style.display = "initial";
-    } else {
+    if (selected_column_b !== null) {
       selected_column_b.classList.remove("row-pending");
     }
     selected_column_b = this;
     selected_b = $(selected_column_b).children("th.sample-id").text();
     this.classList.add("row-pending");
+    showCompareWhenBothPicked();
   });
 
 });
@@ -97,6 +95,21 @@ document.addEventListener("submit", function(eventObj) {
   // overwrites base_link with args and forwards to the resulting url
   pagination_js_helper(base_url, args);
 });
+
+{# with one side only, createJob() built /analyze/compare/<a>/ and that is a 404 (#435) #}
+function showCompareWhenBothPicked() {
+  var missing = [];
+  if (!selected_a) {
+    missing.push("sample A");
+  }
+  if (!selected_b) {
+    missing.push("sample B");
+  }
+  var hint = document.getElementById("compare_pick_hint");
+  hint.textContent = "Pick " + missing.join(" and ");
+  hint.hidden = missing.length === 0;
+  document.getElementById("button_match").hidden = missing.length > 0;
+}
 
 function createJob() {
   var params = fetchState();
@@ -179,7 +192,9 @@ function handleSliderChange(val) {
 </div>
   <input type='submit' hidden>
   <br>
-  <button type="button" {% if not selected_a or not selected_b  %}style="display:none"{% endif %} onclick="createJob()" id="button_match" class="btn btn-primary">Compare</button>
+  {% set missing_sides = (["sample A"] if not selected_a else []) + (["sample B"] if not selected_b else []) %}
+  <span id="compare_pick_hint" class="text-muted" aria-live="polite" {% if not missing_sides %}hidden{% endif %}>Pick {{ missing_sides|join(" and ") }}</span>
+  <button type="button" {% if missing_sides %}hidden{% endif %} onclick="createJob()" id="button_match" class="btn btn-primary">Compare</button>
 </div>
 {% endblock %}
 
