@@ -14,6 +14,12 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- The scripts every page needs, jQuery and Bootstrap included, are fetched once the page has been
+  painted instead of alongside its stylesheets (#313, #63). A press on a menu, dialog or post
+  button before they are in is held and made again once they are.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

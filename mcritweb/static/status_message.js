@@ -12,8 +12,8 @@
 // popovers it is a manual one, opened once, so that it is drawn in the top layer, above a
 // dialog and its backdrop; elsewhere it is a fixed box. Either way it is drawn over the page
 // and moves nothing on it, and while it is empty it has no size.
-// Deferred from base.html, so a script reaches it through whenReady(): a click can come
-// before it has run.
+// Queued from base.html (ADR-0021), so a script reaches it through whenReady(): a click can
+// come before it has run.
 
 var mcritStatus = (function () {
     var SHOWN = "status-message-shown";

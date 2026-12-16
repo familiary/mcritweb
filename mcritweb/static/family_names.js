@@ -5,8 +5,8 @@
 // issue #77. templates/js/ac_family_names.html loads this file and names the endpoint
 // (`mcritFamilyNamesUrl`); a listing includes it twice, once for its edit modals and once
 // for the drop overlay's form (#192), so this runs twice there and the second run stops.
-// Autocomplete builds a Bootstrap dropdown, and Bootstrap is deferred (issue #63):
-// construct them once it has run, from whenReady. The callback is also the scope that
+// Autocomplete builds a Bootstrap dropdown, and Bootstrap loads after the page is painted
+// (issue #63, ADR-0021): construct them once it has run, from whenReady. The callback is also the scope that
 // keeps these names off `window`.
 whenReady(function () {
     if (window.mcritFamilyNamesAttached) {

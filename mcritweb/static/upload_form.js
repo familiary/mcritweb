@@ -1,7 +1,7 @@
 // The upload form: on the query and submit pages, and in the drop overlay every other page
 // carries (templates/table/submit_or_query_dropzone.html, templates/base.html). It was
-// inline, in every page's HTML; submit_or_query_dropzone_js() loads it deferred now, so a
-// browser fetches it once, and it runs after jQuery. What only the
+// inline, in every page's HTML; submit_or_query_dropzone_js() queues it with later() now, so
+// a browser fetches it once, and it runs after jQuery. What only the
 // template knows - the URLs, whether the form waits for Dropzone - it writes on the form
 // as data- attributes. The minhash slider's label is set from the template, so that it
 // follows the slider before this has run.

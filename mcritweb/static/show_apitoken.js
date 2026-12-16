@@ -4,12 +4,12 @@
 // The page used to print the token, a secret that is the same in every response, so it
 // could not be compressed (a BREACH attack reads such a secret out of a compressed
 // response's length) or cached. Only the small answer of admin.show_apitoken carries it
-// now. It is a POST with the CSRF token, which post_action.js's csrfToken() reads, so no
+// now. It is a POST with the CSRF token, which csrfToken() in base.html reads, so no
 // other site can make a browser ask for it. After a regenerate the page asks once on its
 // own (data-show-now), as the new token used to be on the page that followed.
 //
-// Deferred from settings.html's style block, so it runs after post_action.js, which
-// base.html defers above that block. It needs neither jQuery nor Bootstrap.
+// Queued with later() from settings.html's style block, so it runs once the page has been
+// painted (ADR-0021). It needs neither jQuery nor Bootstrap.
 
 var mcritShowApitoken = (function () {
     var button = document.querySelector("[data-show-apitoken]");

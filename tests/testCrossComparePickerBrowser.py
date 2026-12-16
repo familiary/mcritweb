@@ -82,7 +82,9 @@ def open_picker(page, live_server, query=""):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(f"{live_server}/analyze/cross_compare{query}")
-    page.wait_for_load_state("load")
+    # the rows are bound from whenReady, once the scripts base.html queues after the first
+    # paint have run, which can be after the load event
+    page.evaluate("() => new Promise((resolve, reject) => { whenReady(() => resolve(true)); setTimeout(() => reject(new Error('the queued scripts did not run')), 10000); })")
     return errors
 
 

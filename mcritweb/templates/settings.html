@@ -5,11 +5,11 @@ Settings
 {% endblock %}
 
 {% block style %}
-{# deferred: in <head> it held back the first paint, and the lists below are only made
-   sortable from whenReady, once it has run (issue #63) #}
-<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='sortablejs/Sortable.min.js') }}"></script>
+{# queued with later(): in <head> it held back the first paint, and the lists below are
+   only made sortable from whenReady, once it has run (issue #63) #}
+<script nonce="{{ csp_nonce() }}">later({{ url_for('static', filename='sortablejs/Sortable.min.js')|tojson }})</script>
 {% if can_use_api %}
-<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='show_apitoken.js') }}"></script>
+<script nonce="{{ csp_nonce() }}">later({{ url_for('static', filename='show_apitoken.js')|tojson }})</script>
 {% endif %}
 <style>
     .list-group.col {
