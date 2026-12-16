@@ -214,6 +214,9 @@
             setDisabled(buttons, true);
             status.textContent = "";
             var name = form.elements.namedItem("name").value;
+            // asked for again with the answer, so that a copy of the session cookie cannot
+            // finish this registration with a passkey of its own
+            var password = form.elements.namedItem("password").value;
             post(form.getAttribute("action"), withHint(new FormData(form), event.submitter)).then(function (options) {
                 form.elements.namedItem("password").value = "";
                 options.challenge = toBuffer(options.challenge);
@@ -221,7 +224,7 @@
                 descriptors(options.excludeCredentials);
                 return navigator.credentials.create({publicKey: options});
             }).then(function (credential) {
-                return post(form.getAttribute("data-verify"), {credential: attestation(credential), name: name});
+                return post(form.getAttribute("data-verify"), {credential: attestation(credential), name: name, password: password});
             }).then(function (answer) {
                 window.location.assign(answer.redirect);
             }).catch(function (error) {
@@ -250,6 +253,17 @@
                 show();
             }
         }, show);
+    }
+
+    // /settings#passkeys, where a password change points, opens the Passkeys tab. Bootstrap,
+    // deferred after this script, has its click handling in place by DOMContentLoaded
+    if (window.location.hash === "#passkeys") {
+        document.addEventListener("DOMContentLoaded", function () {
+            var tab = document.getElementById("pills-passkeys-tab");
+            if (tab) {
+                tab.click();
+            }
+        });
     }
 
     if (!window.PublicKeyCredential || !navigator.credentials) {

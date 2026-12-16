@@ -8,14 +8,19 @@ the real `webauthn` checks without a browser; testPasskeysBrowser.py does the sa
 Chromium's virtual authenticator.
 """
 
+import dataclasses
 import hashlib
+import importlib.metadata
 import inspect
+import io
 import json
 import logging
 import os
 import struct
+import tomllib
 
 import cbor2
+import flask
 import pytest
 import webauthn
 from conftest import log_in_as
@@ -123,7 +128,7 @@ def register(client, user_id, name="Laptop", **create):
     """Add a passkey to `user_id`'s account through the two views, and return it."""
     authenticator = SoftAuthenticator(str(user_id).encode())
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
-    response = post(client, "/passkeys/register", json={"credential": authenticator.create(options, **create), "name": name})
+    response = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": authenticator.create(options, **create), "name": name})
     assert response.status_code == 200, response.get_json()
     return authenticator
 
@@ -180,6 +185,18 @@ def registered(app, client, alice):
     ("https://192.0.2.7", None),
     ("https://[2001:db8::1]", None),
     ("https://mcrit.example.org/mcritweb", None),
+    ("https://mcrit.example.org:443", "https://mcrit.example.org"),
+    ("http://localhost:80", "http://localhost"),
+    ("https://mcrit.example.org:80", "https://mcrit.example.org:80"),
+    ("https://xn--bcher-kva.example", "https://xn--bcher-kva.example"),
+    ("https://mcrit.example.org.", None),
+    ("https://mcrit example.org", None),
+    ("https://mcrit_web.example.org", None),
+    ("https://bücher.example", None),
+    ("https://2130706433", None),
+    ("https://0x7f.1", None),
+    ("https://127.1", None),
+    ("https://mcrit.example.0x1", None),
     ("mcrit.example.org", None),
     (True, None),
     (None, None),
@@ -228,7 +245,7 @@ def test_a_passkey_is_added_and_listed(app, client, alice):
     assert "authenticatorAttachment" not in options["authenticatorSelection"]
     assert "hints" not in options
     authenticator = SoftAuthenticator(str(alice).encode())
-    response = post(client, "/passkeys/register", json={"credential": authenticator.create(options), "name": "Work <laptop>"})
+    response = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": authenticator.create(options), "name": "Work <laptop>"})
     assert response.get_json() == {"redirect": "/settings"}
     [stored] = stored_passkeys(app, alice)
     assert stored["name"] == "Work <laptop>"
@@ -281,7 +298,7 @@ def test_the_transports_are_kept_and_told_back_with_hybrid(app, client, alice, r
     sign_in_as(client, alice)
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
     credential = SoftAuthenticator(str(alice).encode()).create(options, transports=reported)
-    assert post(client, "/passkeys/register", json={"credential": credential}).status_code == 200
+    assert post(client, "/passkeys/register", json={"password": PASSWORD, "credential": credential}).status_code == 200
     assert stored_passkeys(app, alice)[0]["transports"] == stored
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
     [excluded] = options["excludeCredentials"]
@@ -320,9 +337,9 @@ def test_a_registration_challenge_is_used_once(app, client, alice):
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
     authenticator = SoftAuthenticator(str(alice).encode())
     credential = authenticator.create(options)
-    assert post(client, "/passkeys/register", json={"credential": credential}).status_code == 200
+    assert post(client, "/passkeys/register", json={"password": PASSWORD, "credential": credential}).status_code == 200
     authenticator.credential_id = os.urandom(16)
-    replayed = post(client, "/passkeys/register", json={"credential": authenticator.create(options)})
+    replayed = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": authenticator.create(options)})
     assert replayed.status_code == 400
     assert replayed.get_json()["error"] == passkeys.CHALLENGE_EXPIRED
     assert len(stored_passkeys(app, alice)) == 1
@@ -337,20 +354,20 @@ def test_a_registration_that_does_not_verify_adds_nothing_and_uses_up_the_challe
     sign_in_as(client, alice)
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
     authenticator = SoftAuthenticator(str(alice).encode())
-    response = post(client, "/passkeys/register", json={"credential": authenticator.create(options, **create)})
+    response = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": authenticator.create(options, **create)})
     assert response.status_code == 400
     assert response.get_json()["error"] == passkeys.NOT_ADDED
     with client.session_transaction(base_url=BASE_URL) as test_session:
         assert passkeys.REGISTRATION_CHALLENGE not in test_session
     # the right answer to the same challenge does not get in afterwards either
-    assert post(client, "/passkeys/register", json={"credential": authenticator.create(options)}).status_code == 400
+    assert post(client, "/passkeys/register", json={"password": PASSWORD, "credential": authenticator.create(options)}).status_code == 400
     assert stored_passkeys(app, alice) == []
 
 
 def test_a_malformed_answer_is_refused_not_a_server_error(client, alice):
     sign_in_as(client, alice)
     post(client, "/passkeys/register/options", data={"password": PASSWORD})
-    response = post(client, "/passkeys/register", json={"credential": {"id": "x", "response": "nonsense"}})
+    response = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": {"id": "x", "response": "nonsense"}})
     assert response.status_code == 400
 
 
@@ -359,7 +376,7 @@ def test_a_challenge_issued_to_another_account_is_refused(client, alice, make_us
     sign_in_as(client, alice)
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
     sign_in_as(client, bob)
-    response = post(client, "/passkeys/register", json={"credential": SoftAuthenticator(b"1").create(options)})
+    response = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": SoftAuthenticator(b"1").create(options)})
     assert response.status_code == 400
 
 
@@ -367,7 +384,7 @@ def test_a_credential_cannot_be_registered_twice(app, client, alice, make_user, 
     bob = make_user(role="visitor", username="bob")
     sign_in_as(client, bob)
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
-    response = post(client, "/passkeys/register", json={"credential": registered.create(options)})
+    response = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": registered.create(options)})
     assert response.status_code == 400
     assert stored_passkeys(app, bob) == []
 
@@ -431,7 +448,7 @@ def restore_session(client, saved):
 def challenges(app):
     with app.app_context():
         return db.get_db().execute(
-            "SELECT challenge, purpose, user_id, expires_at FROM webauthn_challenge ORDER BY expires_at;").fetchall()
+            "SELECT challenge, purpose, user_id, expires_at, remote_addr FROM webauthn_challenge ORDER BY rowid;").fetchall()
 
 
 def test_a_copied_cookie_cannot_answer_a_sign_in_challenge_twice(app, client, alice):
@@ -440,7 +457,7 @@ def test_a_copied_cookie_cannot_answer_a_sign_in_challenge_twice(app, client, al
     sign_in_as(client, alice)
     authenticator = SoftAuthenticator(str(alice).encode(), counting=False)
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
-    assert post(client, "/passkeys/register", json={"credential": authenticator.create(options)}).status_code == 200
+    assert post(client, "/passkeys/register", json={"password": PASSWORD, "credential": authenticator.create(options)}).status_code == 200
     sign_out(client)
     options = sign_in_options(client)
     copied = saved_session(client)
@@ -460,12 +477,12 @@ def test_a_copied_cookie_cannot_answer_a_registration_challenge_twice(app, clien
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
     copied = saved_session(client)
     answer = SoftAuthenticator(str(alice).encode()).create(options)
-    assert post(client, "/passkeys/register", json={"credential": answer}).status_code == 200
+    assert post(client, "/passkeys/register", json={"password": PASSWORD, "credential": answer}).status_code == 200
     # gone, so that only the challenge could stop the same answer adding it again
     with app.app_context():
         db.remove_passkey(alice, stored_passkeys(app, alice)[0]["id"])
     restore_session(client, copied)
-    replayed = post(client, "/passkeys/register", json={"credential": answer})
+    replayed = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": answer})
     assert replayed.status_code == 400
     assert replayed.get_json()["error"] == passkeys.CHALLENGE_EXPIRED
     assert stored_passkeys(app, alice) == []
@@ -473,8 +490,9 @@ def test_a_copied_cookie_cannot_answer_a_registration_challenge_twice(app, clien
 
 def test_a_challenge_is_kept_in_the_database_and_pruned_once_expired(app, client, alice, monkeypatch):
     options = sign_in_options(client)
-    [(challenge, purpose, user_id, expires_at)] = challenges(app)
-    assert (challenge, purpose, user_id) == (options["challenge"], passkeys.SIGN_IN_CHALLENGE, None)
+    [(challenge, purpose, user_id, expires_at, remote_addr)] = challenges(app)
+    assert (challenge, purpose, user_id, remote_addr) == (options["challenge"], passkeys.SIGN_IN_CHALLENGE, None,
+                                                          "127.0.0.1")
     assert 0 < expires_at - passkeys.time.time() <= passkeys.CHALLENGE_LIFETIME
     sign_in_as(client, alice)
     post(client, "/passkeys/register/options", data={"password": PASSWORD})
@@ -589,7 +607,7 @@ def test_an_authenticator_that_does_not_count_still_signs_in(app, client, alice,
     sign_in_as(client, alice)
     authenticator = SoftAuthenticator(str(alice).encode(), counting=False)
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
-    assert post(client, "/passkeys/register", json={"credential": authenticator.create(options)}).status_code == 200
+    assert post(client, "/passkeys/register", json={"password": PASSWORD, "credential": authenticator.create(options)}).status_code == 200
     for _ in range(2):
         sign_out(client)
         options = sign_in_options(client)
@@ -627,10 +645,10 @@ def test_deleting_ones_own_account_removes_its_passkeys(app, client, alice, regi
 
 
 def test_the_throttle_refuses_a_passkey_too(app, client, alice, registered):
+    options = sign_in_options(client)
     with app.app_context():
         for _ in range(db.LOGIN_ATTEMPT_LIMIT):
             db.record_failed_login("127.0.0.1", "someone")
-    options = sign_in_options(client)
     response = post(client, "/passkeys/sign_in", json={"credential": registered.get(options)})
     assert response.status_code == 429
     assert session_user(client) is None
@@ -654,6 +672,9 @@ def test_a_password_change_ends_a_passkey_session(app, client, alice, registered
     post(client, "/admin/change_password",
          data={"inputPassword2": PASSWORD, "inputPassword3": "a new one", "inputPassword4": "a new one"})
     assert get(other, "/settings").status_code == 302
+    # the passkeys outlast it, so the account is told they are there, with a link to them
+    assert flashed(client)[-1] == (
+        "warning", '1 passkey can still sign in to this account. <a href="/settings#passkeys">Review them under Passkeys</a>.')
     # the passkey itself stays, and signs in afresh
     options = post(other, "/passkeys/sign_in/options").get_json()
     assert post(other, "/passkeys/sign_in", json={"credential": registered.get(options)}).status_code == 200
@@ -694,3 +715,240 @@ def test_the_user_handle_names_no_person(client, alice):
     options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
     assert base64url_to_bytes(options["user"]["id"]) == str(alice).encode()
     assert options["user"]["name"] == "alice"
+
+
+def flashed(client):
+    with client.session_transaction(base_url=BASE_URL) as test_session:
+        return [(category, str(message)) for category, message in test_session.get("_flashes", [])]
+
+
+def test_a_password_change_without_passkeys_says_nothing_of_them(app, client, alice):
+    sign_in_as(client, alice)
+    post(client, "/admin/change_password",
+         data={"inputPassword2": PASSWORD, "inputPassword3": "a new one", "inputPassword4": "a new one"})
+    assert [category for category, _message in flashed(client)] == ["success"]
+
+
+def test_the_passkey_count_after_a_password_change_is_plural_and_escaped(app, client, alice, registered):
+    sign_in_as(client, alice)
+    register(client, alice, name="<b>second</b>")
+    post(client, "/admin/change_password",
+         data={"inputPassword2": PASSWORD, "inputPassword3": "a new one", "inputPassword4": "a new one"})
+    category, message = flashed(client)[-1]
+    assert message.startswith("2 passkeys can still sign in") and "<b>" not in message
+
+
+# --- bounds -------------------------------------------------------------------------
+
+@pytest.mark.parametrize("path", ["/passkeys/sign_in", "/passkeys/register", "/passkeys/sign_in/options",
+                                  "/passkeys/register/options"])
+def test_a_body_over_the_limit_is_refused_before_it_is_read(app, client, alice, path):
+    sign_in_as(client, alice)
+    body = json.dumps({"credential": {"id": "x" * passkeys.MAX_REQUEST_BYTES}})
+    response = post(client, path, data=body, content_type="application/json")
+    assert response.status_code == 413
+    assert response.get_json() == {"error": passkeys.TOO_LARGE}
+    assert failures(app) == 0 and challenges(app) == []
+
+
+@pytest.mark.parametrize("path", ["/passkeys/sign_in", "/passkeys/register", "/passkeys/sign_in/options",
+                                  "/passkeys/register/options"])
+def test_the_csrf_check_does_not_parse_a_passkey_body(app, client, alice, monkeypatch, path):
+    """passkeys.js sends its token as a header; looking for one in the form would parse the
+    body before its size is checked."""
+    app.config["WTF_CSRF_ENABLED"] = True
+    sign_in_as(client, alice)
+
+    def parsed(self):
+        raise AssertionError("the body was parsed")
+    monkeypatch.setattr(flask.Request, "_load_form_data", parsed)
+    response = post(client, path, data={"csrf_token": "x", "password": PASSWORD})
+    assert response.status_code == 400
+
+
+def test_a_chunked_body_is_refused(app, client):
+    response = post(client, "/passkeys/sign_in", input_stream=io.BytesIO(b"{}"),
+                    headers={"Transfer-Encoding": "chunked", "Content-Type": "application/json"})
+    assert response.status_code == 413
+
+
+@pytest.mark.parametrize("id_bytes, added", [(1023, True), (1024, False)])
+def test_a_credential_id_longer_than_webauthn_allows_is_not_added(app, client, alice, id_bytes, added):
+    sign_in_as(client, alice)
+    authenticator = SoftAuthenticator(str(alice).encode())
+    authenticator.credential_id = os.urandom(id_bytes)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    response = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": authenticator.create(options)})
+    assert (response.status_code == 200) is added
+    assert len(stored_passkeys(app, alice)) == (1 if added else 0)
+
+
+@pytest.mark.parametrize("credential_id, public_key", [
+    (bytes(passkeys.MAX_CREDENTIAL_ID_BYTES + 1), b"k"),
+    (b"short", bytes(passkeys.MAX_PUBLIC_KEY_BYTES + 1)),
+], ids=["id", "key"])
+def test_what_the_authenticator_attested_is_bounded_too(app, client, alice, monkeypatch, credential_id, public_key):
+    """The id and key stored are the ones in the attestation, which the library returns."""
+    sign_in_as(client, alice)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    answer = SoftAuthenticator(str(alice).encode()).create(options)
+    verified = webauthn.verify_registration_response
+    monkeypatch.setattr(passkeys, "verify_registration_response", lambda **kwargs: dataclasses.replace(
+        verified(**kwargs), credential_id=credential_id, credential_public_key=public_key))
+    response = post(client, "/passkeys/register", json={"password": PASSWORD, "credential": answer})
+    assert response.status_code == 400
+    assert response.get_json()["error"] == passkeys.NOT_ADDED
+    assert stored_passkeys(app, alice) == []
+
+
+def fill_with_passkeys(app, user_id, count):
+    with app.app_context():
+        for number in range(count):
+            assert db.add_passkey(user_id, bytes_to_base64url(os.urandom(16)), b"key", 0, f"Key {number}")
+
+
+def test_an_account_has_at_most_twenty_passkeys(app, client, alice):
+    assert db.MAX_PASSKEYS == 20
+    fill_with_passkeys(app, alice, db.MAX_PASSKEYS)
+    sign_in_as(client, alice)
+    response = post(client, "/passkeys/register/options", data={"password": PASSWORD})
+    assert response.status_code == 400
+    assert response.get_json()["error"] == passkeys.TOO_MANY_PASSKEYS
+    with app.app_context():
+        assert db.add_passkey(alice, "one-more", b"key", 0, "One more") is False
+    assert len(stored_passkeys(app, alice)) == db.MAX_PASSKEYS
+
+
+def test_the_cap_holds_for_a_passkey_added_while_another_was_being_added(app, client, alice):
+    fill_with_passkeys(app, alice, db.MAX_PASSKEYS - 1)
+    sign_in_as(client, alice)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    fill_with_passkeys(app, alice, 1)
+    response = post(client, "/passkeys/register", json={
+        "password": PASSWORD, "credential": SoftAuthenticator(str(alice).encode()).create(options)})
+    assert response.status_code == 400
+    assert response.get_json()["error"] == passkeys.TOO_MANY_PASSKEYS
+    assert len(stored_passkeys(app, alice)) == db.MAX_PASSKEYS
+
+
+def test_a_copied_cookie_cannot_pile_up_challenges_beyond_its_address_share(app, client):
+    """Each copy of an empty cookie holds a few challenges, but the address holds no more
+    than CHALLENGES_PER_ADDRESS in all."""
+    empty = saved_session(client)
+    issued = []
+    for _ in range(db.CHALLENGES_PER_ADDRESS + 5):
+        restore_session(client, empty)
+        issued.append(sign_in_options(client)["challenge"])
+    assert [row[0] for row in challenges(app)] == issued[-db.CHALLENGES_PER_ADDRESS:]
+
+
+def test_all_addresses_together_hold_no_more_than_the_global_cap(app, monkeypatch):
+    monkeypatch.setattr(db, "CHALLENGES_IN_ALL", 5)
+    issued = []
+    for number in range(8):
+        caller = app.test_client()
+        issued.append(post(caller, "/passkeys/sign_in/options",
+                           environ_base={"REMOTE_ADDR": f"192.0.2.{number}"}).get_json()["challenge"])
+    assert [row[0] for row in challenges(app)] == issued[-5:]
+
+
+def test_a_throttled_address_gets_no_sign_in_options(app, client):
+    with app.app_context():
+        for _ in range(db.LOGIN_ATTEMPT_LIMIT):
+            db.record_failed_login("127.0.0.1", "someone")
+    response = post(client, "/passkeys/sign_in/options")
+    assert response.status_code == 429
+    assert challenges(app) == []
+    with client.session_transaction(base_url=BASE_URL) as test_session:
+        assert passkeys.SIGN_IN_CHALLENGE not in test_session
+
+
+# --- the log --------------------------------------------------------------------------
+
+@pytest.fixture
+def passkey_log(app, caplog):
+    """What views/passkeys.py logs, with this module's blanket logging.disable lifted."""
+    logging.disable(logging.NOTSET)
+    caplog.set_level(logging.INFO, logger=app.logger.name)
+    try:
+        yield lambda: [record.getMessage() for record in caplog.records if "passkey" in record.getMessage()]
+    finally:
+        logging.disable(logging.CRITICAL)
+
+
+INJECTED_ORIGIN = "https://evil.example.org\n2026-01-01 00:00:00 INFO forged line " + "x" * 400
+
+
+def test_a_refused_registration_logs_one_bounded_line(app, client, alice, passkey_log):
+    sign_in_as(client, alice)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    answer = SoftAuthenticator(str(alice).encode()).create(options, origin=INJECTED_ORIGIN)
+    assert post(client, "/passkeys/register", json={"password": PASSWORD, "credential": answer}).status_code == 400
+    [line] = passkey_log()
+    assert "\n" not in line and "\r" not in line and len(line) < 300
+    assert "forged line" in line
+
+
+def test_a_failed_sign_in_logs_one_bounded_line(app, client, alice, registered, passkey_log):
+    options = sign_in_options(client)
+    answer = registered.get(options, origin=INJECTED_ORIGIN)
+    assert post(client, "/passkeys/sign_in", json={"credential": answer}).status_code == 400
+    [line] = passkey_log()
+    assert "\n" not in line and "\r" not in line and len(line) < 300
+    assert "forged line" in line
+
+
+# --- a copied cookie and a registration in progress -------------------------------------
+
+@pytest.mark.parametrize("password", [None, "", "wrong"], ids=["none", "empty", "wrong"])
+def test_a_copied_cookie_cannot_finish_a_registration_without_the_password(app, client, alice, password):
+    """alice has typed her password and is at the browser's prompt; whoever holds a copy of
+    her cookie answers her challenge first, with a passkey of their own."""
+    sign_in_as(client, alice)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    copy = app.test_client()
+    restore_session(copy, saved_session(client))
+    body = {"credential": SoftAuthenticator(str(alice).encode()).create(options)}
+    if password is not None:
+        body["password"] = password
+    response = post(copy, "/passkeys/register", json=body)
+    assert response.status_code == 400
+    assert response.get_json()["error"] == passkeys.WRONG_PASSWORD
+    assert stored_passkeys(app, alice) == []
+    assert failures(app) == 1
+
+
+def test_the_password_with_the_answer_is_throttled(app, client, alice):
+    sign_in_as(client, alice)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    with app.app_context():
+        for _ in range(db.LOGIN_ATTEMPT_LIMIT):
+            db.record_failed_login("127.0.0.1", "someone")
+    response = post(client, "/passkeys/register", json={
+        "password": PASSWORD, "credential": SoftAuthenticator(str(alice).encode()).create(options)})
+    assert response.status_code == 429
+    assert stored_passkeys(app, alice) == []
+
+
+def test_a_registration_challenge_lasts_a_minute(app, client, alice, monkeypatch):
+    sign_in_as(client, alice)
+    options = post(client, "/passkeys/register/options", data={"password": PASSWORD}).get_json()
+    assert options["timeout"] == passkeys.REGISTRATION_LIFETIME * 1000 == 60000
+    real_time = passkeys.time.time
+    monkeypatch.setattr(passkeys.time, "time", lambda: real_time() + passkeys.REGISTRATION_LIFETIME + 1)
+    response = post(client, "/passkeys/register", json={
+        "password": PASSWORD, "credential": SoftAuthenticator(str(alice).encode()).create(options)})
+    assert response.get_json()["error"] == passkeys.CHALLENGE_EXPIRED
+
+
+# --- the dependency -------------------------------------------------------------------
+
+def test_webauthn_is_pinned_below_the_next_major_version_in_both_places():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "pyproject.toml"), "rb") as handle:
+        dependencies = tomllib.load(handle)["project"]["dependencies"]
+    with open(os.path.join(root, "requirements.txt")) as handle:
+        requirements = [line.strip() for line in handle]
+    assert [line for line in dependencies if line.startswith("webauthn")] == ["webauthn>=2.0,<4"]
+    assert [line for line in requirements if line.startswith("webauthn")] == ["webauthn>=2.0,<4"]
+    assert 2 <= int(importlib.metadata.version("webauthn").split(".")[0]) < 4

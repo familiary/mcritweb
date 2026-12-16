@@ -71,12 +71,13 @@ rather than reconstructing it from the commit log at release time.
   on a phone signs in from any computer through the QR code the browser shows ("Use a phone (QR
   code)"; Bluetooth on). A passkey is another way in, not instead of the password: every account
   keeps its password, and a passkey sign-in ends as a password login does, so the login throttle,
-  "sign out everywhere" and a password change end its sessions too. Browsers offer passkeys only
-  over HTTPS and on a domain name, so they are off until `PASSKEY_ORIGIN` names the address users
-  reach the instance at, such as `PASSKEY_ORIGIN = "https://mcrit.example.org"` in
-  `instance/config.py`. **Upgrading:** a new dependency, `webauthn`, so run
-  `pip install -r requirements.txt`; the database gains `passkey` and `webauthn_challenge` tables on
-  first start, through an idempotent migration.
+  "sign out everywhere" and a password change end its sessions too; a password change keeps the
+  passkeys, up to 20 per account, and says how many there are. Browsers offer passkeys only over
+  HTTPS and on a domain name, so they are off until `PASSKEY_ORIGIN` names the address users reach
+  the instance at, such as `PASSKEY_ORIGIN = "https://mcrit.example.org"` in `instance/config.py`.
+  **Upgrading:** a new dependency, `webauthn`, so run `pip install -r requirements.txt`; the
+  database gains `passkey` and `webauthn_challenge` tables on first start, through an idempotent
+  migration.
 
 ### Changed
 

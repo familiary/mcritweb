@@ -344,3 +344,12 @@ def test_without_autofill_for_passkeys_only_the_buttons_ask(browser, app, live_s
     with page.expect_navigation(url=f"{live_server}/"):
         page.click("#passkey-sign-in button:not([data-hint])")
     assert page.errors == []
+
+
+def test_the_link_after_a_password_change_opens_the_passkeys_tab(browser, app, live_server, user_id):
+    page = new_page(browser, app, user_id, authenticator=False)
+    page.goto(f"{live_server}/settings#passkeys")
+    page.wait_for_selector("#pills-passkeys", state="visible")
+    assert page.get_attribute("#pills-passkeys-tab", "aria-selected") == "true"
+    assert not page.is_visible("#pills-info")
+    assert page.errors == []

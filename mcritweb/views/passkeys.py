@@ -1,10 +1,13 @@
 """Passkeys: another way to sign in to an account, beside its password (#391).
 
-The password stays. Every account keeps one, an admin can still reset it, and a session
-stays tied to it through `password_mark()`, so a passkey sign-in ends exactly as a password
-login does (`authentication.start_session`) and "sign out everywhere" and a password change
-end its sessions too. The `webauthn` library checks the browser's answers; this module keeps
-the challenges and the stored keys.
+The password stays. Every account keeps one, and a session stays tied to it through
+`password_mark()`, so a passkey sign-in ends exactly as a password login does
+(`authentication.start_session`) and "sign out everywhere" and a password change end its
+sessions too. The passkeys themselves outlast a password change, which therefore tells the
+account how many it has, to review. Adding one asks for the current password twice, with
+the options and with the answer, so that a copy of a session cookie cannot finish a
+registration its owner started. The `webauthn` library checks the browser's answers; this
+module keeps the challenges and the stored keys, and bounds both.
 
 Each ceremony is two POSTs. The first answers the options for `navigator.credentials`, and
 keeps their challenge in the database, with its purpose, its account and when it expires,
@@ -63,8 +66,20 @@ bp = Blueprint('passkeys', __name__, url_prefix='/passkeys')
 REGISTRATION_CHALLENGE = 'passkey_registration'
 SIGN_IN_CHALLENGE = 'passkey_sign_in'
 
-#: Seconds a challenge is good for, and what the browser is told to wait at most.
+#: Seconds a sign-in challenge is good for, and what the browser is told to wait at most.
 CHALLENGE_LIFETIME = 120
+
+#: The same for adding a passkey, which follows straight on typing the password.
+REGISTRATION_LIFETIME = 60
+
+#: The most a passkey request may carry. An answer is a few KB; one with a post-quantum key
+#: still well under this.
+MAX_REQUEST_BYTES = 64 * 1024
+
+#: WebAuthn's own bound on a credential id, and one on a public key generous enough for
+#: post-quantum ones (an ML-DSA-87 key is under 3 KB).
+MAX_CREDENTIAL_ID_BYTES = 1023
+MAX_PUBLIC_KEY_BYTES = 16 * 1024
 
 #: The most challenges a browser holds for one ceremony: the login page's autofill request
 #: and a button's, and one to spare. Handing out another ends the oldest.
@@ -76,6 +91,31 @@ SIGN_IN_FAILED = 'Signing in with this passkey did not work. Sign in with your p
 CHALLENGE_EXPIRED = 'The passkey request has expired. Please try again.'
 NOT_ADDED = 'The passkey could not be verified. No passkey was added.'
 WRONG_PASSWORD = 'Incorrect password. No passkey was added.'
+TOO_MANY_PASSKEYS = f'An account can have at most {db.MAX_PASSKEYS} passkeys. Remove one before adding another.'
+TOO_LARGE = 'The request is too large.'
+
+
+@bp.before_request
+def _bounded_body():
+    """Refuse a body over MAX_REQUEST_BYTES before anything reads it, from its declared
+    length; a chunked one declares none, and no browser sends these that way. (Flask's
+    per-request `request.max_content_length` would do it while reading, but only from 3.1,
+    and requirements.txt allows 3.0.) The CSRF check before this reads no body for the
+    routes posted to from passkeys.js (`CsrfProtect.header_only`)."""
+    if request.method != 'POST':
+        return None
+    length = request.content_length
+    if length is None and 'chunked' in request.headers.get('Transfer-Encoding', '').lower():
+        return _refused(TOO_LARGE, 413)
+    if length is not None and length > MAX_REQUEST_BYTES:
+        return _refused(TOO_LARGE, 413)
+    return None
+
+
+def _for_log(error):
+    """An exception as one bounded line for the log. py_webauthn's messages quote what the
+    browser sent, an origin for one, which whoever sends it chooses, newlines included."""
+    return f"{type(error).__name__} {repr(error)[:200]}"
 
 
 def _relying_party():
@@ -92,12 +132,12 @@ def _pending(key):
     return [challenge for challenge in pending if isinstance(challenge, str)] if isinstance(pending, list) else []
 
 
-def _keep_challenge(key, challenge, user_id=None):
-    """Hand out `challenge` for the ceremony under `key`, to this browser and, for a
-    registration, `user_id`."""
+def _keep_challenge(key, challenge, lifetime, user_id=None):
+    """Hand out `challenge` for the ceremony under `key`, for `lifetime` seconds, to this
+    browser and, for a registration, `user_id`."""
     now = int(time.time())
     challenge = bytes_to_base64url(challenge)
-    db.add_webauthn_challenge(challenge, key, user_id, now + CHALLENGE_LIFETIME, now)
+    db.add_webauthn_challenge(challenge, key, user_id, request.remote_addr, now + lifetime, now)
     pending = _pending(key) + [challenge]
     if len(pending) > PENDING_CHALLENGES:
         db.drop_webauthn_challenges(pending[:-PENDING_CHALLENGES])
@@ -197,6 +237,20 @@ def _answer():
     return credential, body
 
 
+def _password_refused(user_info, password):
+    """The answer to a wrong or missing current password, or to a caller who has spent
+    their attempts, or None if the password is right. Metered as a login is."""
+    if _throttled(user_info.username):
+        return _refused(TOO_MANY_ATTEMPTS, 429)
+    # an empty password is a wrong one, as at /login, whatever the account holds
+    if not isinstance(password, str) or not password:
+        db.record_failed_login(request.remote_addr, user_info.username)
+        return _refused(WRONG_PASSWORD)
+    if not _password_checks_out(user_info, password):
+        return _refused(WRONG_PASSWORD)
+    return None
+
+
 def _user_handle(user_id):
     """The user handle a passkey of this account carries: its id, which says nothing
     about the person."""
@@ -212,21 +266,17 @@ def registration_options():
     _origin, rp_id = _relying_party()
     user_info = g.user
     _drop_challenges(REGISTRATION_CHALLENGE)
-    if _throttled(user_info.username):
-        return _refused(TOO_MANY_ATTEMPTS, 429)
-    password = request.form.get('password', '')
-    # an empty password is a wrong one, as at /login, whatever the account holds
-    if not password:
-        db.record_failed_login(request.remote_addr, user_info.username)
-        return _refused(WRONG_PASSWORD)
-    if not _password_checks_out(user_info, password):
-        return _refused(WRONG_PASSWORD)
+    if db.count_passkeys(user_info.user_id) >= db.MAX_PASSKEYS:
+        return _refused(TOO_MANY_PASSKEYS)
+    refused = _password_refused(user_info, request.form.get('password', ''))
+    if refused:
+        return refused
     options = generate_registration_options(
         rp_id=rp_id,
         rp_name='MCRITweb',
         user_name=user_info.username,
         user_id=_user_handle(user_info.user_id),
-        timeout=CHALLENGE_LIFETIME * 1000,
+        timeout=REGISTRATION_LIFETIME * 1000,
         # discoverable, so that signing in needs no username. No authenticator attachment:
         # "platform" would leave out a phone reached through a QR code, and a security key
         authenticator_selection=AuthenticatorSelectionCriteria(
@@ -237,18 +287,24 @@ def registration_options():
         # no supported_pub_key_algs, here or in register(): the library's defaults are the
         # algorithms it can verify, newer ones first, so a new one is offered once it can
     )
-    _keep_challenge(REGISTRATION_CHALLENGE, options.challenge, user_info.user_id)
+    _keep_challenge(REGISTRATION_CHALLENGE, options.challenge, REGISTRATION_LIFETIME, user_info.user_id)
     return _options(options)
 
 
 @bp.route('/register', methods=('POST',))
 @login_required
 def register():
+    """Finish adding a passkey. The current password comes again with the answer: the
+    challenge alone is named in the session cookie, and a copy of the cookie must not be
+    able to answer it with a passkey of its own while the owner is at the prompt."""
     origin, rp_id = _relying_party()
     credential, body = _answer()
     challenge = _take_challenge(REGISTRATION_CHALLENGE, credential, g.user.user_id)
     if challenge is None:
         return _refused(CHALLENGE_EXPIRED if credential else NOT_ADDED)
+    refused = _password_refused(g.user, body.get('password'))
+    if refused:
+        return refused
     try:
         verified = verify_registration_response(
             credential=credential,
@@ -260,14 +316,20 @@ def register():
     # the answer is the browser's to write, and the library raises more than its own
     # exceptions on one it cannot read; whatever it is, no passkey is added
     except Exception as error:
-        current_app.logger.info("passkey registration for user %s refused: %s", g.user.user_id, error)
+        current_app.logger.info("passkey registration for user %s refused: %s", g.user.user_id, _for_log(error))
+        return _refused(NOT_ADDED)
+    if len(verified.credential_id) > MAX_CREDENTIAL_ID_BYTES or len(verified.credential_public_key) > MAX_PUBLIC_KEY_BYTES:
+        current_app.logger.info("passkey registration for user %s refused: id of %d bytes, key of %d", g.user.user_id,
+                                len(verified.credential_id), len(verified.credential_public_key))
         return _refused(NOT_ADDED)
     name = db.passkey_name(body.get('name'))
     try:
-        db.add_passkey(g.user.user_id, bytes_to_base64url(verified.credential_id), verified.credential_public_key,
-                       verified.sign_count, name, _transports(credential))
+        added = db.add_passkey(g.user.user_id, bytes_to_base64url(verified.credential_id),
+                               verified.credential_public_key, verified.sign_count, name, _transports(credential))
     except sqlite3.IntegrityError:
         return _refused('This passkey is registered already.')
+    if not added:
+        return _refused(TOO_MANY_PASSKEYS)
     flash(f'Passkey "{name}" added. You can sign in with it from now on.', category='success')
     return jsonify(redirect=url_for('authentication.settings'))
 
@@ -275,6 +337,10 @@ def register():
 @bp.route('/sign_in/options', methods=('POST',))
 def sign_in_options():
     _origin, rp_id = _relying_party()
+    # every request for options writes a challenge; an address that has spent its login
+    # attempts gets no more of either
+    if _throttled():
+        return _refused(TOO_MANY_ATTEMPTS, 429)
     # no list of credentials: the passkeys are discoverable, and the browser offers the
     # ones it holds for this site, and a phone through a QR code, so the page needs no
     # username and learns none
@@ -283,7 +349,7 @@ def sign_in_options():
         timeout=CHALLENGE_LIFETIME * 1000,
         user_verification=UserVerificationRequirement.REQUIRED,
     )
-    _keep_challenge(SIGN_IN_CHALLENGE, options.challenge)
+    _keep_challenge(SIGN_IN_CHALLENGE, options.challenge, CHALLENGE_LIFETIME)
     return _options(options)
 
 
@@ -324,7 +390,7 @@ def sign_in():
             reason = None
         # as in register(): an answer the library cannot read is a failed sign-in too
         except Exception as error:
-            reason = str(error)
+            reason = _for_log(error)
     if verified is None:
         username = user_info.username if user_info is not None else ""
         db.record_failed_login(request.remote_addr, username)

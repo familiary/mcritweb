@@ -2,6 +2,7 @@ import datetime
 import ipaddress
 import mimetypes
 import os
+import re
 import secrets
 from urllib.parse import urlsplit
 
@@ -91,7 +92,11 @@ def _passkey_origin(configured, logger):
     A browser offers passkeys only to a page served over HTTPS, or from localhost, and
     only for a domain name: the relying party id is the origin's host, and an IP address
     cannot be one. The value is checked against every passkey response, so it has to be
-    exactly scheme, host and, if not the default, port - `https://mcrit.example.org`.
+    exactly scheme, host and, if not the default, port - `https://mcrit.example.org`; a
+    default port written out (`:443`) is dropped, as the browser drops it from the origin.
+    The host has to be written as the browser's address bar has it, in ASCII (punycode for
+    an international name), with no trailing dot, and not as one of the numeric forms a
+    browser also reads as an IP address, such as `2130706433` for 127.0.0.1.
     """
     if configured in (None, ""):
         return None
@@ -106,16 +111,35 @@ def _passkey_origin(configured, logger):
         problem = "is not an origin, like https://mcrit.example.org"
     elif not (parts.scheme == "https" or (parts.scheme == "http" and host == "localhost")):
         problem = "is not served over HTTPS"
-    else:
-        try:
-            ipaddress.ip_address(host)
-            problem = "names an IP address rather than a domain name"
-        except ValueError:
-            pass
+    elif _is_ip_address(host):
+        problem = "names an IP address rather than a domain name"
+    elif not _DOMAIN_NAME.fullmatch(host):
+        problem = "does not name its host as a domain name, like mcrit.example.org"
     if problem:
         logger.warning("PASSKEY_ORIGIN=%r %s; passkeys are switched off", configured, problem)
         return None
+    if port == _DEFAULT_PORTS[parts.scheme]:
+        port = None
     return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
+
+
+#: A domain name as an origin carries it: ASCII labels of letters, digits and hyphens, none
+#: empty, so no trailing dot.
+_DOMAIN_NAME = re.compile(r"(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*")
+
+_DEFAULT_PORTS = {"https": 443, "http": 80}
+
+
+def _is_ip_address(host):
+    """True for an IP address in any form a browser reads as one: the dotted quad and IPv6,
+    and the shorthands, decimal, octal and hexadecimal (`127.1`, `2130706433`, `0x7f.1`),
+    which all end in a label that is a number - which no domain name does."""
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return True
+    except ValueError:
+        pass
+    return re.fullmatch(r"(0x[0-9a-f]*|[0-9]+)", host.rsplit(".", 1)[-1]) is not None
 
 
 #: What RESULT_CACHE_MAX_BYTES and RESULT_CACHE_MAX_FILES fall back to when the
@@ -383,6 +407,10 @@ def create_app(test_config=None, instance_path=None):
     # a token looked for in the form would have the whole upload parsed before
     # analyze.query could refuse one over the caller's cap. See mcritweb/csrf.py.
     csrf.header_only(analyze.query)
+    # passkeys.js sends its token as a header, and a body is refused over its size before
+    # these read it; a token looked for in the form would parse the body first
+    for view in (passkeys.registration_options, passkeys.register, passkeys.sign_in_options, passkeys.sign_in):
+        csrf.header_only(view)
 
     db.init_app(app)
     db.migrate(app)

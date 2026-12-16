@@ -2,6 +2,7 @@ import json
 import sqlite3
 
 from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
+from markupsafe import Markup
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
@@ -102,6 +103,13 @@ def change_password():
         user_info.apitoken = generate_apitoken()
         user_info.saveToDb()
         flash('Password successfully changed. Your API token was replaced too; anything using the old one has to be updated.', category='success')
+        # the passkeys stay, being the account's other way in: a password changed because it
+        # leaked leaves any passkey added with it, so say they are there
+        passkey_count = db.count_passkeys(user_info.user_id) if current_app.config.get('PASSKEY_ORIGIN') else 0
+        if passkey_count:
+            flash(Markup('{} can still sign in to this account. <a href="{}">Review them under Passkeys</a>.').format(
+                '1 passkey' if passkey_count == 1 else f'{passkey_count} passkeys',
+                url_for('authentication.settings', _anchor='passkeys')), category='warning')
         return redirect(url_for('index'))
     flash(error_msg, category='error')
     return redirect(url_for('authentication.settings'))
