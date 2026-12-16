@@ -174,7 +174,7 @@ def test_a_wrong_password_deletes_nothing(app, carol):
 
     response = delete_account(owner, password="not the password")
 
-    assert response.status_code == 302 and response.headers["Location"].endswith("/settings")
+    assert response.status_code == 302 and response.headers["Location"].split("?")[0].endswith("/settings")
     assert flashes(owner) == ["Incorrect password. Your account was not deleted."]
     assert account_rows(app, carol) == {"user": [(carol,)], "user_filters": [(carol,)],
                                         "user_column_settings": [(carol,)]}
@@ -200,7 +200,7 @@ def test_the_guesses_spend_the_same_budget_as_logins(app, carol):
     response = delete_account(owner)
 
     assert flashes(owner)[-1] == "Too many failed attempts from this address. Please wait a few minutes and try again."
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert account_rows(app, carol)["user"] == [(carol,)]
     # and /login, from the same address, is refused as well
     page = app.test_client().post("/login", data={"username": "carol", "inputPassword": PASSWORD},
@@ -287,7 +287,7 @@ def test_the_first_account_cannot_delete_itself(app, boss, carol):
 
     response = delete_account(owner, password="password")
 
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert flashes(owner) == ["This account cannot be deleted: it is the first one registered here, "
                               "which stays an administrator so that the instance always has one."]
     assert _rows(app, "SELECT role FROM user WHERE id = ?", (boss,)) == [("admin",)]
@@ -317,7 +317,7 @@ def test_the_only_admin_cannot_delete_itself(app, boss):
 
     response = delete_account(owner)
 
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert flashes(owner) == ["This account cannot be deleted: it is the only administrator, and the "
                               "instance needs one. Make another account an administrator first."]
     assert account_rows(app, user_id) == {"user": [(user_id,)], "user_filters": [(user_id,)],
@@ -436,7 +436,7 @@ def test_the_only_account_left_cannot_delete_itself(app, boss):
     assert "It is the only account left" in owner.get("/settings").get_data(as_text=True)
     response = delete_account(owner)
 
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert flashes(owner) == ["This account cannot be deleted: it is the only account left, and the next "
                               "registration would make whoever sends it an administrator."]
     assert account_rows(app, user_id)["user"] == [(user_id,)]
@@ -463,7 +463,7 @@ def test_the_deletion_asks_again_once_the_password_is_checked(app, boss, monkeyp
     monkeypatch.setattr(auth, "check_password_hash", the_other_admin_goes_meanwhile)
     response = delete_account(owner)
 
-    assert response.headers["Location"].endswith("/settings")
+    assert response.headers["Location"].split("?")[0].endswith("/settings")
     assert flashes(owner) == [auth.LAST_ADMIN_KEPT]
     assert _rows(app, "SELECT id FROM user WHERE role = 'admin'") == [(user_id,)]
     assert is_logged_in(owner)

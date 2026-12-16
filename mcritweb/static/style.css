@@ -558,3 +558,14 @@ span[data-hint]:not(.score-swatch) {
 .status-message .btn-close {
   margin: 0 0 0 auto;
 }
+
+/* a tab list stays one row and scrolls sideways on a narrow screen instead of wrapping
+   into a block of pills; tab_scroll.js keeps the shown tab in view (#386) */
+.nav-pills[role=tablist] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  justify-content: safe center !important;
+}
+.nav-pills[role=tablist] > .nav-item {
+  flex: none;
+}

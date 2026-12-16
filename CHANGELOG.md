@@ -68,6 +68,8 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- The tab lists on the users, settings, report and matrix pages carry an accessible name, and on a
+  narrow screen they stay one row that scrolls sideways, keeping the active tab in view (#386).
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).
@@ -143,6 +145,11 @@ rather than reconstructing it from the commit log at release time.
 
 ### Fixed
 
+- Saving the default filters, the column settings or the theme, resetting the columns, or a refused
+  username, password or account deletion, returns to its own tab of the settings page, which
+  opens the tab named by `?tab=` (#386).
+- The unused `table/tabs.html` macros, which marked every default tab `aria-selected`, and their
+  imports are gone (#386).
 - The result of an upload job whose sample is gone (or whose result lacks it) opens the samples
   list with a note instead of failing with a server error (#321).
 - `whenReady` called after `DOMContentLoaded`, as by a script `live_search.js` runs in the content

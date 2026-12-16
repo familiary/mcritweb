@@ -76,7 +76,7 @@ def change_username():
     flash(error_msg, category='error')
     # settings.html needs a context this view does not assemble - let the settings
     # view build it, so the flash is the only thing this one has to carry over
-    return redirect(url_for('authentication.settings'))
+    return redirect(url_for('authentication.settings', tab='username'))
 
 
 @bp.route('/change_password' , methods=('POST',))
@@ -104,7 +104,7 @@ def change_password():
         flash('Password successfully changed. Your API token was replaced too; anything using the old one has to be updated.', category='success')
         return redirect(url_for('index'))
     flash(error_msg, category='error')
-    return redirect(url_for('authentication.settings'))
+    return redirect(url_for('authentication.settings', tab='password'))
 
 
 @bp.route('/change_default_filter' , methods=('POST',))
@@ -143,7 +143,7 @@ def change_default_filter():
     user_filters = UserFilters.fromDict(user_id, filter_values)
     user_filters.saveToDb()
     flash('Default filters successfully changed', category='success')
-    return redirect(url_for('authentication.settings'))
+    return redirect(url_for('authentication.settings', tab='default-filter'))
 
 
 @bp.route('/change_theme', methods=('POST',))
@@ -152,13 +152,13 @@ def change_theme():
     theme = request.form.get('theme')
     if theme not in THEMES:
         flash('Unknown theme requested', category='error')
-        return redirect(url_for('authentication.settings'))
+        return redirect(url_for('authentication.settings', tab='theme'))
     # login_required has settled that g.user holds this session's row
     user_info = g.user
     user_info.theme = theme
     user_info.saveToDb()
     flash('Theme changed', category='success')
-    return redirect(url_for('authentication.settings'))
+    return redirect(url_for('authentication.settings', tab='theme'))
 
 @bp.route('/change_column_settings' , methods=('GET', 'POST'))
 @login_required
@@ -187,7 +187,7 @@ def change_column_settings():
             flash(f'Error processing column settings {str(e)}.', category='error')
 
     # For GET request, redirect to the sortable config page
-    return redirect(url_for('authentication.settings'))
+    return redirect(url_for('authentication.settings', tab='column-settings'))
 
 @bp.route('/reset_column_settings', methods=('POST',))
 @login_required
@@ -205,7 +205,7 @@ def reset_column_settings():
     except Exception as e:
         flash(f'Error resetting column settings: {str(e)}', category='error')
     
-    return redirect(url_for('authentication.settings'))
+    return redirect(url_for('authentication.settings', tab='column-settings'))
 
 @bp.route('/regenerate_apitoken', methods=('POST',))
 @login_required
