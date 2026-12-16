@@ -38,6 +38,9 @@ class _MatchTableAudit(HTMLParser):
     `unclosed` lists the `<i>` elements a cell opened and did not close before the cell
     ended. The icons in these cells are empty `<i>` elements, so one left open swallows
     whatever the cell says after it.
+
+    `handlers` lists every inline event handler attribute (`onclick=` and the like) on
+    any element of the table, as `tag on...`.
     """
 
     def __init__(self):
@@ -50,8 +53,9 @@ class _MatchTableAudit(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
         if tag == "table":
-            self._open.append({"match_rows": 0, "th": 0, "td": 0, "columns": 0, "headers": [], "unclosed": []})
+            self._open.append({"match_rows": 0, "th": 0, "td": 0, "columns": 0, "headers": [], "unclosed": [], "handlers": []})
         elif self._open:
+            self._open[-1]["handlers"].extend(f"{tag} {name}" for name in attributes if name.lower().startswith("on"))
             table = self._open[-1]
             if tag == "tr" and "background-color" in (attributes.get("style") or ""):
                 # every match row carries its score colour; the surrounding widget
@@ -311,6 +315,20 @@ def test_no_icon_in_a_match_header_is_left_open(client, as_role):
     for context, response in every_view(client):
         for table in match_tables(response.get_data(as_text=True)):
             assert "th" not in table["unclosed"], f"{context} leaves an <i> open in a header cell"
+
+
+def test_no_match_table_carries_an_inline_event_handler(client, as_role):
+    """The page's CSP is going to forbid inline handlers (`script-src-attr 'none'`), so
+    a header sorts through a plain link, not an `onclick` on the cell. No match table
+    has a handler anywhere, and the function table of every view has its sort links."""
+    as_role("visitor")
+    for context, response in every_view(client):
+        page = response.get_data(as_text=True)
+        for table in match_tables(page):
+            assert not table["handlers"], f"{context} has inline handlers in a match table: {table['handlers']}"
+        assert 'class="sort-link" href=' in page.partition('id="function-matches"')[2], (
+            f"{context} has no sort link on its function table"
+        )
 
 
 def test_a_sorted_function_table_is_sorted_across_its_pages(client, as_role):
