@@ -314,7 +314,9 @@ def test_each_job_category_says_what_it_is_missing(client, as_role, app, every_k
     `not in page` on its own.
     """
     app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: every_kind_of_job
-    as_role("visitor")
+    # a contributor, who gets every message whole: a visitor's leaves out the "click here"
+    # of a link it cannot follow (#433), which testVisitorDropOverlay checks
+    as_role("contributor")
 
     response = client.get(f"/data/jobs?active={category}")
     page = response.get_data(as_text=True)
