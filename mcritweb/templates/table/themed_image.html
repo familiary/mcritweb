@@ -4,6 +4,8 @@
    light file is ever fetched. Import it `with context`: the query is a context variable. #}
 {% macro themed_img(src, dark_src) -%}
 <picture>
+  {#- forced colours with a dark palette get the dark file whatever the theme (#379); this comes first, the first matching <source> wins -#}
+  <source srcset="{{ dark_src }}" media="(forced-colors: active) and (prefers-color-scheme: dark)">
   {%- if theme_dark_media %}<source srcset="{{ dark_src }}" media="{{ theme_dark_media }}">{% endif %}
   <img src="{{ src }}"{{ kwargs|xmlattr }}>
 </picture>

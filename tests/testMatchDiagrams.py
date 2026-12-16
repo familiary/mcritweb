@@ -440,7 +440,7 @@ def test_a_filename_the_app_never_wrote_is_not_parsed(filename):
 
 #: The <img> the four result templates build through templates/match_diagram.html,
 #: inside the <picture> that may offer the dark variant of it first (#70).
-DIAGRAM_IMG_RE = re.compile(r'<div class="mcrit-diagram">\s*<picture>\s*(?:<source [^>]*>\s*)?(<img [^>]*>)')
+DIAGRAM_IMG_RE = re.compile(r'<div class="mcrit-diagram">\s*<picture>\s*(?:<source [^>]*>\s*)*(<img [^>]*>)')
 
 
 def diagram_img(response):

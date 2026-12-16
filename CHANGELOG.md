@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- In forced-colours mode (Windows high contrast) the navbar toggler and accordion chevrons are
+  drawn in `ButtonText` again, the loading spinner keeps its open ring, tooltips have a border, the
+  "Show Loop Boundaries" label keeps its colour, and a dark forced palette gets the dark logos
+  and diagrams whatever the account's theme (#379).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

@@ -372,6 +372,7 @@ form.form-inline input {
   position: absolute;
   padding: 3px;
   background-color: var(--cfg-tooltip-bg);
+  border: 1px solid transparent;
   border-radius: 10px;
   box-shadow: var(--cfg-tooltip-shadow);
   pointer-events: none;
@@ -557,4 +558,42 @@ span[data-hint]:not(.score-swatch) {
 }
 .status-message .btn-close {
   margin: 0 0 0 auto;
+}
+
+/* Forced colours (Windows high contrast) drop background images and repaint transparent borders
+   (#379). The two chevron/hamburger icons become masks painted in ButtonText, the spinner keeps
+   its open ring, and the loop legend label keeps the colours the graph shows. */
+@media (forced-colors: active) {
+  .navbar-toggler-icon,
+  .accordion-button::after {
+    background-image: none !important;
+    /* the dark theme inverts the SVG with a filter, which would turn ButtonText into its
+       opposite */
+    filter: none !important;
+    background-color: ButtonText;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: 100%;
+    mask-size: 100%;
+  }
+  .navbar-toggler-icon {
+    -webkit-mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='%23000' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+    mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='%23000' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+  }
+  .accordion-button::after {
+    -webkit-mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23000'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+    mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23000'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+  }
+  .spinner-border {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    border-right-color: transparent;
+  }
+  /* its text keeps the theme's colour too: the forced one could be white on the light fill */
+  .loop-boundary-label {
+    forced-color-adjust: none;
+    color: var(--text-strong);
+  }
 }
