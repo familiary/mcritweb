@@ -89,7 +89,16 @@ def subset(css, icons):
         if glyphs and not any(glyph in icons for glyph in glyphs):
             continue
         kept.append(f"{selector.rstrip()} {{{body}}}")
-    return point_at_subset_fonts("\n".join(kept) + tail)
+    return in_vendor_layer(point_at_subset_fonts("\n".join(kept) + tail))
+
+
+def in_vendor_layer(css):
+    """`css` in the cascade layer `vendor`, after its licence (issue #377): the project's
+    own stylesheets are in no layer, and so outrank every rule of Font Awesome's whatever
+    its specificity."""
+    licence = re.match(r"\s*/\*!.*?\*/\n?", css, re.S)
+    head = licence.group(0) if licence else ""
+    return f"{head}@layer vendor {{\n{css[len(head):].strip(chr(10))}\n}}\n"
 
 
 def point_at_subset_fonts(css):

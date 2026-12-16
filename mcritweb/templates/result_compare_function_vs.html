@@ -23,7 +23,7 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
           {% if match_result.match_is_library %}<span class="badge bg-success" title="Function B belongs to a library sample">Library</span>{% endif %}
         </h2>
     </div>
-<div style="float:right">
+<div class="float-end">
   {{ api_usage_button("apiUsageModal") }}
   <a class="btn btn-outline-dark btn-sm" href="#function_xcfg" role="button" aria-label="Go to the control flow graphs" title="Go to the control flow graphs"><i class="fa-solid fa-diagram-project"></i></a>
 </div>
@@ -175,33 +175,33 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
 
 
 
-    <div id="xcfg_top" style="min-height: 90px;">
+    <div id="xcfg_top" class="cfg-toolbar-duo">
         <span><h2 class="h3" id="function_xcfg">Function CFGs</h2></span>
-        <span style="float:right"><a href="#top">go to top</a></span>
-        <div class="d-flex flex-wrap align-items-center" style="gap: 4px 12px;">
+        <span class="float-end"><a href="#top">go to top</a></span>
+        <div class="d-flex flex-wrap align-items-center cfg-view-options">
           <span>
-            <label style="margin:3px; padding:3px;"><input type="radio" name="viewMode" value="side-by-side" id="viewSideBySide" checked> Side by side</label>
-            <label style="margin:3px; padding:3px;"><input type="radio" name="viewMode" value="combined" id="viewCombined" disabled title="Available once both graphs are rendered"> Combined</label>
+            <label class="cfg-option"><input type="radio" name="viewMode" value="side-by-side" id="viewSideBySide" checked> Side by side</label>
+            <label class="cfg-option"><input type="radio" name="viewMode" value="combined" id="viewCombined" disabled title="Available once both graphs are rendered"> Combined</label>
           </span>
-          <label style="margin:3px; padding:3px;" title="Pan and zoom both graphs together"><input style="margin:3px;" type="checkbox" id="syncGraphs" checked> Sync graphs</label>
-          <input style="margin:3px;" type="button" id="resetView" value="Reset view" title="Fit each graph to its pane again, at its own scale. Both graphs are fitted independently, so panning and zooming preserves whatever offset they started with - this puts them back."/>
+          <label class="cfg-option" title="Pan and zoom both graphs together"><input class="cfg-control" type="checkbox" id="syncGraphs" checked> Sync graphs</label>
+          <input class="cfg-control" type="button" id="resetView" value="Reset view" title="Fit each graph to its pane again, at its own scale. Both graphs are fitted independently, so panning and zooming preserves whatever offset they started with - this puts them back."/>
           <span>
-            <input style="margin:3px;" type="button" id="showCycles" value="Show Cycles"/>
-            <input style="margin:3px;" type="button" id="showLoops" value="Show Loops"/>
-            <label style="margin:3px; background-color:var(--cfg-loop-label); padding:1px"><input style="margin:3px;" type="checkbox" id="loopBgFill" value="loopBgFill" checked>Show Loop Boundaries</label>
-            <!-- <label style=" margin:3px; padding: 3px;"><input style=" margin: 3px;" type="checkbox" id="enableNodeDrag" value="enableNodeDrag">Enable Node Dragging</label> -->
-            <label style="margin:3px; padding:3px;"><input style="margin:3px;" type="checkbox" id="enableTooltip" value="enableTooltip">Enable Tooltip</label>
+            <input class="cfg-control" type="button" id="showCycles" value="Show Cycles"/>
+            <input class="cfg-control" type="button" id="showLoops" value="Show Loops"/>
+            <label class="cfg-loop-option"><input class="cfg-control" type="checkbox" id="loopBgFill" value="loopBgFill" checked>Show Loop Boundaries</label>
+            <!-- <label class="cfg-option"><input class="cfg-control" type="checkbox" id="enableNodeDrag" value="enableNodeDrag">Enable Node Dragging</label> -->
+            <label class="cfg-option"><input class="cfg-control" type="checkbox" id="enableTooltip" value="enableTooltip">Enable Tooltip</label>
           </span>
         </div>
         <div class="mb-1">{{ cfg_legend(combined=True) }}</div>
-        <div style="font-size: 0.85em; color: var(--text-muted);">Hover a block to outline its matches, click to centre the other graph on the first match. In the combined view, hovering a block that differs shows B's code.</div>
+        <div class="font-size-85 text-muted">Hover a block to outline its matches, click to centre the other graph on the first match. In the combined view, hovering a block that differs shows B's code.</div>
         {# main_duo.js says here when a panel's loop analysis was skipped; empty, they take no space #}
         <div id="loopAnalysisNote_a" role="status"></div>
         <div id="loopAnalysisNote_b" role="status"></div>
     </div>
-    <div id="viewer_error" role="alert" hidden style="margin: 20px; color: var(--text-danger);">Part of the graph viewer could not be loaded. Reload the page to try again.</div>
+    <div id="viewer_error" role="alert" hidden class="cfg-message cfg-error">Part of the graph viewer could not be loaded. Reload the page to try again.</div>
     {% if cfg_deferred %}
-    <div id="cfgDeferred" style="margin: 20px;">
+    <div id="cfgDeferred" class="cfg-message">
         <p>These functions have {{ entry_a.num_blocks }} and {{ entry_b.num_blocks }} blocks. At this size their graphs show each function's shape more than its detail, and laying them out takes a while, so they are drawn only when asked.</p>
         <button type="button" class="btn btn-primary" id="drawGraphs">Draw the graphs</button>
     </div>
@@ -211,7 +211,7 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
             <div id="tooltip_a" class="hidden">
             <p><span id="value_a"></span></p>
             </div>
-            <div id="loading_a" class="hidden" style="margin-left: 20px; margin-top:400px; font-size: x-large; color:var(--text-progress); ">
+            <div id="loading_a" class="hidden cfg-note">
             Loading. Please Wait!
             </div>
             <svg id="graphContainer_a" data-layout-worker="{{ url_for('static', filename='trace_CFG/layout_worker.js') }}">
@@ -222,7 +222,7 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
           <div id="tooltip_b" class="hidden">
             <p><span id="value_b"></span></p>
             </div>
-            <div id="loading_b" class="hidden" style="margin-left: 20px; margin-top:400px; font-size: x-large; color:var(--text-progress); ">
+            <div id="loading_b" class="hidden cfg-note">
             Loading. Please Wait!
             </div>
             <svg id="graphContainer_b" data-layout-worker="{{ url_for('static', filename='trace_CFG/layout_worker.js') }}">
@@ -234,10 +234,10 @@ Function: {{ function_id_a }} vs {{ function_id_b }}
         <div id="tooltip_c" class="hidden">
           <p><span id="value_c"></span></p>
         </div>
-        <div id="loading_c" class="hidden" style="margin-left: 20px; margin-top:400px; font-size: x-large; color:var(--text-progress); ">
+        <div id="loading_c" class="hidden cfg-note">
         Loading. Please Wait!
         </div>
-        <div id="combined_error" class="hidden" style="margin-left: 20px; margin-top:400px; font-size: x-large; color:var(--status-no);">
+        <div id="combined_error" class="hidden cfg-note cfg-note-failed">
         The combined graph could not be loaded.
         </div>
         <svg id="graphContainer_c" data-layout-worker="{{ url_for('static', filename='trace_CFG/layout_worker.js') }}">

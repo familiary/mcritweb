@@ -23,6 +23,11 @@ Jobs
   .count-link {
     color: var(--text-strong);
   }
+  /* under the pointer a count link turns the colour of a hovered link, which style.css's
+     a:hover gave it before that rule went into Bootstrap's layer (#377) */
+  .count-link:hover {
+    color: var(--link-hover);
+  }
   .table-bordered {
     border-collapse: collapse;
     border-style: hidden;
@@ -128,7 +133,7 @@ Jobs
       </ul>
     </div>
   </nav>
-  <form style="width:100%" method="GET">
+  <form class="w-100" method="GET">
     {# carried so searching does not silently drop the category/state you were looking at #}
     {% if active %}<input type="hidden" name="active" value="{{ active }}">{% endif %}
     {% if state %}<input type="hidden" name="state" value="{{ state }}">{% endif %}

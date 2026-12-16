@@ -45,7 +45,7 @@
 
 {% macro _half_table_base(iterable_rows, header_macro, row_macro, table_id="unknown-table") %}
 
-  <table class="table table-hover" style="width: 66%;" id="{{table_id}}">
+  <table class="table table-hover w-66" id="{{table_id}}">
     <thead class="table-light">
       {{ header_macro(**kwargs) }}
     </thead>
@@ -85,7 +85,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-          <form action="{{ url_for('explore.modifyFamily') }}" method="POST" style="width: 80%">
+          <form action="{{ url_for('explore.modifyFamily') }}" method="POST" class="w-80">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="text" class="form-control" name="family_id" id="family_id" hidden value="">
           <div class="form-group mb-3">
@@ -153,6 +153,9 @@
 
 {% macro sample_table(samples, table_id="sample-table", empty_message=None, empty_link=None) %}
   {% if samples %}
+  {# the dialog the rows' edit buttons open, so only where the rows have them: the 1 vs 1
+     picker shows two tables, and two dialogs put every id in it on the page twice #}
+  {% if kwargs.show_edit %}
 <!-- Modal -->
 <div class="modal fade" id="editSampleModal" tabindex="-1" aria-labelledby="editSampleModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg">
@@ -162,7 +165,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-          <form action="{{ url_for('explore.modifySample') }}" method="POST" style="width: 80%">
+          <form action="{{ url_for('explore.modifySample') }}" method="POST" class="w-80">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="text" class="form-control" name="sample_id" id="sample_id" hidden value="">
           <div class="form-group mb-3">
@@ -210,6 +213,7 @@
       toggle_delete_sample(deleteBox);
     });
   </script>
+  {% endif %}
   {{ _table_base(samples, sample_header, sample_row, table_id=table_id, **kwargs) }}
   {% else %}
   {{ empty_state(empty_message or "No samples available. Click here to upload your first sample", empty_link if empty_message else url_for("data.submit")) }}

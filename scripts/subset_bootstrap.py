@@ -34,6 +34,8 @@ CLASS = re.compile(r"\.(-?[_a-zA-Z][\w-]*)")
 #: what a selector may hold that does not have to be in use: `:not(...)` matches elements
 #: without the class, and an attribute selector's value is not a class
 NOT_REQUIRED = re.compile(r":not\([^)]*\)|\[[^\]]*\]")
+#: the cascade layer every vendored stylesheet is wrapped in (issue #377)
+LAYER = "@layer vendor"
 
 
 def used_names(scanned=SCANNED):
@@ -149,9 +151,18 @@ def subset(css, words, prefixes):
     return "\n".join(lines) + "\n"
 
 
+def in_vendor_layer(css):
+    """`css` in the cascade layer `vendor`, which it declares first (issue #377). This is the
+    first stylesheet base.html links, so the declaration comes before any other layer a later
+    stylesheet could name; the project's own stylesheets are in no layer, and so outrank every
+    rule of Bootstrap's whatever its specificity. The @charset and the licence stay on top."""
+    head = re.match(r'(?:@charset "[^"]*";\n)?(?:/\*!.*?\*/\n)?', css, re.S).group(0)
+    return f"{head}{LAYER};\n{LAYER}{{\n{css[len(head):]}}}\n"
+
+
 def main():
     words, prefixes = used_names()
-    css = subset(SOURCE.read_text(), words, prefixes)
+    css = in_vendor_layer(subset(SOURCE.read_text(), words, prefixes))
     TARGET.write_text(css)
     print(f"{SOURCE.stat().st_size} -> {TARGET.stat().st_size} bytes, {len(prefixes)} class prefixes built at run time")
     return 0

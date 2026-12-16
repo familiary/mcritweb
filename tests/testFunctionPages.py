@@ -15,6 +15,7 @@ comparison needs; `functions_matched` has it dropped, so a pair from there dies 
 import copy
 import json
 import logging
+import pathlib
 import re
 import unittest
 
@@ -947,7 +948,17 @@ def test_the_legend_names_what_the_graphs_use(client, as_role):
     page = client.get(f"/data/matches/function/{DIFFERENT_PAIR[0]}/{DIFFERENT_PAIR[1]}").data.decode()
     legend = re.search(r'<span class="cfg-legend".*?</div>', page, re.S).group(0)
     assert re.search(r"#[0-9a-fA-F]{3,6}\b", legend) is None, "the legend writes a colour of its own"
-    assert sorted(set(re.findall(r"var\((--cfg-[a-z0-9-]+)\)", legend))) == sorted(LIGHT_CFG_COLORS)
+    assert "style=" not in legend, "the legend paints a swatch inline again; its classes do that (#377)"
+    # each swatch's class is painted in style.css with the --cfg-* property it names
+    css = (pathlib.Path(__file__).resolve().parents[1] / "mcritweb" / "static" / "style.css").read_text()
+    named = set()
+    for swatch in sorted(set(re.findall(r'class="(?:edge-)?swatch ((?:swatch|edge)-[a-z0-9-]+)', legend))):
+        rule = re.search(r"\." + re.escape(swatch) + r"\s*\{([^}]*)\}", css)
+        assert rule, f"style.css does not paint .{swatch}"
+        names = re.findall(r"var\((--cfg-[a-z0-9-]+)\)", rule.group(1))
+        assert names == ["--cfg-" + swatch.removeprefix("swatch-")], f".{swatch} paints {names}"
+        named.update(names)
+    assert sorted(named) == sorted(LIGHT_CFG_COLORS)
 
 
 @pytest.mark.parametrize("script", ["main.js", "main_duo.js"])

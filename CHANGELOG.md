@@ -140,6 +140,17 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
+- Static styling moved out of the templates' `style` attributes into classes in `style.css` (#377):
+  478 attributes before, 40 after, each a rendered value or the hidden state a script shows. A
+  score tint sets `--tint`, which `.tinted` paints, and links in a tinted row follow the class
+  instead of matching the attribute's text; `tests/testInlineStyles.py` holds the rest to that. The
+  vendored stylesheets are in the cascade layer `vendor`, which `scripts/subset_bootstrap.py` and
+  `scripts/subset_fontawesome.py` now write, so the project's CSS outranks them without selector
+  weight; pages look as before. A sortable heading keeps its sort icon beside its label instead of
+  dropping it under the label in a tight column (SHA256, Version and Functions on the sample list
+  at 1000px). Fixed on the way, and checked by `tests/testAccessibility.py`: duplicate `id`s on the
+  settings page, the family result's filter forms and the 1 vs 1 picker (two edit-sample dialogs),
+  a stray quote in the sample page's rename form and a doubled `class` attribute on the job row.
 
 ### Fixed
 
