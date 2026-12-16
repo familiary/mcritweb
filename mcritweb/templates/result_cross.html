@@ -66,12 +66,10 @@ Results for Job: {{ job_info.job_id }}
 {% endblock %}
 {% block style %}
 
-{# this page is the only one that calls .sortable(); see issue #63. Deferred, like the
-   jQuery it extends, and so it runs after it and before Bootstrap - see base.html.
-   jquery-ui-sortable.js is jQuery UI cut down to the sortable widget and what it is built
-   on (scripts/subset_jquery_ui.py), 76 KB of the full build's 529. #}
-<link rel="stylesheet" href="{{ url_for('static', filename='jquery-ui.css') }}">
-<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='jquery-ui-sortable.js') }}"></script>
+{# SortableJS makes the sample list draggable (issue #426, replacing jQuery UI). Deferred, so
+   Sortable exists by the time whenReady runs; see issue #63. A mouse drags at once, a finger
+   only after a long press, so that touching the list still scrolls the page. #}
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='sortablejs/Sortable.min.js') }}"></script>
 
 <script nonce="{{ csp_nonce() }}">
   whenReady(function(){
@@ -82,7 +80,7 @@ Results for Job: {{ job_info.job_id }}
     });
   });
   whenReady( function() {
-    $( "#sortable" ).sortable();
+    Sortable.create(document.getElementById("sortable"), {animation: 100, delay: 250, delayOnTouchOnly: true});
   } );
   {# a matrix cell with matches leads to its row sample's matches with the column's; its
      data-href is relative to this page, as the onclick it replaces was. Bound now rather
@@ -229,7 +227,7 @@ Results for Job: {{ job_info.job_id }}
 <div class="container">
     <div class="row">
       <div class="col-sm-auto">
-        <ul style="list-style: none" id="sortable">
+        <ul id="sortable">
             {% for sample in samples[rendered_method] %}
             <li>{{ sample.sample_id ~' '~ sample.family ~ ' ' ~ sample.version}}</li>
             {% endfor %}

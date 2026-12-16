@@ -12,7 +12,8 @@ Two libraries in base.html were paid for by every page in the app:
   jquery-ui.css                37 KB
   dataTables.bootstrap5.min.css 4 KB
 
-jQuery UI served exactly one `.sortable()` call, on the cross compare result page.
+jQuery UI served exactly one `.sortable()` call, on the cross compare result page; issue #426
+later replaced that with SortableJS and removed jQuery UI altogether.
 DataTables served exactly one `.DataTable()` call, on the jobs page - against the
 selector `#job-table`, which *that page* never renders: it builds its table with
 `table_id=active`, the job method. The id itself is not dead - `job_table` still
@@ -52,15 +53,14 @@ BASE = TEMPLATE_ROOT / "base.html"
 
 #: assets base.html must not load, and where they belong instead
 PAGE_SPECIFIC = {
-    "jquery-ui-sortable.js": "result_cross.html",
-    "jquery-ui.css": "result_cross.html",
+    "sortablejs/Sortable.min.js": "result_cross.html",
 }
 
 #: assets no template should load at all any more. dropzone.min.js is stock 5.9.2,
 #: without the patch in dropzone.js that sends the head of a dropped file for the
 #: pre-fill (AGENTS.md); all.css, bootstrap.css and jquery-ui.js are the full builds the
 #: subsets and the minified file replaced (issue #63)
-RETIRED = ["jquery.dataTables.min.js", "dataTables.bootstrap5.min.js", "dataTables.bootstrap5.min.css", "dropzone.min.js", "css/all.css", "css/bootstrap.css", "jquery-ui.js"]
+RETIRED = ["jquery.dataTables.min.js", "dataTables.bootstrap5.min.js", "dataTables.bootstrap5.min.css", "dropzone.min.js", "css/all.css", "css/bootstrap.css", "jquery-ui.js", "jquery-ui-sortable.js", "jquery-ui.css"]
 
 
 @pytest.mark.parametrize("asset", sorted(PAGE_SPECIFIC))
@@ -112,14 +112,24 @@ def test_nothing_calls_datatables_any_more():
     assert callers == set(), f"{sorted(callers)} calls .DataTable() but the library is no longer loaded"
 
 
+@pytest.mark.parametrize("asset", ["jquery-ui.js", "jquery-ui-sortable.js", "jquery-ui.css"])
+def test_jquery_ui_is_not_shipped(asset):
+    """The cross compare's sortable list was its last use, and it is SortableJS now (#426)."""
+    assert not (STATIC_ROOT / asset).exists()
+
+
 JOBS_PAGES = ("/data/jobs", "/data/jobs?state=finished", "/data/jobs?active=getMatchesForSample")
 
 
-def test_the_sortable_call_and_its_library_are_on_the_same_page():
-    """The one thing jQuery UI is still here for. If this call moves, the library has
-    to move with it - or come out."""
+def test_nothing_calls_jquery_ui_any_more():
     callers = templates_containing(".sortable(")
-    assert callers == {"result_cross.html"}, f"jQuery UI is loaded by result_cross.html but called from {sorted(callers)}"
+    assert callers == set(), f"{sorted(callers)} calls .sortable(), which needed jQuery UI (issue #426)"
+
+
+def test_the_cross_compare_list_is_a_sortablejs_list():
+    code = code_of(TEMPLATE_ROOT / "result_cross.html")
+    assert "Sortable.create(" in code
+    assert "delayOnTouchOnly" in code, "a finger has to long-press to drag, or the list stops the page scrolling"
 
 
 def test_jquery_itself_stays_in_base():
@@ -275,23 +285,14 @@ class TestTheCrossComparePage:
 
     def test_it_ships_the_library_it_calls(self, client, as_role):
         page = self.rendered(client, as_role)
-        assert "jquery-ui-sortable.js" in page
-        assert "jquery-ui.css" in page
-        assert ".sortable()" in page
+        assert "sortablejs/Sortable.min.js" in page
+        assert "Sortable.create(" in page
+        assert "jquery-ui" not in page
 
-    def test_jquery_reaches_the_page_before_jquery_ui(self, client, as_role):
+    def test_sortablejs_is_deferred_and_nonced(self, client, as_role):
         page = self.rendered(client, as_role)
-        assert page.index("jquery.js") < page.index("jquery-ui-sortable.js"), \
-            "jQuery UI is loaded before the jQuery it extends"
-
-    def test_jquery_ui_runs_between_jquery_and_bootstrap(self, client, as_role):
-        """All three are deferred, so they run in the order of the page: jQuery UI after
-        the jQuery it extends, and before Bootstrap, which runs after a page's own jQuery
-        plugins so that `$.fn.tooltip` and `$.fn.button` are its own (base.html)."""
-        page = self.rendered(client, as_role)
-        tags = {name: re.search(r"<script[^>]*/" + re.escape(name) + r"[^>]*>", page) for name in ("jquery.js", "jquery-ui-sortable.js", "bootstrap.bundle.min.js")}
-        assert all(tag is not None and " defer" in tag.group(0) for tag in tags.values()), tags
-        assert tags["jquery.js"].start() < tags["jquery-ui-sortable.js"].start() < tags["bootstrap.bundle.min.js"].start()
+        tag = re.search(r"<script[^>]*/sortablejs/Sortable\.min\.js[^>]*>", page)
+        assert tag is not None and " defer" in tag.group(0) and "nonce=" in tag.group(0), tag
 
     def test_no_other_page_ships_it(self, client, as_role):
         as_role("visitor")

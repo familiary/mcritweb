@@ -225,3 +225,9 @@ What the mobile score still loses, on the pages above, is not a script:
   does.
 - What is left between Lighthouse and 100 is in the table above, and none of it is a
   script.
+
+---
+
+Update (issue #426): jQuery UI is gone. The cross compare's sample list is a SortableJS list,
+and `jquery-ui.js`, its cut-down `jquery-ui-sortable.js` and `jquery-ui.css` were deleted. What
+this record says about them describes the code as it was.

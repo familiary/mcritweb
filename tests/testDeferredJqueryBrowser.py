@@ -6,9 +6,9 @@ parses. This loads the pages and looks: every page the accessibility checks rend
 in Chromium, against the captured corpus. A `$` reached before the deferred jQuery has
 run is a "$ is not defined" page error, so the first test is that no page logs an
 error at all. The others check what the ready handlers set up, once they have run:
-Bootstrap owns `$.fn.tooltip` (jQuery UI is deferred now too, and runs before it), the
-clipboard buttons have Bootstrap tooltips, the cross compare's sample list is a jQuery
-UI sortable, the settings lists are SortableJS lists, a row click navigates, a file
+Bootstrap owns `$.fn.tooltip`, the
+clipboard buttons have Bootstrap tooltips, the cross compare's sample list is a SortableJS
+list, the settings lists are SortableJS lists, a row click navigates, a file
 dragged over a page opens the drop overlay, the upload page's form reacts, and the
 delete confirmation on the jobs page opens.
 
@@ -135,11 +135,12 @@ def test_a_page_loads_without_an_error_and_bootstrap_owns_its_plugins(open_as, l
 
 
 def test_the_cross_compare_keeps_both_libraries(open_as, live_server):
-    """jQuery UI makes the sample list sortable and Bootstrap keeps the tooltips: the
+    """SortableJS makes the sample list sortable and Bootstrap keeps the tooltips: the
     clipboard buttons of a pane filled on its first showing get Bootstrap's too."""
     page = ready(open_as("visitor"), f"{live_server}/data/result/{job_id_of('cross_compare')}")
 
-    assert page.evaluate("() => jQuery('#sortable').hasClass('ui-sortable') && !!jQuery('#sortable').sortable('instance')")
+    assert page.evaluate("() => !!Sortable.get(document.getElementById('sortable'))")
+    assert page.evaluate("() => typeof jQuery.fn.sortable") == "undefined", "jQuery UI is back"
     lazy = page.locator("#pills-tab button:not(.active)").first
     target = lazy.get_attribute("data-bs-target")
     lazy.click()
@@ -151,7 +152,7 @@ def test_the_cross_compare_keeps_both_libraries(open_as, live_server):
 
 
 def test_a_sample_dragged_in_the_list_moves(open_as, live_server):
-    """What jQuery UI is loaded for, done with the mouse: the first sample dragged below the
+    """What SortableJS is loaded for, done with the mouse: the first sample dragged below the
     second swaps the two."""
     page = ready(open_as("visitor"), f"{live_server}/data/result/{job_id_of('cross_compare')}")
     order = """() => Array.from(document.querySelectorAll('#sortable li'), item => item.textContent.split(' ')[0])"""

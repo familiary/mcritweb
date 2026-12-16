@@ -14,6 +14,14 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- The cross compare's sample list is dragged with SortableJS, which the settings page already
+  loads, instead of jQuery UI (#426). The order it posts back is the same, the rows show a grab
+  cursor, and a finger can now drag a row after a long press while a swipe still scrolls the page.
+  `jquery-ui.js`, `jquery-ui-sortable.js`, `jquery-ui.css` and `scripts/subset_jquery_ui.py` are
+  removed, so that page fetches 15 KB gzipped of SortableJS instead of 27 KB of jQuery UI.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
