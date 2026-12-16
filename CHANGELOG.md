@@ -14,6 +14,13 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Monospace text (the YARA rule box, the CFG tooltips, the copy-by-hand status value) uses
+  `--bs-font-monospace` instead of a bare `monospace`, which browsers render about a fifth smaller
+  than the text around it. Headings wrap with `text-wrap: balance` and the manual's paragraphs and
+  list items with `text-wrap: pretty` (#381).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
