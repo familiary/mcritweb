@@ -140,6 +140,17 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
+- The browser keeps the static files from one page to the next instead of asking for each of them
+  again (#441, from #331). Their URLs carry a digest of the file (`?v=`), which changes when the
+  file does, and a URL with the current digest may be kept for a year: a second page in a session
+  sends 1 to 3 requests instead of 19 or 20. The files a stylesheet or the CFG layout worker names
+  themselves (the icon fonts, the CFG viewer's images and its dagre bundle) are kept for an hour.
+  Match diagrams and the manual's screenshots are still revalidated on every view. A compressible
+  file sent without gzip now says `Vary: Accept-Encoding` as well, so that a shared cache keeping it
+  does not hand that copy to clients that take gzip.
+- A browser revalidating a gzipped file gets its 304 before the file is read and gzipped, not after
+  (#441): each such answer gzipped the whole file only to drop it, 13 to 22 ms of server CPU per
+  page view while every static file was revalidated.
 
 ### Fixed
 

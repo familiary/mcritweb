@@ -243,12 +243,12 @@ def held_back(open_as):
     def _held_back(role):
         page = open_as(role)
         waiting = []
-        page.route("**/static/jquery.js", lambda route: waiting.append(route))
+        page.route("**/static/jquery.js*", lambda route: waiting.append(route))
 
         def release():
             while waiting:
                 waiting.pop().continue_()
-            page.unroute("**/static/jquery.js")
+            page.unroute("**/static/jquery.js*")
             page.wait_for_function("() => window.jQuery !== undefined")
             assert page.evaluate(AFTER_THE_READY_HANDLERS)
         return page, release
@@ -430,7 +430,7 @@ def test_a_page_that_includes_the_family_type_ahead_twice_attaches_it_once(open_
     the overlay's family field once."""
     page = open_as("contributor")
     ready(page, f"{live_server}/explore/samples")
-    assert page.eval_on_selector_all('script[src$="/static/family_names.js"]', "tags => tags.length") == 2
+    assert page.eval_on_selector_all('script[src*="/static/family_names.js"]', "tags => tags.length") == 2
     assert page.eval_on_selector("#family", "field => field.dataset.familyAutocomplete") == "attached"
     assert page.eval_on_selector("#family", "field => field.parentElement.querySelectorAll('.dropdown-menu').length") == 1
     assert page.errors == []
