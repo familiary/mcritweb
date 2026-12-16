@@ -16,7 +16,6 @@ Compare
   // the ids the URL carried arrive as numbers and a clicked row's as the text of its id
   // cell, and indexOf compares strictly: kept as strings, a row the URL tinted clicks off
   var selected = {{ cached|tojson }}.map(String);
-  console.log(selected)
   whenReady(function(){
     // a row the URL already selected carries the class `row-selected` (row_decoration.html)
     // and is skipped here; the others toggle `row-pending`. Both are painted from style.css
@@ -30,7 +29,6 @@ Compare
         else{
           this.classList.remove("row-pending");
           const pos = selected.indexOf($(this).children("th.id").text());
-          console.log(pos);
           if(pos == 0){
             selected.shift();
           }

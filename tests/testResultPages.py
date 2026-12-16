@@ -1732,9 +1732,9 @@ def matrix_orders(html):
 
 
 def active_ordering_button(html):
-    """Which of the three ordering buttons is rendered as pressed, by the order its own
-    onclick asks for. `None` when none is - which is what a drag order looks like."""
-    pressed = re.findall(r"<button onclick=\"[^\"]*[?&;]order=(\w+)[^\"]*\"[^>]*aria-pressed=\"true\"", html)
+    """Which of the three ordering links is rendered as current, by the order its own
+    href asks for. `None` when none is - which is what a drag order looks like."""
+    pressed = re.findall(r"<a href=\"[^\"]*[?&;]order=(\w+)\"[^>]*aria-current=\"true\"", html)
     assert len(pressed) <= 1, f"more than one ordering button is pressed: {pressed}"
     return pressed[0] if pressed else None
 
@@ -1766,7 +1766,7 @@ def test_the_reset_button_asks_for_the_page_without_an_order(client, as_role):
     reset, because the view falls back to the backend's clustered_sequence."""
     as_role("visitor")
     html = cross_compare_page(client)
-    assert f"window.location.href='/data/result/{job_id_of('cross_compare')}'" in html
+    assert f'<a href="/data/result/{job_id_of('cross_compare')}" class="btn btn-primary">Reset order</a>' in html
     assert_page_is_ordered(html, CLUSTERED_ORDER)
 
 
@@ -1775,14 +1775,14 @@ def test_the_named_orderings_are_offered_on_the_page(client, as_role):
     html = cross_compare_page(client)
     for ordering in ("clustered", "sample_id", "family"):
         assert f"/data/result/{job_id_of('cross_compare')}?order={ordering}" in html
-    assert html.count('aria-pressed="true"') == 1, "exactly one ordering is the active one"
+    assert html.count('aria-current="true"') == 1, "exactly one ordering is the active one"
 
 
 def test_a_dragged_order_marks_none_of_the_named_orderings_active(client, as_role):
     """A ?custom= order is none of them, and saying otherwise would tell the user the
     matrix is in an order it is not in."""
     as_role("visitor")
-    assert 'aria-pressed="true"' not in cross_compare_page(client, "?custom=1,0,2,4,6")
+    assert 'aria-current="true"' not in cross_compare_page(client, "?custom=1,0,2,4,6")
 
 
 @pytest.mark.parametrize(

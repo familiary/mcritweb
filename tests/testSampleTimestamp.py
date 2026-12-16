@@ -20,7 +20,7 @@ def fake_mcrit(corpus_mcrit):
 
 def test_the_date_filter_leaves_a_missing_timestamp_blank(app):
     date = app.jinja_env.filters["date"]
-    assert date(datetime.datetime(2026, 1, 2, 3, 4, 5)) == "2026-01-02"
+    assert ">2026-01-02 UTC</time>" in date(datetime.datetime(2026, 1, 2, 3, 4, 5))
     assert date("2026-01-02T03-04-05") == "2026-01-02"
     assert date(None) == ""
 

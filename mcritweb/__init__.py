@@ -1,9 +1,11 @@
 import datetime
 import mimetypes
 import os
+import re
 import secrets
 
 from flask import Flask, g, redirect, render_template, request, send_from_directory, url_for
+from markupsafe import Markup
 
 #: Ceiling on TRUSTED_PROXY_COUNT. A CDN in front of a load balancer in front of NGINX
 #: is three hops; nothing real is anywhere near this. The point is that a fat-fingered
@@ -442,23 +444,49 @@ def create_app(test_config=None, instance_path=None):
     # and the ids that line folds, which the Task row lists under it
     app.add_template_filter(folded_sample_ids, 'folded_sample_ids')
 
+    # Every timestamp we show is UTC: the ones MCRITweb stores itself are written from
+    # db.utc_now(), and mcrit's sample timestamps are UTC too. (A job's stamps are the backend's
+    # clock, sent with a "Z" regardless; they are UTC wherever the backend runs in UTC.) The
+    # filters say so, in a <time> element a machine can read (#387). A value that is not a
+    # timestamp - "no login", say - is shown as it is, as before.
+    def timestamp_parts(value):
+        """(date, time) as "YYYY-MM-DD" and "HH:MM:SS" in UTC, or None if `value` is not one."""
+        if isinstance(value, datetime.datetime):
+            if value.tzinfo is not None:
+                value = value.astimezone(datetime.UTC)
+            return value.strftime("%Y-%m-%d"), value.strftime("%H:%M:%S")
+        if isinstance(value, str):
+            found = re.match(r"(\d{4}-\d{2}-\d{2})[T -](\d{2}:\d{2}:\d{2})", value)
+            if found:
+                return found.group(1), found.group(2)
+        return None
+
+    def time_element(parts, shown):
+        return Markup('<time datetime="{}T{}Z">{} UTC</time>').format(parts[0], parts[1], shown)
+
     @app.template_filter('date')
     def date(input):
-        if isinstance(input, datetime.datetime):
-            return input.strftime("%Y-%m-%d")
-        elif isinstance(input, str):
+        parts = timestamp_parts(input)
+        if parts is not None:
+            return time_element(parts, parts[0])
+        if isinstance(input, str):
             return input[:10]
         # a sample submitted without a timestamp has none, which would print as "None"
         return ""
 
     @app.template_filter('time')
     def time(input):
-        return input[11:19]
+        parts = timestamp_parts(input)
+        if parts is not None:
+            return time_element(parts, parts[1])
+        return input[11:19] if isinstance(input, str) else ""
 
     @app.template_filter('date_time')
     def date_time(input):
-        return input[:10] + ' ' + input[11:19]
-    
+        parts = timestamp_parts(input)
+        if parts is not None:
+            return time_element(parts, parts[0] + ' ' + parts[1])
+        return input[:10] + ' ' + input[11:19] if isinstance(input, str) else ""
 
     # the colour theme (#70): load_logged_in_user resolves it onto g.theme, and every
     # template - base.html above all - renders it from these. A page rendered before that
@@ -501,7 +529,8 @@ def create_app(test_config=None, instance_path=None):
     # Rendered from docs/manual/README.md, which is the only copy - see issue #91.
     @app.route('/help')
     def help():
-        return render_template('help.html', manual=manual.render(url_for('help_image', filename='')))
+        image_prefix = url_for('help_image', filename='')
+        return render_template('help.html', manual=manual.render(image_prefix), contents=manual.contents(image_prefix))
 
     # the manual's screenshots stay next to the markdown so its relative links work
     # for readers on GitHub, which is that copy's whole purpose
