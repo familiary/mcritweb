@@ -14,6 +14,15 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- The result and linkhunt pages of an unfinished job link to the job's overview and reload into
+  the result once the job has finished or failed, polling `data.job_status`; they were a dead end
+  (#385).
+- An upload shows a labelled progress bar beside the submit spinner (#385).
+- The job overview's status poll and the live search give up on a hung backend after 15 seconds:
+  the poll tries again, and the search loads the full page instead of staying `aria-busy` (#385).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

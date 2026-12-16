@@ -867,3 +867,14 @@ def test_the_refusal_message_survives_to_the_page_the_dropzone_reloads(client, a
 
     reloaded = client.get("/data/submit").get_data(as_text=True)
     assert "Please enter the base address" in reloaded
+
+
+def test_the_upload_form_has_a_labelled_progress_element(client, as_role):
+    """Issue #385: uploadprogress feeds a labelled <progress> beside the submit spinner."""
+    as_role("contributor")
+    page = client.get("/data/submit").data.decode()
+
+    assert 'id="upload-progress"' in page
+    assert 'aria-labelledby="upload-progress-label"' in page
+    assert 'id="upload-progress-label"' in page
+    assert "uploadprogress" in open("mcritweb/static/upload_form.js").read()
