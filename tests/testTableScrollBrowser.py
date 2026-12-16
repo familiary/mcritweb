@@ -442,22 +442,46 @@ def test_with_larger_text_a_wide_table_still_scrolls_in_its_box(open_page, live_
     assert page.evaluate("(box) => box.scrollWidth > box.clientWidth", box), "the table fits, so this proves nothing"
 
 
-def test_the_cross_compare_matrix_fades_where_it_goes_on(open_page, live_server):
+def test_the_cross_compare_matrix_fades_at_both_edges_where_it_goes_on(open_page, live_server):
     page = open_page(live_server + f"/data/result/{job_id_of('cross_compare')}", 390)
-    if page.evaluate("() => !CSS.supports('animation-timeline', 'scroll()')"):
-        pytest.skip("this Chromium has no scroll-driven animations")
     pane = page.evaluate_handle("() => document.querySelector('.tab-pane.active .cross-pane-body')")
     assert page.evaluate(FADE_SHOWN, pane)
+    assert not page.evaluate(START_FADE_SHOWN, pane)
     # a scroll-state container makes every tab switch of a large matrix cost more style time
     assert page.evaluate("(pane) => getComputedStyle(pane).containerType", pane) == "normal"
+
+    page.evaluate("(pane) => { pane.scrollLeft = 40; }", pane)
+    page.evaluate(TWO_FRAMES)
+    assert page.evaluate(FADE_SHOWN, pane) and page.evaluate(START_FADE_SHOWN, pane)
 
     page.evaluate("(pane) => { pane.scrollLeft = pane.scrollWidth; }", pane)
     page.evaluate(TWO_FRAMES)
     assert not page.evaluate(FADE_SHOWN, pane)
+    assert page.evaluate(START_FADE_SHOWN, pane)
+
+
+def test_a_matrix_pane_that_scrolls_is_a_region_named_by_its_tab(open_page, live_server):
+    """Rendered or filled in later, a pane narrower than its matrix is a tab stop, a region
+    named after the tab that shows it, and carries the edge classes as it scrolls."""
+    page = open_page(live_server + f"/data/result/{job_id_of('cross_compare')}", 390)
+    for tab in ["rendered", "filled later"]:
+        if tab == "filled later":
+            page.click("#pills-tab button:not(.active)")
+            page.wait_for_function("() => document.querySelector('.tab-pane.active.show .cross-pane-body table')")
+        pane = page.evaluate_handle("() => document.querySelector('.tab-pane.active .cross-pane-body')")
+        page.wait_for_function("(pane) => pane.getAttribute('role') === 'region'", arg=pane)
+        label = page.evaluate("() => document.querySelector('#pills-tab button.active').textContent.trim()")
+        assert page.evaluate(BOX_AS_REGION, pane) == [0, "region", f"{label} matrix"], tab
+        page.evaluate("(pane) => { pane.scrollLeft = 40; }", pane)
+        page.wait_for_function("(pane) => pane.classList.contains('scrolls-start') && pane.classList.contains('scrolls-end')", arg=pane)
+        page.evaluate("(pane) => { pane.scrollLeft = pane.scrollWidth; }", pane)
+        page.wait_for_function("(pane) => pane.classList.contains('scrolls-start') && !pane.classList.contains('scrolls-end')", arg=pane)
 
 
 def test_a_matrix_that_fits_its_pane_shows_no_fade(open_page, live_server):
     page = open_page(live_server + f"/data/result/{job_id_of('cross_compare')}", 1280)
+    pane = page.evaluate_handle("() => document.querySelector('.tab-pane.active .cross-pane-body')")
+    assert page.evaluate(BOX_AS_REGION, pane) == [-1, None, None]
     assert not page.evaluate(FADE_SHOWN, page.evaluate_handle("() => document.querySelector('.tab-pane.active .cross-pane-body')"))
 
 

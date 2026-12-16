@@ -482,75 +482,53 @@ table.table:not(.table-scroll > table) :is(td, th) {
    touched, and a table cut at the edge of the screen looks like a whole one. The box becomes
    a grid of one cell holding the table and the fades, so that a fade is as tall as the
    table and sticks to the box's edge however far it is scrolled; it takes no room and
-   catches no click, so nothing moves when it shows. */
+   catches no click, so nothing moves when it shows. The cross compare matrix's pane is such a
+   box at every width, and is not a scroll-state container: on a 100 x 100 matrix the
+   container added about 190ms of style time to every tab switch. */
 @media (max-width: 74.99875em) {
   .table-scroll {
     display: grid;
   }
-  .table-scroll > table {
-    grid-area: 1 / 1;
-  }
+}
+.cross-pane-body {
+  display: grid;
+}
+:is(.table-scroll, .cross-pane-body) > table {
+  grid-area: 1 / 1;
+}
+:is(.table-scroll, .cross-pane-body)::before,
+:is(.table-scroll, .cross-pane-body)::after {
+  content: "";
+  grid-area: 1 / 1;
+  position: sticky;
+  inline-size: 1.5rem;
+  pointer-events: none;
+  opacity: 0;
+}
+/* a table box that does not scroll has no grid to put the fades in */
+@media not (max-width: 74.99875em) {
   .table-scroll::before,
   .table-scroll::after {
-    content: "";
-    grid-area: 1 / 1;
-    position: sticky;
-    inline-size: 1.5rem;
-    pointer-events: none;
-    opacity: 0;
-  }
-  .table-scroll::before {
-    justify-self: start;
-    inset-inline-start: 0;
-    background: linear-gradient(to right, var(--surface-page), transparent);
-  }
-  .table-scroll::after {
-    justify-self: end;
-    inset-inline-end: 0;
-    background: linear-gradient(to left, var(--surface-page), transparent);
-  }
-  .table-scroll.scrolls-start::before,
-  .table-scroll.scrolls-end::after {
-    opacity: 1;
+    display: none;
   }
 }
-/* The cross compare matrix's pane has the same fade, but is not a scroll-state container: on
-   a 100 x 100 matrix the container added about 190ms of style time to every tab switch. A
-   scroll-driven animation of the fade's own opacity does not: it runs while the pane is
-   scrollable, one step from shown to gone at the end of the scroll range, and a pane that
-   does not scroll has no timeline, so the fade keeps its opacity of 0. */
-@supports (animation-timeline: scroll()) {
-  .cross-pane-body {
-    display: grid;
-  }
-  .cross-pane-body > table {
-    grid-area: 1 / 1;
-  }
-  .cross-pane-body::after {
-    content: "";
-    grid-area: 1 / 1;
-    justify-self: end;
-    position: sticky;
-    inset-inline-end: 0;
-    inline-size: 1.5rem;
-    pointer-events: none;
-    opacity: 0;
-    background: linear-gradient(to left, var(--surface-page), transparent);
-    animation: cross-pane-fade steps(1, end) both;
-    animation-timeline: scroll(nearest inline);
-  }
-  @keyframes cross-pane-fade {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
+:is(.table-scroll, .cross-pane-body)::before {
+  justify-self: start;
+  inset-inline-start: 0;
+  background: linear-gradient(to right, var(--surface-page), transparent);
+}
+:is(.table-scroll, .cross-pane-body)::after {
+  justify-self: end;
+  inset-inline-end: 0;
+  background: linear-gradient(to left, var(--surface-page), transparent);
+}
+:is(.table-scroll, .cross-pane-body).scrolls-start::before,
+:is(.table-scroll, .cross-pane-body).scrolls-end::after {
+  opacity: 1;
 }
 /* the fade is the page's colour, which forced colours replace around it */
 @media (forced-colors: active) {
-  .table-scroll::before,
+  :is(.table-scroll, .cross-pane-body)::before,
   :is(.table-scroll, .cross-pane-body)::after {
     display: none;
   }

@@ -114,11 +114,12 @@ rather than reconstructing it from the commit log at release time.
 - On a screen 1200px wide or more (wider with a larger text size), the column headings of a list or
   result table stay at the top of the window while its rows scroll by, so the 100 or 250 rows of a
   page can be read without scrolling back up to tell the score columns apart.
-- A table that scrolls sideways fades out at each edge with more of it beyond, and a cross compare
-  matrix at its right edge where the browser has scroll-driven animations; a touch scrollbar stays
-  hidden until the table is touched, so nothing used to say there was more. The matrix's fade
-  follows its scroll position by a scroll-driven animation rather than a scroll-state container,
-  which made every tab switch of a 100 x 100 matrix spend about 190ms more restyling the page.
+- A table that scrolls sideways, and a cross compare matrix, fade out at each edge with more of it
+  beyond, in every browser; a touch scrollbar stays hidden until the table is touched, so nothing
+  used to say there was more. While it scrolls, a matrix's pane is a named region a keyboard can
+  scroll, as a table's box is. The fades follow the scroll position through a class rather than a
+  scroll-state container, which made every tab switch of a 100 x 100 matrix spend about 190ms
+  more restyling the page.
 - The help page's paragraphs and list items are at most 80 characters wide, instead of running the
   width of the window, up to about 200 characters a line on a wide screen; its screenshots, tables
   and code still use the whole width.

@@ -25,8 +25,16 @@
   // scrolls-start and scrolls-end classes set here (style.css), and it becomes a named
   // region in the tab order, so that a keyboard can scroll it and a screen reader says what
   // it holds. Only while it scrolls: on a wide screen, where the table fits, a tab stop
-  // would do nothing. The name is the table's caption, else the shown heading above the box.
+  // would do nothing. The name is the table's caption, else the shown heading above the box;
+  // a cross compare matrix's pane is named by the tab that shows it.
+  var BOXES = ".table-scroll, .cross-pane-body";
+
   function nameOf(box) {
+    var pane = box.closest("[aria-labelledby]");
+    var tab = pane && document.getElementById(pane.getAttribute("aria-labelledby"));
+    if (box.matches(".cross-pane-body") && tab) {
+      return tab.textContent.replace(/\s+/g, " ").trim() + " matrix";
+    }
     var caption = box.querySelector(":scope > table > caption");
     var headings = document.querySelectorAll("h1, h2, h3, h4, h5, h6");
     var heading = null;
@@ -62,7 +70,7 @@
   // once it is laid out, and the box does not change size when it does
   var sizes = new ResizeObserver(function (entries) {
     entries.forEach(function (entry) {
-      var box = entry.target.closest(".table-scroll");
+      var box = entry.target.closest(BOXES);
       if (box) {
         update(box);
       }
@@ -70,9 +78,11 @@
   });
 
   function watch(node) {
-    var boxes = Array.from(node.querySelectorAll(".table-scroll"));
-    if (node.matches(".table-scroll")) {
-      boxes.push(node);
+    var boxes = Array.from(node.querySelectorAll(BOXES));
+    // a box itself, or the table a pane is filled with on its first show
+    var own = node.closest(BOXES);
+    if (own) {
+      boxes.push(own);
     }
     boxes.forEach(function (box) {
       var table = box.querySelector(":scope > table");
@@ -84,7 +94,7 @@
   }
 
   document.addEventListener("scroll", function (event) {
-    if (event.target.classList && event.target.classList.contains("table-scroll")) {
+    if (event.target.classList && event.target.matches && event.target.matches(BOXES)) {
       update(event.target);
     }
   }, { capture: true, passive: true });
