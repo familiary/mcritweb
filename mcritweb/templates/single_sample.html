@@ -59,6 +59,7 @@ Sample: {{ entry.sample_id }}
       <div class="modal-body">
           <form action='{{ url_for("explore.modifySample") }}'' method="POST" style="width: 80%">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.script_root ~ request.full_path.rstrip('?') }}">
             <input type="text" class="form-control" name="sample_id" id="sample_id" hidden value="">
           <div class="form-group mb-3">
             <label for="sample_family_name" class="col-form-label">Family Name:</label>

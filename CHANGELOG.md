@@ -68,6 +68,11 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- Saving an edit of a sample or a family returns to the page the edit dialog was opened on, with
+  its query string, instead of the first page of the full list (#434). The dialogs carry that page
+  as `next`, which is followed only as a plain path on this server: anything with a scheme, a host,
+  a `//` or a backslash falls back to the list. A rename does not return to the family page it
+  removed. The result page's `redirection_job_id` still works.
 - The upload form's code and the family type-ahead's moved out of every page's HTML into
   `static/upload_form.js` and `static/family_names.js`, loaded deferred, so a browser fetches them
   once instead of with each page: about 10 KB per page (#314, #63).

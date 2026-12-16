@@ -1,6 +1,7 @@
 import functools
 import re
 import time
+from urllib.parse import urlsplit
 
 import requests
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
@@ -352,6 +353,26 @@ def is_family_modified(client, family_id, family_name=None, is_library=None):
     return family.is_library == (is_library and family.num_samples > 0)
 
 
+def return_target(default_endpoint, gone_endpoint=None, **gone_values):
+    """Where a modify request sends the user back to: the page the form was on, or the list.
+
+    The edit forms carry that page as `next`, a relative URL with its query string. It is
+    followed only when it is a plain same-origin path - one slash first, no backslash, no
+    control character, no scheme or netloc once parsed - since anything else would make
+    the endpoint an open redirect. Otherwise, and when the page named is `gone_endpoint`
+    with `gone_values` (the family a rename has just removed), it is the list. Issue #434.
+    """
+    target = request.form.get("next", "")
+    if not target.startswith("/") or target.startswith("//") or "\\" in target or any(ord(char) < 32 or ord(char) == 127 for char in target):
+        return url_for(default_endpoint)
+    parts = urlsplit(target)
+    if parts.scheme or parts.netloc:
+        return url_for(default_endpoint)
+    if gone_endpoint is not None and parts.path == url_for(gone_endpoint, **gone_values):
+        return url_for(default_endpoint)
+    return target
+
+
 @bp.route('/modifyFamily', methods=['POST'])
 @contributor_required
 @mcrit_server_required
@@ -363,12 +384,12 @@ def modifyFamily():
             # returning None from a view is a TypeError inside Flask, so an empty
             # form submission answered with a 500 rather than saying what was wrong
             flash("Nothing to change - the form arrived empty.", category="error")
-            return redirect(url_for('explore.families'))
+            return redirect(return_target('explore.families'))
         client = get_client()
         family_id = request.form.get("family_id", None)
         if family_id is None: 
             flash("No valid family_id received.", category="error")
-            return redirect(url_for('explore.families'))
+            return redirect(return_target('explore.families'))
         family_entry = None
         try:
             family_id = int(family_id)
@@ -380,7 +401,7 @@ def modifyFamily():
             raise
         except Exception:
             flash("No valid family_id received.", category="error")
-            return redirect(url_for('explore.families'))
+            return redirect(return_target('explore.families'))
         # check if we want ot keep samples
         is_family_keeping_samples = True if request.form.get("family_keeping_samples", None) is not None else False
         is_family_delete = True if request.form.get("family_delete", None) is not None else False
@@ -400,9 +421,12 @@ def modifyFamily():
             sent = client.modifyFamily(family_id, family_name=new_family_name, is_library=new_is_library)
             flash_modification("family", sent, is_family_modified, client, family_id,
                                family_name=new_family_name, is_library=new_is_library)
+            if new_family_name is not None:
+                # a rename moves the samples elsewhere and removes this family's page
+                return redirect(return_target('explore.families', 'explore.family_by_id', family_id=family_id))
         else:
             flash("Nothing to change.", category="info")
-    return redirect(url_for('explore.families'))
+    return redirect(return_target('explore.families'))
 
 @bp.route('/familyNames')
 @visitor_required
@@ -479,18 +503,18 @@ def modifySample():
         data = data.decode("utf-8")
         if not request.form.to_dict(flat=False):
             flash("Nothing to change - the form arrived empty.", category="error")
-            return redirect(url_for('explore.samples'))
+            return redirect(return_target('explore.samples'))
         client = get_client()
         sample_id = request.form.get("sample_id", None)
         redirection_job_id = request.form.get("redirection_job_id", None)
         if redirection_job_id is not None and (
                 not JOB_ID_PATTERN.fullmatch(redirection_job_id) or client.getJobData(redirection_job_id.lower()) is None):
             flash("Trying to redirect from invalid job_Id.", category="error")
-            return redirect(url_for('explore.samples'))
+            return redirect(return_target('explore.samples'))
         sample_entry = None
         if sample_id is None: 
             flash("No valid sample_id received.", category="error")
-            return redirect(url_for('explore.samples'))
+            return redirect(return_target('explore.samples'))
         sample_entry = None
         try:
             sample_id = int(sample_id)
@@ -502,7 +526,7 @@ def modifySample():
             raise
         except Exception:
             flash("No valid sample_id received.", category="error")
-            return redirect(url_for('explore.samples'))
+            return redirect(return_target('explore.samples'))
         is_sample_delete = True if request.form.get("sample_delete", None) is not None else False
         # delete sample
         if is_sample_delete:
@@ -527,7 +551,7 @@ def modifySample():
             flash("Nothing to change.", category="info")
         if redirection_job_id:
             return redirect(url_for('data.result', job_id=redirection_job_id))
-    return redirect(url_for('explore.samples'))
+    return redirect(return_target('explore.samples'))
 
 
 @bp.route('/samples')

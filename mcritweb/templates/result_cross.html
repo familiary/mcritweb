@@ -171,6 +171,7 @@ Results for Job: {{ job_info.job_id }}
       <div class="modal-body">
           <form action="{{ url_for('explore.modifySample') }}" method="POST" style="width: 80%">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ url_for('data.result', job_id=job_info.job_id, order=None if active_order == 'custom' else active_order) }}">
             <input type="text" class="form-control" name="sample_id" id="sample_id" hidden value="">
             <input type="text" class="form-control" name="redirection_job_id" id="redirection_job_id" hidden value="{{ job_info.job_id }}">
           <div class="form-group mb-3">

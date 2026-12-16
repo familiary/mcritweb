@@ -421,3 +421,67 @@ class TestModifyFamily:
         assert response.status_code == 302
         assert clock.sleeps == []
         assert flashes(client) == [("error", "MCRIT did not accept the family modification.")]
+
+
+class TestReturningToThePage:
+    """The edit forms carry the page they were on as `next`, and the routes go back to it - issue #434."""
+
+    FAMILY_PAGE = f"/explore/families/{GZIP_FAMILY_ID}?sort=family_id&p=2"
+    HOSTILE = ["//evil.com", "https://evil.com", "/\\evil.com", "/\\/evil.com", "javascript:alert(1)", "/ok\r\nLocation: //evil.com", "evil.com"]
+
+    def test_a_sample_edit_returns_to_the_page_it_was_made_on(self, client, as_role, clock, fake_mcrit):
+        as_role("contributor")
+
+        response = modify_sample(client, sample_version="1.0", next=self.FAMILY_PAGE)
+
+        assert response.status_code == 302
+        assert response.location.endswith(self.FAMILY_PAGE)
+
+    def test_a_refused_sample_edit_returns_there_too(self, client, as_role, clock, fake_mcrit):
+        as_role("contributor")
+
+        response = client.post("/explore/modifySample", data={"sample_id": "99999", "next": self.FAMILY_PAGE})
+
+        assert response.location.endswith(self.FAMILY_PAGE)
+
+    def test_a_family_edit_returns_to_the_page_it_was_made_on(self, client, as_role, clock, fake_mcrit):
+        as_role("contributor")
+
+        response = modify_family(client, family_id=SED_FAMILY_ID, family_is_library="on", next="/explore/samples?p=3")
+
+        assert response.location.endswith("/explore/samples?p=3")
+
+    def test_a_rename_does_not_return_to_the_family_page_it_removed(self, client, as_role, clock, fake_mcrit):
+        as_role("contributor")
+
+        response = modify_family(client, family_new_name="sed434", next=f"/explore/families/{SED_FAMILY_ID}?p=2")
+
+        assert response.location.endswith("/explore/families")
+
+    @pytest.mark.parametrize("target", HOSTILE)
+    def test_a_hostile_next_falls_back_to_the_list(self, client, as_role, clock, fake_mcrit, target):
+        as_role("contributor")
+
+        assert modify_sample(client, sample_version="1.0", next=target).location.endswith("/explore/samples")
+        assert modify_family(client, family_is_library="on", next=target).location.endswith("/explore/families")
+        assert modify_sample(client, sample_version="2.0", next=target).location.startswith("/explore/")
+
+    @pytest.mark.parametrize("path", ["/explore/families?sort=family_id", "/explore/samples?sort=sample_id&p=2", "/explore/samples/1"])
+    def test_the_edit_forms_carry_the_address_of_the_page_they_are_on(self, client, as_role, app, corpus_mcrit, path):
+        app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: corpus_mcrit
+        as_role("contributor")
+
+        response = client.get(path)
+
+        assert response.status_code == 200
+        assert f'name="next" value="{path.replace("&", "&amp;")}"' in response.get_data(as_text=True)
+
+    def test_under_a_path_prefix_the_address_keeps_the_prefix(self, client, as_role, app, corpus_mcrit):
+        # mounted under a SCRIPT_NAME, a `next` without it would send the redirect out of the app
+        app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: corpus_mcrit
+        as_role("contributor")
+
+        response = client.get("/explore/samples/1", base_url="http://localhost/mcrit")
+
+        assert response.status_code == 200
+        assert 'name="next" value="/mcrit/explore/samples/1"' in response.get_data(as_text=True)
