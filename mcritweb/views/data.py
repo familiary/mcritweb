@@ -2631,7 +2631,7 @@ def rerun_job_by_id(job_id):
         if not new_job_id:
             flash('The backend did not rerun this job. It reruns an analysis that has finished, failed or been terminated, while it still has the input.', category='error')
             return redirect(url_for('data.job_by_id', job_id=job_id))
-        return redirect(url_for('data.job_by_id', job_id=new_job_id, refresh=3))
+        return redirect(url_for('data.job_by_id', job_id=new_job_id, refresh=3, forward=1))
     job_info = client.getJobData(job_id)
     if job_info is None:
         flash('There is no job with that id.', category='error')
@@ -2666,7 +2666,7 @@ def rerun_job_by_id(job_id):
     if not new_job_id:
         flash('The backend did not accept the rerun; the samples it needs may be gone.', category='error')
         return redirect(url_for('data.job_by_id', job_id=job_id))
-    return redirect(url_for('data.job_by_id', job_id=new_job_id, refresh=3))
+    return redirect(url_for('data.job_by_id', job_id=new_job_id, refresh=3, forward=1))
 
 
 ################################################################

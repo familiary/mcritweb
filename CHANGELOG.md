@@ -140,6 +140,12 @@ rather than reconstructing it from the commit log at release time.
   final assembly and read about 0, and the overview's `Progress` averages the sub-jobs while they
   run, updated by the status poll, instead of the parent's own counter. A running total is measured
   from the backend's own timestamps, so it is never off by the backend's time zone.
+- Starting an analysis lands on its result once the job is done (#435). 1vsN, 1vs1, cross compare,
+  unique blocks and **Rerun job** open the job page with `forward=1`, as a query and an upload
+  already did, so a finished or cached job goes straight on to its report and a running one follows
+  when it finishes; a failed one stays on its job page. "New: 1 vs N" in a sample's menus opens the
+  picker with that sample selected and Compare shown. The 1vs1 picker offers Compare only once both
+  samples are picked and says which one is missing until then: with one, it led to a 404.
 
 ### Fixed
 

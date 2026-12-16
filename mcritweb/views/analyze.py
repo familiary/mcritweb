@@ -52,7 +52,7 @@ def blocks_family(family_id):
     family_samples = client.getSamplesByFamilyId(family_id)
     if family_samples:
         job_id = require_result(with_server_errors(client).requestUniqueBlocksForFamily(family_id), "a job for the unique blocks of this family")
-        return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3))
+        return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3, forward=1))
     else:
         flash("Can't locate unique blocks for a family without samples", category="error")
         return redirect(url_for('explore.families'))
@@ -64,7 +64,7 @@ def blocks_family(family_id):
 def blocks_sample(sample_id):
     client = get_client()
     job_id = require_result(with_server_errors(client).requestUniqueBlocksForSamples([sample_id]), "a job for the unique blocks of this sample")
-    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3))
+    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3, forward=1))
 
 
 @bp.route('/unique_blocks')
@@ -176,7 +176,7 @@ def start_unique_blocks():
         # build the job link from that
         flash('MCRIT did not accept the unique blocks request.', category='error')
         return redirect(url_for('analyze.unique_blocks', samples=",".join([str(id) for id in sample_ids])))
-    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3))
+    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3, forward=1))
 
 
 @bp.route('/compare_submit_query')
@@ -344,7 +344,7 @@ def start_cross_compare():
     job_id = require_result(
         with_server_errors(client).requestMatchesCross(selected_list, force_recalculation=rematch, sample_group_only=only_selected, band_matches_required=minhash_band_range),
         "a job for this cross comparison")
-    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3))
+    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3, forward=1))
 
 
 @bp.route('/compare')
@@ -414,7 +414,7 @@ def compare_all(sample_id_a):
     job_id = require_result(
         with_server_errors(client).requestMatchesForSample(sample_id_a, force_recalculation=rematch, band_matches_required=minhash_band_range),
         "a job for this comparison")
-    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3))
+    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3, forward=1))
 
 @bp.route('/compare_function/<int:function_id>')
 @visitor_required
@@ -471,7 +471,7 @@ def compare_vs(sample_id_a, sample_id_b):
     job_id = require_result(
         with_server_errors(client).requestMatchesForSampleVs(sample_id_a, sample_id_b, force_recalculation=rematch, band_matches_required=minhash_band_range),
         "a job for this comparison")
-    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3))
+    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=3, forward=1))
 
 #: What a query upload may declare beyond the role's cap on the file itself: the other
 #: form fields and the multipart boundaries and headers. The dropzone's fields come to
