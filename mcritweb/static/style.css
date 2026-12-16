@@ -568,6 +568,12 @@ span[data-hint]:not(.score-swatch) {
     min-block-size: 44px;
     min-inline-size: 44px;
   }
+  /* a grown button keeps its icon in the middle, as Bootstrap's padding did at 31px */
+  .btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
   .dropdown-item {
     display: flex;
     align-items: center;

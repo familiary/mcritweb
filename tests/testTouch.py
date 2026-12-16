@@ -83,3 +83,19 @@ def test_on_a_touch_screen_the_small_targets_are_at_least_24_pixels(touch_page, 
     assert sizes, "the page has no small targets left to measure"
     small = [size for size in sizes if size[1] < 24 or size[2] < 24]
     assert not small
+
+
+def test_on_a_touch_screen_a_grown_button_keeps_its_icon_in_the_middle(touch_page, live_server, fake_mcrit):  # noqa: F811
+    touch_page.set_viewport_size({"width": 1180, "height": 800})
+    touch_page.goto(live_server + "/explore/samples")
+    gaps = touch_page.evaluate(
+        """() => Array.from(document.querySelectorAll('td .btn-sm'))
+            .filter(el => el.getClientRects().length && el.querySelector('i'))
+            .map(el => {
+                const box = el.getBoundingClientRect(), icon = el.querySelector('i').getBoundingClientRect();
+                return [el.tagName, icon.top - box.top, box.bottom - icon.bottom];
+            })"""
+    )
+    assert {tag for tag, _, _ in gaps} >= {"A", "BUTTON"}, gaps
+    off_centre = [gap for gap in gaps if abs(gap[1] - gap[2]) > 2]
+    assert not off_centre
