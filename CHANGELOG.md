@@ -14,6 +14,20 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Backend calls a page makes that need nothing from each other's answer now run side by side instead
+  of one after the other (#441): the start page's job list and newest samples, a sample listing's
+  two job reads, a sample page's function search and job read, a function page's sample and PicHash
+  lookups, and the searches of the search page. Each page waits one backend round trip less, and the
+  search waits for one search instead of one per collection. With 50 ms of backend latency injected,
+  the start page takes 105 ms instead of 155, the sample listing 111 instead of 159, a sample's page
+  157 instead of 207, a function's page 157 instead of 208, and a search 59 instead of 109 (60
+  instead of 159 with functions). A failed call still ends in the same page as before, and the page
+  doesn't wait for a call it no longer reads. The calls run on a pool of 8 threads per process, but
+  a page never queues for one: a call still waiting for a thread when the page reads it runs on the
+  page's own thread.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

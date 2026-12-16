@@ -539,11 +539,12 @@ SEARCH_INVENTORY = {
 
 
 def inventory(fake_mcrit):
-    """(call, what narrows it) for every backend call the request made, in order."""
-    return [
+    """(call, what narrows it) for every backend call the request made, sorted: the
+    calls a page makes side by side (#441) arrive in any order."""
+    return sorted((
         (name, {key: value for key, value in kwargs.items() if key in ("method", "filter", "limit") and value})
         for name, _args, kwargs in fake_mcrit.calls
-    ]
+    ), key=repr)
 
 
 @pytest.mark.parametrize("path", sorted(SEARCH_INVENTORY))
@@ -567,4 +568,4 @@ def test_a_sample_search_makes_these_backend_calls_and_no_others(client, as_role
     response = client.get(path)
 
     assert response.status_code == 200
-    assert inventory(fake_mcrit) == SEARCH_INVENTORY[path]
+    assert inventory(fake_mcrit) == sorted(SEARCH_INVENTORY[path], key=repr)

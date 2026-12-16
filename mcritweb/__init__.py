@@ -1,4 +1,5 @@
 import datetime
+import functools
 import mimetypes
 import os
 import secrets
@@ -125,6 +126,7 @@ def create_app(test_config=None, instance_path=None):
     from flask_dropzone import Dropzone
 
     from . import backend_errors, compression, db, manual
+    from .concurrency import concurrently
     from .csrf import CsrfProtect
     from .jobnames import folded_sample_ids, job_method_name, job_task, unique_blocks_samples
     from .search_highlighting import get_highlight_terms, split_search_matches
@@ -522,12 +524,17 @@ def create_app(test_config=None, instance_path=None):
             return render_template("index.html", samples={}, families={}, latest_samples=[], jobs=[])
         else:
             client = get_client()
-            jobs = client.getQueueData(0, 5, method="getMatchesForSample", state="finished", ascending=False)
             latest_samples = []
             # already the bounded way to ask: one query, sorted by the sample_id index and
             # cut at five. Asked before the job rows are filled, since a sample that was
-            # just submitted is often the one that was just matched.
-            sample_results = search_page(client, "samples", "", is_ascending=False, cursor=None, sort_by="sample_id", limit=5)
+            # just submitted is often the one that was just matched. Neither it nor the
+            # job read needs the other, so they run side by side (#441).
+            read_jobs, read_latest_samples = concurrently(
+                functools.partial(client.getQueueData, 0, 5, method="getMatchesForSample", state="finished", ascending=False),
+                functools.partial(search_page, client, "samples", "", is_ascending=False, cursor=None, sort_by="sample_id", limit=5),
+            )
+            jobs = read_jobs()
+            sample_results = read_latest_samples()
             if sample_results:
                 latest_samples = sample_results.entries
             remember_samples(latest_samples)
