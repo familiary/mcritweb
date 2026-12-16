@@ -7,10 +7,11 @@ import secrets
 import sqlite3
 import uuid
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
+from mcritweb.compression import no_store, uncompressed
 from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken, utc_now
 
 bp = Blueprint('authentication', __name__, url_prefix='/')
@@ -165,10 +166,12 @@ def _current_hash_method():
         _CURRENT_HASH_METHOD = generate_password_hash(secrets.token_urlsafe(8)).split("$", 1)[0]
     return _CURRENT_HASH_METHOD
 
-#: The roles whose API token is worth anything. `token_required` is the authority; the
+#: The roles whose API token reaches the corpus. `token_required` is the authority; the
 #: settings page reads it too, so the page cannot show a token to someone whose token
-#: does not work, or - the way it went wrong - hide one that does. `pending` gets
-#: nothing, as in the web UI.
+#: does not work, or - the way it went wrong - hide one that does. A `pending` token
+#: reaches only what `token_required(allow_pending=True)` lets through, which the
+#: /api router narrows to the caller's own account (`me/*`, `auth/token`) and
+#: `capabilities`, as the web UI gives a pending account only its settings.
 API_ROLES = ('visitor', 'contributor', 'admin')
 #: set by admin.regenerate_apitoken, so that the settings page shows the new token at once
 SHOW_APITOKEN_NOW = 'show_apitoken_now'
@@ -367,6 +370,9 @@ def password_mark(user_info):
 
 @bp.before_app_request
 def load_logged_in_user():
+    if request.blueprint == 'api':
+        g.user = None
+        return
     user_id = session.get('user_id')
     if user_id is None:
         g.user = None
@@ -397,6 +403,8 @@ def mark_the_session_with_the_current_password(response):
     its own session this way, while every other session of the account still carries the
     old mark and ends on its next request.
     """
+    if request.blueprint == 'api':
+        return response
     user_info = g.get('user')
     if user_info is not None and session.get(PASSWORD_MARK) != password_mark(user_info):
         session[PASSWORD_MARK] = password_mark(user_info)
@@ -415,6 +423,35 @@ def login_required(view):
 @bp.route('/settings')
 @login_required
 def settings():
+    return _render_settings()
+
+
+@bp.route('/settings/management_token', methods=['POST'])
+@login_required
+@uncompressed
+@no_store
+def issue_management_token():
+    """Give the admin a new management token, shown on this one page and never again.
+
+    It is stored hashed, so a later visit to /settings cannot print it; a flash would
+    put it in the session cookie. Issue #345.
+    """
+    if g.user.role != 'admin':
+        abort(403)
+    token, g.user.management_token_expires = db.issue_management_token(g.user.user_id, current_app.config['MCRITWEB_MANAGEMENT_TOKEN_DAYS'])
+    g.user.has_management_token = True
+    return _render_settings(new_management_token=token)
+
+
+@bp.route('/settings/management_token/revoke', methods=['POST'])
+@login_required
+def revoke_management_token():
+    db.revoke_management_token(g.user.user_id)
+    flash('Your management token was revoked.', category='success')
+    return redirect(url_for('authentication.settings'))
+
+
+def _render_settings(new_management_token=None):
     # login_required has settled that g.user holds this session's row
     user_info = g.user
     user_id = user_info.user_id
@@ -430,7 +467,7 @@ def settings():
     # the token is not printed: the page fetches it from admin.show_apitoken when asked,
     # and at once, this one time, after a regenerate
     show_apitoken_now = session.pop(SHOW_APITOKEN_NOW, False)
-    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id), show_apitoken_now=show_apitoken_now)
+    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id), show_apitoken_now=show_apitoken_now, new_management_token=new_management_token)
 
 def admin_required(view):
     @functools.wraps(view)
@@ -465,25 +502,37 @@ def visitor_required(view):
     return wrapped_view
 
 
-def token_required(view):
+def token_required(view=None, *, allow_pending=False):
     """Authenticate an API caller by its `apitoken` header, and apply its role.
 
     The API is a passthrough to the backend, so a token has to carry the same
     authority the web UI grants the same person - otherwise the quickest way past a
     role check is to stop using the browser. The token's owner lands on `g.api_user`
-    for the router to narrow further; `pending` gets nothing, as in the web UI.
+    for the router to narrow further. A `pending` token is refused unless the view is
+    wrapped with `allow_pending=True`; the /api router is, and gives such a token its
+    own account (`me/*`, `auth/token`) and `capabilities`, nothing from the corpus.
     """
+    if view is None:
+        return functools.partial(token_required, allow_pending=allow_pending)
+
     @functools.wraps(view)
     def wrapped_view(**kwargs):
         # requests -> {'apitoken': '{}'.format(apitoken)})
         provided_token = request.headers.get("apitoken", "")
-        # check for valid token via DB
-        user_id = db.get_user_by_apitoken(provided_token)
+        # an admin's management token unlocks admin/* and respawn and nothing else; the
+        # router keeps it to those, and it is only ever an admin's (issue #345)
+        g.api_management = provided_token.startswith(db.MANAGEMENT_TOKEN_PREFIX)
+        if g.api_management:
+            user_id = db.get_user_by_management_token(provided_token)
+        else:
+            user_id = db.get_user_by_apitoken(provided_token)
         if user_id is None:
-            abort(403)
+            return Response(status=403)
         g.api_user = UserInfo.fromDb(user_id=user_id)
-        if g.api_user is None or g.api_user.role not in API_ROLES:
-            abort(403)
+        if g.api_user is None or g.api_user.role not in (KNOWN_ROLES if allow_pending else API_ROLES):
+            return Response(status=403)
+        if g.api_management and g.api_user.role != "admin":
+            return Response(status=403)
         # a token that authenticates can still be one the deployment has retired. The
         # pre-1.5.0 (32-character) tokens were left valid by 1.5.0 and would have stayed
         # valid forever; the switch lets an operator pick the cutover moment once their

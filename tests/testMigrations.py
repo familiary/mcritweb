@@ -476,6 +476,19 @@ def test_existing_users_gain_a_session_generation_of_0(tmp_path):
         ("olduser", "preexisting-token", 0)]
 
 
+def test_existing_users_gain_no_management_token(tmp_path):
+    """admin/* and respawn take a management token (#345); nobody has one until an admin
+    issues it on /settings."""
+    db_path = _legacy_database(tmp_path, SCHEMA_V1_6_0)
+    _insert_legacy_user(db_path, "olduser", with_apitoken=True)
+
+    _run_migration(tmp_path, db_path)
+    _run_migration(tmp_path, db_path)
+
+    assert _query(db_path, "SELECT username, management_token_hash, management_token_expires FROM user") == [
+        ("olduser", None, None)]
+
+
 def test_a_session_generation_another_worker_added_first_is_kept(tmp_path, monkeypatch):
     """Each gunicorn worker migrates on start. When two start at once, the other may add
     the column between this one's look at the columns and its ALTER, which then fails
