@@ -181,8 +181,9 @@ def test_the_woff2_holds_the_tables_of_the_truetype_file(face):
 
 @pytest.mark.parametrize("face", FACES)
 def test_the_cut_faces_are_a_fraction_of_the_whole_ones(face):
+    # the whole face's woff2 is no longer shipped (#441); its TrueType file is the source
+    whole = (WEBFONTS / f"{face}.ttf").stat().st_size
     for suffix in (".woff2", ".ttf"):
-        whole = (WEBFONTS / f"{face}{suffix}").stat().st_size
         cut = (WEBFONTS / "subset" / f"{face}{suffix}").stat().st_size
         assert cut < whole / 4, f"{face}{suffix}: {cut} of {whole} bytes"
 

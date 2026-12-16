@@ -451,10 +451,6 @@ def create_app(test_config=None, instance_path=None):
         # a sample submitted without a timestamp has none, which would print as "None"
         return ""
 
-    @app.template_filter('time')
-    def time(input):
-        return input[11:19]
-
     @app.template_filter('date_time')
     def date_time(input):
         return input[:10] + ' ' + input[11:19]

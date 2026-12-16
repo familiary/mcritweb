@@ -14,6 +14,16 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Changed
+
+- Deleted the static files nothing loads (#441): the two CFG encoding-key screenshots and six
+  unused icons beside them, three ESM builds of Sortable, the full Font Awesome solid and regular
+  woff2 faces the subset replaced, stock `dropzone.min.js`, `bootstrap.css.map`, `graham_scan.js`
+  and the `.DS_Store` files, together with the unused `header.html`, `not_implemented.html` and
+  `job_deleted.html` templates and the `time` Jinja filter. `mcritweb/static` goes from 8.65 MB in
+  82 files to 3.81 MB in 63, and from 5.12 MB to 1.18 MB zipped, which is what the wheel carries.
+  `tests/testStaticDeadWeight.py` fails when a file under `static/` is named nowhere.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
