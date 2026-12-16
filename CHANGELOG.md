@@ -14,6 +14,14 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- A visitor's drop-anywhere overlay offers only "Match against database" and posts to the query
+  page, which a visitor may use; it posted to a contributor-only route, so the dropped file got a
+  403 and the page reloaded without a word. A refusal whose reason isn't flashed now shows its
+  message where the page is instead of reloading, and the empty states of the Home and jobs pages
+  no longer tell a visitor to click through to the submit page (#433).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

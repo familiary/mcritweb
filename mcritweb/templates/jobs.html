@@ -197,7 +197,7 @@ Jobs
     "rebuildBandDfIndex":        ("No band DF index rebuilds yet. They are started on the backend, not from here.", None),
     "rebuildFunctionRangeIndex": ("No function range index rebuilds yet. They are started on the backend, not from here.", None),
     "getBandDfCutoffCoverage":   ("No band DF cutoff coverage reports yet. They are started on the backend, not from here.", None),
-    "addBinarySample":           ("No samples have been submitted yet. Click here to submit one", url_for("data.submit")),
+    "addBinarySample":           ("No samples have been submitted yet. Click here to submit one" if g.user.role in ["admin", "contributor"] else "No samples have been submitted yet.", url_for("data.submit")),
     "deleteSample":              ("No samples have been deleted.", None),
     "modifySample":              ("No samples have been modified.", None),
     "deleteFamily":              ("No families have been deleted.", None),

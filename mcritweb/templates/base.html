@@ -92,7 +92,7 @@
   <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='autocomplete.js') }}"></script>
 
   {% if not suppress_dropzone_overlay and g.user and g.user.role != 'pending' %}
-    {{ submit_or_query_dropzone_js(select_form_type=True, lazy=True) }}
+    {{ submit_or_query_dropzone_js(select_form_type=g.user.role in ['admin', 'contributor'], lazy=True) }}
   {% endif %}
   {{ clipboard_js() }}
   {% block style %}{% endblock %}
@@ -229,7 +229,9 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" id="close-submit-modal"></button>
               </div>
               <div class="modal-body">
-                {{ submit_or_query_dropzone(show_submit_fields=False, select_form_type=True, lazy=True) }}
+                {# a visitor may only query: submit_or_query is contributor-only, so their form
+                   is the query form, posted to analyze.query, with no choice of "Add to database" #}
+                {{ submit_or_query_dropzone(show_submit_fields=False, select_form_type=g.user.role in ['admin', 'contributor'], lazy=True) }}
               </div>
             </div>
           </div>
