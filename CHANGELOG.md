@@ -188,6 +188,13 @@ rather than reconstructing it from the commit log at release time.
 
 ### Security
 
+- The family type-ahead and the minhash slider labels no longer build HTML from strings (#368).
+  `static/autocomplete.js` creates each suggestion with `createElement` and `textContent`, and
+  `explore.family_names` answers the names unescaped, so a family such as `R&D` is shown as typed
+  instead of `R&amp;D` and a lookup containing `&` now matches. Every HTML page also carries
+  `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'`, which only makes
+  browsers log the remaining string-to-HTML writes (jQuery and the vendored libraries); nothing is
+  enforced and no reports are sent anywhere yet.
 - **Logging out ends every session of the account, in every browser, and everyone has to log in
   once more after upgrading** (#323, #284). The session is a signed cookie, so logging out cleared
   only the browser's own copy, and a copy taken from it (a shared machine, a proxy log, a browser

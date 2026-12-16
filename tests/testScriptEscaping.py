@@ -24,7 +24,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fixtureData import job_id_of
-from markupsafe import escape
 from mcrit.storage.FamilyEntry import FamilyEntry
 
 from mcritweb.db import ServerInfo
@@ -154,12 +153,8 @@ def test_a_family_name_stays_a_string_in_the_type_ahead_response(client, as_role
     pins is that the endpoint stays JSON and the name stays a string *value* in it -
     never concatenated into a document.
 
-    The rest is the sink the transport never covered. `Autocomplete.createItem` in
-    `static/autocomplete.js` builds its dropdown by interpolating the label into an HTML
-    string, so a name that *is* markup executes there however safely it travelled.
-    Since #192 this endpoint is the only way names reach that widget, so it escapes
-    them (`mcritweb.autocomplete`, #168) and the raw name must not survive the round
-    trip - neither its angle brackets nor, for the attribute sink, its quotes.
+    The names are raw strings: `static/autocomplete.js` renders each suggestion with
+    `textContent` (#368), so escaping them here would show up literally ("R&amp;D").
     """
     family_id, family_entry = next(iter(fake_mcrit._families.items()))
     fake_mcrit._families[family_id] = FamilyEntry.fromDict(
@@ -171,15 +166,7 @@ def test_a_family_name_stays_a_string_in_the_type_ahead_response(client, as_role
 
     assert response.status_code == 200
     assert response.mimetype == "application/json"
-    escaped = str(escape(name))
-    assert response.json["suggestions"] == [{"label": escaped, "value": escaped}]
-    for item in response.json["suggestions"]:
-        for field in ("label", "value"):
-            for character in ('<', '>', '"', "'"):
-                assert character not in item[field], (
-                    f"the {field} {item[field]!r} still carries {character!r} - the widget "
-                    f"writes it into innerHTML and into a double-quoted attribute"
-                )
+    assert response.json["suggestions"] == [{"label": name, "value": name}]
 
 
 # --- every value a script interpolates -----------------------------------------------

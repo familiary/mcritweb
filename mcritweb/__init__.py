@@ -42,6 +42,10 @@ RESOURCE_POLICY = "; ".join([
 #: an injected <script> does not.
 SCRIPT_POLICY = "script-src 'nonce-{nonce}' 'strict-dynamic' 'report-sample'; script-src-attr 'unsafe-inline'"
 
+#: Trusted Types, reported and not enforced (#368): a browser logs each string handed to a
+#: script sink such as innerHTML, which is how the remaining ones get found.
+TRUSTED_TYPES_REPORT_ONLY = "require-trusted-types-for 'script'"
+
 #: Browser features no page of MCRITweb uses, refused to every page and to anything a page
 #: embeds, so that script injected into one cannot ask the user for them either. The
 #: clipboard, which the copy buttons write to, is not among them.
@@ -387,6 +391,11 @@ def create_app(test_config=None, instance_path=None):
         response.headers.setdefault(
             "Content-Security-Policy", SCRIPT_POLICY.format(nonce=csp_nonce()) + "; " + RESOURCE_POLICY)
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        # report-only: jQuery and the vendored libraries still write innerHTML, so
+        # Trusted Types cannot be enforced yet. No report-to/report-uri until there is
+        # an endpoint to take the reports
+        if response.mimetype == "text/html":
+            response.headers.setdefault("Content-Security-Policy-Report-Only", TRUSTED_TYPES_REPORT_ONLY)
         return response
 
     @app.after_request

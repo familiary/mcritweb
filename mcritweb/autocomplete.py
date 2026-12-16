@@ -1,32 +1,20 @@
 """The one place a type-ahead's suggestion data is built.
 
-`static/autocomplete.js` is vendored and may not be patched. It renders every
-suggestion through `innerHTML` and interpolates the same value into a double-quoted
-`data-label` / `data-value` attribute, so a family name is markup there, not text -
-and a family name is chosen by whoever submits or renames a family. The escaping
-therefore happens on the way in, and the widget only ever sees escaped names (#168).
+`static/autocomplete.js` builds every suggestion with DOM APIs (`createElement`,
+`textContent`, `setAttribute`), so a family name is only ever text there and the data
+carries it raw. Nothing is HTML-escaped on the way in: escaping would now show up
+literally ("R&amp;D" for a family named "R&D"). See #368; before it the widget rendered
+through `innerHTML` and this module escaped for it (#168).
 
 Its one caller is `explore.family_names`, which answers the names as JSON for the
-type-ahead that fetches them as they are typed (#146). That is the only way names reach
-the widget: no page embeds them since #192, which also removed the template filter
-that used to wrap this for the pages that did. `jsonify` protects the transport, not
-the sink one `innerHTML` further on.
+type-ahead that fetches them as they are typed (#146).
 
-Known cost, since it is not free: the widget slices the escaped label, so a lookup
-landing inside an entity renders it literally - "R&amp;D" for a family named "R&D" -
-and a lookup containing one of the five escaped characters no longer substring-matches.
-`item.label` is the one value the matcher, the highlighter and the attribute all read,
-so there is no field to point at raw text for matching and escaped text for rendering.
-tests/testAutocompleteEscaping.py pins this rather than leaving it to a comment.
-
-`escape` stringifies, so a non-string name arrives as e.g. "None". Family names are
-always strings off the backend, and the code this replaced handed `null` to
-removeDiacritics(), which threw and took the whole type-ahead with it.
+A non-string name arrives as e.g. "None": family names are always strings off the
+backend, and a `null` label would throw in the widget's `removeDiacritics()` and take
+the whole type-ahead with it.
 """
-
-from markupsafe import escape
 
 
 def autocomplete_items(names):
-    """`[{label, value}]` for Autocomplete, with both fields HTML-escaped."""
-    return [{'label': str(escape(name)), 'value': str(escape(name))} for name in names]
+    """`[{label, value}]` for Autocomplete: the names as they are, rendered as text."""
+    return [{'label': str(name), 'value': str(name)} for name in names]
