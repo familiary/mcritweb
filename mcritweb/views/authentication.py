@@ -174,13 +174,27 @@ API_ROLES = ('visitor', 'contributor', 'admin')
 SHOW_APITOKEN_NOW = 'show_apitoken_now'
 
 
+def _is_static_file():
+    """A request for a file under /static/, which needs no user, mode or theme.
+
+    Left alone, each one ran three SQLite queries and read the session cookie, and reading
+    it is what makes Flask add `Vary: Cookie`, so a shared cache kept a copy of every file
+    per user. Nothing about a static file depends on who asks for it. See issue #388.
+    """
+    return request.endpoint == "static"
+
+
 @bp.before_app_request
 def set_is_first_user():
+    if _is_static_file():
+        return
     g.first_user = db.is_first_user()
 
 
 @bp.before_app_request
 def set_operation_mode():
+    if _is_static_file():
+        return
     # a request run inside an already-pushed app context (as the tests do) shares its
     # `g`, so drop anything built from the server settings before this request
     g.pop('server_info', None)
@@ -367,6 +381,9 @@ def password_mark(user_info):
 
 @bp.before_app_request
 def load_logged_in_user():
+    # nor does a static file end a session or touch its cookie: the next page does that
+    if _is_static_file():
+        return
     user_id = session.get('user_id')
     if user_id is None:
         g.user = None

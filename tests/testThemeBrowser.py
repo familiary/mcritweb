@@ -513,7 +513,7 @@ def test_the_dark_page_loaded_the_dark_logos_and_diagram(walker, name):
     report = walked(walker, name)
 
     assert len(report["logos"]) == 3, report["logos"]
-    assert all(logo["src"].endswith("_dark.png") and logo["width"] > 0 for logo in report["logos"]), report["logos"]
+    assert all(logo["src"].endswith(("_dark.webp", "_dark.png")) and logo["width"] > 0 for logo in report["logos"]), report["logos"]
     assert all(diagram["src"].endswith(".dark.png") and diagram["width"] > 0 for diagram in report["diagrams"]), report["diagrams"]
 
 
@@ -770,7 +770,7 @@ def test_the_picker_rows_are_painted_from_the_dark_palette_in_each_state(visit):
 #: the colours of the light pages, as the browser reports them
 LIGHT_PAGE = "rgb(255, 255, 255)"
 DARK_PAGE = "rgb(20, 26, 33)"
-DARK_FILES = ("theme-dark.css", "_dark.png", ".dark.png")
+DARK_FILES = ("theme-dark.css", "_dark.webp", "_dark.png", ".dark.png")
 
 
 def asked_for_dark(requests):
@@ -812,7 +812,7 @@ def test_the_system_theme_applies_the_dark_palette_when_the_browser_prefers_dark
     assert page.evaluate("getComputedStyle(document.documentElement).backgroundColor") == (DARK_PAGE if dark else LIGHT_PAGE)
     # since #253 the navbar paints nothing of its own: it shows the page
     assert page.evaluate("getComputedStyle(document.querySelector('nav.navbar')).backgroundColor") == "rgba(0, 0, 0, 0)"
-    assert logo_files(page) == (["d20_mcrit_cabaret_dark.png"] * 2 + ["fkie_190x52_dark.png"] if dark else ["d20_mcrit_cabaret.png"] * 2 + ["fkie_190x52.gif"])
+    assert logo_files(page) == (["d20_mcrit_cabaret_dark.webp"] * 2 + ["fkie_190x52_dark.png"] if dark else ["d20_mcrit_cabaret.webp"] * 2 + ["fkie_190x52.gif"])
     if dark:
         assert report_clean(run_probe(page)), "the system theme's dark page has what the dark theme's has not"
         assert any(url.endswith("theme-dark.css") for url in opened.requests)
@@ -850,15 +850,15 @@ def test_the_system_theme_follows_a_change_of_the_browsers_preference_without_a_
 
     page.emulate_media(color_scheme="dark")
     page.wait_for_function(f"() => getComputedStyle(document.documentElement).backgroundColor === '{DARK_PAGE}'")
-    page.wait_for_function("() => [...document.querySelectorAll('nav picture img')].every((image) => image.currentSrc.endsWith('_dark.png'))")
+    page.wait_for_function("() => [...document.querySelectorAll('nav picture img')].every((image) => /_dark[.](webp|png)$/.test(image.currentSrc))")
     calm(page)
-    assert logo_files(page) == ["d20_mcrit_cabaret_dark.png"] * 2 + ["fkie_190x52_dark.png"]
+    assert logo_files(page) == ["d20_mcrit_cabaret_dark.webp"] * 2 + ["fkie_190x52_dark.png"]
     assert report_clean(run_probe(page)), "after the switch the page is not the dark theme's"
 
     page.emulate_media(color_scheme="light")
     page.wait_for_function(f"() => getComputedStyle(document.documentElement).backgroundColor === '{LIGHT_PAGE}'")
     page.wait_for_function("() => [...document.querySelectorAll('nav picture img')].every((image) => !image.currentSrc.includes('_dark'))")
-    assert logo_files(page) == ["d20_mcrit_cabaret.png"] * 2 + ["fkie_190x52.gif"]
+    assert logo_files(page) == ["d20_mcrit_cabaret.webp"] * 2 + ["fkie_190x52.gif"]
     assert page.evaluate("window.__sameDocument") is True, "the page reloaded: the switch was not live"
 
 
@@ -892,7 +892,7 @@ def test_the_light_theme_never_requests_the_dark_stylesheet_or_a_dark_image(visi
         assert page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches")
         assert page.get_attribute("html", "data-theme") == "light", path
         assert page.evaluate("getComputedStyle(document.documentElement).backgroundColor") == LIGHT_PAGE, path
-        assert logo_files(page) == ["d20_mcrit_cabaret.png"] * 2 + ["fkie_190x52.gif"], path
+        assert logo_files(page) == ["d20_mcrit_cabaret.webp"] * 2 + ["fkie_190x52.gif"], path
 
     assert asked_for_dark(opened.requests) == []
     assert any(url.endswith("/static/style.css") for url in opened.requests), "the visit recorded nothing"
@@ -909,10 +909,10 @@ def test_the_dark_theme_asks_for_exactly_the_dark_files(visit):
 
     asked = asked_for_dark(opened.requests)
     assert any(url.endswith("/static/theme-dark.css") for url in asked)
-    assert any(url.endswith("/static/d20_mcrit_cabaret_dark.png") for url in asked)
+    assert any(url.endswith("/static/d20_mcrit_cabaret_dark.webp") for url in asked)
     assert any(url.endswith("/static/fkie_190x52_dark.png") for url in asked)
     assert any("/data/diagrams/" in url and url.endswith(".dark.png") for url in asked)
-    light_logos = [url for url in opened.requests if url.endswith(("/static/d20_mcrit_cabaret.png", "/static/fkie_190x52.gif"))]
+    light_logos = [url for url in opened.requests if url.endswith(("/static/d20_mcrit_cabaret.webp", "/static/fkie_190x52.gif"))]
     assert light_logos == [], f"a dark page also fetched the light logos: {light_logos}"
     assert opened.failed == []
 

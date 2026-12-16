@@ -142,8 +142,8 @@ def test_static_files_are_gzipped_too(client):
 
 
 def test_small_and_binary_responses_are_left_alone(client):
-    tiny = client.get("/static/navbar.css", headers={"Accept-Encoding": "gzip"})
-    assert tiny.status_code == 200 and tiny.headers.get("Content-Encoding") is None, "262 bytes are not worth a gzip header"
+    tiny = client.get("/static/signin.css", headers={"Accept-Encoding": "gzip"})
+    assert tiny.status_code == 200 and tiny.headers.get("Content-Encoding") is None, "513 bytes are not worth a gzip header"
     image = client.get("/static/malpedia_small.png", headers={"Accept-Encoding": "gzip"})
     assert image.status_code == 200 and image.headers.get("Content-Encoding") is None
 

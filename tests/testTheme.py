@@ -794,7 +794,7 @@ def test_the_settings_form_offers_each_theme_and_checks_the_one_in_force(client,
 
 #: the three logos of the navbar: the light file each <img> falls back to, and the dark one
 LOGOS = {
-    "/static/d20_mcrit_cabaret.png": "/static/d20_mcrit_cabaret_dark.png",
+    "/static/d20_mcrit_cabaret.webp": "/static/d20_mcrit_cabaret_dark.webp",
     "/static/fkie_190x52.gif": "/static/fkie_190x52_dark.png",
 }
 DARK_STYLESHEET = "/static/theme-dark.css"
@@ -1283,7 +1283,7 @@ def names_used_outside_the_dark_stylesheet():
     style.css, the other project stylesheets, the templates, the project scripts and the
     Python that hands a var() to a page (functiondiff, ScoreColorProvider)."""
     used = collections.defaultdict(set)
-    for path in [STATIC / "style.css", STATIC / "navbar.css", STATIC / "signin.css", *sorted(TEMPLATES.rglob("*.html"))]:
+    for path in [STATIC / "style.css", STATIC / "signin.css", *sorted(TEMPLATES.rglob("*.html"))]:
         for name in VAR_REFERENCE.findall(comments_removed(path.read_text(encoding="utf-8"))):
             used[name].add(path.name)
     for path in project_scripts():
@@ -1851,7 +1851,7 @@ def test_the_static_directory_holds_nothing_unclassified():
     assert VENDORED_SCRIPTS <= top_level_scripts and VENDORED_STYLESHEETS <= top_level_sheets, "a vendored file left: update the lists"
     assert directories == VENDORED_DIRECTORIES, f"a directory of static/ nobody has said is vendored (or not): {directories ^ VENDORED_DIRECTORIES}"
     assert {path.name for path in project_scripts()} >= {"page_loading.js", "post_action.js", "function_compare.js"}
-    assert {path.name for path in project_stylesheets()} >= {"style.css", "navbar.css", "signin.css"}
+    assert {path.name for path in project_stylesheets()} >= {"style.css", "signin.css"}
 
 
 def test_the_table_of_named_colours_is_the_whole_table():
