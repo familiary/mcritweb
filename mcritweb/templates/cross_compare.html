@@ -106,8 +106,8 @@ Compare
     url.searchParams.set("samples", samples_string);
     url.searchParams.set("onlySelected", params.onlySelected);
     url.searchParams.set("minhashBandRange", params.minhashBandRange);
-    // A ticked "Force rematch" box is a POST with the CSRF token (post_action.js); a plain
-    // GET never rematches (#369).
+    {# A ticked "Force rematch" box is a POST with the CSRF token (post_action.js); a plain
+       GET never rematches (#369). #}
     if (params.rematch && typeof postTo === "function") {
       postTo(url.href, {"rematch": "true"});
     } else {
