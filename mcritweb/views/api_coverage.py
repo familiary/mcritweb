@@ -6,11 +6,13 @@ operations. None is an exception permitting a new state-changing UI-only action.
 
 JOB = '0123456789abcdef01234567'
 
-#: The one deliberate exception, with its reason: a token that could be issued over the API
-#: would be issued with whatever token leaked, which is what it exists to stop (#345).
+#: The deliberate exceptions, with their reasons: a token that could be issued over the API
+#: would be issued with whatever token leaked, which is what it exists to stop (#345), and
+#: an API caller already holds the token the settings page fetches for its owner.
 UI_ONLY_OPERATIONS = {
     'authentication.issue_management_token': 'only a signed-in admin may issue the management token',
     'authentication.revoke_management_token': 'pairs with the issue; the token is gone with the admin role',
+    'admin.show_apitoken': 'an API caller sends its own token with every request, so there is nothing to fetch',
 }
 UI_OPERATIONS = {
     'authentication.register': [('POST', 'auth/register')],
