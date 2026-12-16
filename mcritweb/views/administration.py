@@ -221,14 +221,13 @@ def regenerate_apitoken():
     user_info.apitoken = generate_apitoken()
     user_info.saveToDb()
     flash('A new API token was generated. Anything using the old one has to be updated.', category='success')
+    # neither page prints the new token, so the page this goes back to asks for it as
+    # soon as it has loaded, this once: both read and clear the mark
+    session[SHOW_APITOKEN_NOW] = True
     # back to the page the button was on: the settings page or the profile's developer
     # tab. The form names it, and only those two names are followed.
     if request.form.get('next') == 'profile':
         return redirect(url_for('authentication.profile') + '#developer')
-    # the settings page used to print the new token; it is not on the page any more, so
-    # the page asks for it as soon as it has loaded, this once. Only that page reads the
-    # mark, so it is not left behind for a later visit when the profile is where this goes
-    session[SHOW_APITOKEN_NOW] = True
     return redirect(url_for('authentication.settings'))
 
 @bp.route('/show_apitoken', methods=('POST',))

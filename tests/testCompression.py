@@ -49,9 +49,6 @@ def test_the_settings_page_is_gzipped(client, as_role):
 SECRET_VIEWS = {"mcritweb.views.administration.show_apitoken": None,
                 "mcritweb.views.administration.server": "admin_server.html",
                 "mcritweb.views.administration.change_server": "admin_server.html"}
-#: views that print no token but are token pages all the same, kept uncompressed: the
-#: profile fetches the token on a click (#347)
-TOKEN_PAGES = {"mcritweb.views.authentication.profile"}
 #: names with "token" in them that a template uses and that are not stored secrets: the
 #: visitor's own ?token= input, a registration token proposed afresh on every render, and
 #: whether one is asked for
@@ -63,7 +60,8 @@ NOT_SECRETS = {"register.html": {"query_token", "proposed_registration_token", "
                "settings.html": {"legacy_apitoken", "show_apitoken_now", "admin.regenerate_apitoken",
                                  "admin.show_apitoken", "show_apitoken.js"},
                # #347: the profile fetches the token on a click and never prints it
-               "profile.html": {"admin.regenerate_apitoken", "admin.show_apitoken", "legacy_apitoken", "show_apitoken.js"}}
+               "profile.html": {"admin.regenerate_apitoken", "admin.show_apitoken", "legacy_apitoken", "show_apitoken_now",
+                                "show_apitoken.js"}}
 #: a {{ }} or {% %} block, wherever a token can be printed from: directly, through a macro,
 #: a subscript or a variable set first. What it finds are names with "token" in them; the
 #: views hand templates the user and server records, whose fields are printed by name.
@@ -93,7 +91,7 @@ def test_the_token_scan_finds_a_token_however_it_is_printed():
 def test_the_pages_that_print_a_token_are_marked_as_showing_a_secret(app):
     """A page that shows a secret other than the CSRF token has to be marked. `app`
     imports the views, which is when they mark themselves."""
-    assert compression._UNCOMPRESSED_VIEWS == set(SECRET_VIEWS) | TOKEN_PAGES
+    assert compression._UNCOMPRESSED_VIEWS == set(SECRET_VIEWS)
     templates = pathlib.Path(__file__).resolve().parent.parent / "mcritweb" / "templates"
     printing = {}
     for path in templates.rglob("*.html"):

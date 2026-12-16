@@ -12,7 +12,6 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
-from mcritweb.compression import uncompressed
 from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, get_query_uploads, is_legacy_apitoken, utc_now
 from mcritweb.views.client import get_client
 from mcritweb.views.pagination import Pagination
@@ -573,7 +572,6 @@ def settings():
 
 @bp.route('/profile')
 @login_required
-@uncompressed
 def profile():
     """The signed-in user's own page: the account, what the role may do, the jobs and
     submissions the backend recorded under the username, the query uploads this
@@ -673,6 +671,7 @@ def render_profile(user_info, own):
         active_tab = tabs[0]
     return render_template(
         'profile.html',
+        show_apitoken_now=session.pop(SHOW_APITOKEN_NOW, False),
         tabs=tabs,
         active_tab=active_tab,
         account=account,

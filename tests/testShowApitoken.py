@@ -167,8 +167,8 @@ def test_a_regenerated_token_is_shown_on_the_page_it_leads_to(app, client, as_ro
 
 def test_a_token_rotated_on_the_profile_leads_back_to_it(app, client, as_role):
     """The profile's rotate button names the page it is on, and the new token is what the
-    route answers next. It is not on the page; the settings page's mark to show it at once
-    is not set either, so a later visit there does not fetch it unasked."""
+    route answers next. It is not on the page; the page fetches it as soon as it has loaded,
+    this once, and the mark is not left behind for a later visit to either page."""
     from mcritweb.db import UserInfo
     user_id = as_role("contributor")
     response = client.post("/admin/regenerate_apitoken", data={"csrf_token": page_csrf_token(client), "next": "profile"})
@@ -176,6 +176,9 @@ def test_a_token_rotated_on_the_profile_leads_back_to_it(app, client, as_role):
     with app.app_context():
         new_token = UserInfo.fromDb(user_id=user_id).apitoken
     assert new_token != "apitoken-contributor"
-    assert new_token not in client.get("/profile").get_data(as_text=True)
+    after = client.get("/profile").get_data(as_text=True)
+    assert new_token not in after
+    assert "data-show-now" in after
+    assert "data-show-now" not in client.get("/profile").get_data(as_text=True)
     assert "data-show-now" not in client.get("/settings").get_data(as_text=True)
     assert show(client, page_csrf_token(client)).get_json() == {"apitoken": new_token}
