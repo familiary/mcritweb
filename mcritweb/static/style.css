@@ -558,3 +558,13 @@ span[data-hint]:not(.score-swatch) {
 .status-message .btn-close {
   margin: 0 0 0 auto;
 }
+
+/* the chevron sits beside its label instead of at the far right of a wide panel (#387) */
+.accordion-button {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+.accordion-button::after {
+  margin-left: 0;
+}

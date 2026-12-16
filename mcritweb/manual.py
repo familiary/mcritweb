@@ -91,8 +91,11 @@ def render(image_url_prefix):
     if key not in _cache:
         # the input is a file in this repository, not anything a request supplied,
         # which is what makes marking the output safe defensible here
-        html = markdown.markdown(MANUAL_PATH.read_text(encoding="utf-8"), extensions=list(EXTENSIONS))
+        converter = markdown.Markdown(extensions=list(EXTENSIONS))
+        html = converter.convert(MANUAL_PATH.read_text(encoding="utf-8"))
         _cache.clear()
+        # the contents list the toc extension built beside the headings' ids (#387)
+        _cache[("toc", stamp)] = Markup(converter.toc)
         html = SCREENSHOT_SOURCE.sub(_with_size, html)
         html = html.replace(MARKDOWN_IMAGE_PREFIX, f'src="{image_url_prefix}')
         # the first screenshot is the page's largest paint; the rest download as they are scrolled to
@@ -101,3 +104,16 @@ def render(image_url_prefix):
             html = first + "<img " + rest.replace("<img ", '<img loading="lazy" ')
         _cache[key] = Markup(html)
     return _cache[key]
+
+
+def contents(image_url_prefix):
+    """The manual's table of contents as HTML, or an empty string if there is no manual.
+
+    Built together with, and cached like, the page `render()` returns, so it is
+    parsed from the markdown once per edit as well."""
+    render(image_url_prefix)
+    try:
+        stamp = MANUAL_PATH.stat().st_mtime_ns
+    except OSError:
+        return Markup("")
+    return _cache.get(("toc", stamp), Markup(""))

@@ -23,7 +23,7 @@ Query Sample: *{{ entry.sample_id|abs }}
         Metadata
       </button>
     </h2>
-    <div id="flush-collapseOne" class="accordion-collapse collapse" aria-labelledby="flush-headingOne" data-bs-parent="#accordionFlushExample">
+    <div id="flush-collapseOne" class="accordion-collapse collapse" aria-labelledby="flush-headingOne">
       <table class="table table-sm table-borderless" style="width:50%;">
         {% for key in entry.toDict() %}
           {% if loop.index <= 12 %}
@@ -50,7 +50,7 @@ Query Sample: *{{ entry.sample_id|abs }}
         Statistics
       </button>
     </h2>
-    <div id="flush-collapseTwo" class="accordion-collapse collapse" aria-labelledby="flush-headingTwo" data-bs-parent="#accordionFlushExample">
+    <div id="flush-collapseTwo" class="accordion-collapse collapse" aria-labelledby="flush-headingTwo">
       <table class="table table-sm table-borderless" style="width:50%;">
         {% for key in entry.statistics%}
         <tr>

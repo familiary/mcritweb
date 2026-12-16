@@ -8,6 +8,11 @@ Help
 
 {% block content %}
 <div class="container manual">
+  {% if contents %}
+  <nav aria-label="Contents">
+    {{ contents }}
+  </nav>
+  {% endif %}
   {{ manual }}
 </div>
 {% endblock %}

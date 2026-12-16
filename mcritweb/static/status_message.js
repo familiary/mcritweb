@@ -107,6 +107,14 @@ whenReady(function () {
     $('[data-bs-toggle="tooltip"], [data-toggle="tooltip"]').tooltip();
 });
 
+// Bootstrap tooltips stay up while the button has the keyboard focus; Escape puts away the one
+// on the focused element (WCAG 1.4.13, #387).
+document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && window.bootstrap) {
+        bootstrap.Tooltip.getInstance(document.activeElement)?.hide();
+    }
+});
+
 function mcritCopied(btn, value, copied) {
     if (!copied) {
         mcritStatus("Could not copy to the clipboard. It is selected here instead: press Ctrl+C to copy it.", {select: value});

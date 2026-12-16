@@ -14,6 +14,15 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Fixed
+
+- Small page fixes (#387). Timestamps are shown with their zone, as `<time datetime="...Z">` reading
+  "UTC". The cross compare order buttons are links, and the current one is marked with
+  `aria-current` instead of `aria-pressed`. An accordion's chevron sits beside its label rather
+  than at the far right, and a query sample's "Metadata" and "Statistics" panels can both be open.
+  The help manual has a table of contents. The cross compare picker no longer logs to the console,
+  and Escape closes a copy button's tooltip.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account
