@@ -59,6 +59,15 @@ rather than reconstructing it from the commit log at release time.
   **Upgrading:** the `user` table gains two columns for the management token, added on first start;
   scripts calling `admin/*` or `respawn` with an admin's regular token get 403 until they use one.
 
+### Changed
+
+- Every result table that pages through its rows now sorts by its column headers, over the whole
+  list on the server before the page is cut out of it, so page two continues where page one ended
+  (#50, #152). Each table sorts on its own, a sort starts again at page 1 and keeps the filters and
+  the other tables' pages, and the headers are plain links rather than click handlers. The match
+  tables of the result pages are now drawn from one set of macros in `table/match_row.html`
+  instead of a copy per page.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

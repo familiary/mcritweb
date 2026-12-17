@@ -215,6 +215,18 @@ tr.row-pending { background-color: var(--row-pending); }
     cursor: pointer;
   }
 
+  /* Issue #50. The result tables sort through a link in each header rather than a
+     click handler on the cell; it keeps the header's own colour, as the clickable
+     headers of the listing pages do. */
+  th > a.sort-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  th > a.sort-link:hover {
+    text-decoration: underline;
+  }
+
   /* Issue #41. A job's description can hold a long unbroken token: the filename of
      an upload, a SHA-256, or the raw `job.parameters` string the fallback branch of
      job_description prints for a method it does not recognise. With nowhere to break,
