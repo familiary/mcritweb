@@ -220,10 +220,14 @@ def regenerate_apitoken():
     user_info = g.user
     user_info.apitoken = generate_apitoken()
     user_info.saveToDb()
-    # the settings page this leads back to used to print the new token; it is not on the
-    # page any more, so the page asks for it as soon as it has loaded, this once
-    session[SHOW_APITOKEN_NOW] = True
     flash('A new API token was generated. Anything using the old one has to be updated.', category='success')
+    # neither page prints the new token, so the page this goes back to asks for it as
+    # soon as it has loaded, this once: both read and clear the mark
+    session[SHOW_APITOKEN_NOW] = True
+    # back to the page the button was on: the settings page or the profile's developer
+    # tab. The form names it, and only those two names are followed.
+    if request.form.get('next') == 'profile':
+        return redirect(url_for('authentication.profile') + '#developer')
     return redirect(url_for('authentication.settings'))
 
 @bp.route('/show_apitoken', methods=('POST',))
@@ -231,14 +235,16 @@ def regenerate_apitoken():
 @uncompressed
 @no_store
 def show_apitoken():
-    """The caller's API token, for the settings page's "Show token" button.
+    """The caller's API token, for the "Show token" button of the settings page and of
+    the profile's API token tab.
 
-    The page used to print it, which kept the whole page uncompressed and out of every
-    cache for a value most visits never look at. Only this answer carries it now. POST
-    only, so it is never fetched by a link, an <img> or a prefetch, and it needs the CSRF
-    token, so another site cannot have a browser post here either. The user comes from
-    the session, so it only ever answers with the caller's own token. A visitor and up,
-    as the API is: a pending account has a token the API does not accept.
+    The settings page used to print it, which kept the whole page uncompressed and out of
+    every cache for a value most visits never look at; the profile never has. Only this
+    answer carries it. POST only, so it is never fetched by a link, an <img> or a
+    prefetch, and it needs the CSRF token, so another site cannot have a browser post
+    here either. The user comes from the session, so it only ever answers with the
+    caller's own token. A visitor and up, as the API is: a pending account has a token
+    the API does not accept.
     """
     return jsonify(apitoken=g.user.apitoken)
 

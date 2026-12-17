@@ -58,7 +58,10 @@ NOT_SECRETS = {"register.html": {"query_token", "proposed_registration_token", "
                # whether the token is a legacy one, whether to fetch it at once after a
                # regenerate, and the routes that replace it and fetch it - not the token
                "settings.html": {"legacy_apitoken", "show_apitoken_now", "admin.regenerate_apitoken",
-                                 "admin.show_apitoken", "show_apitoken.js"}}
+                                 "admin.show_apitoken", "show_apitoken.js"},
+               # #347: the profile fetches the token on a click and never prints it
+               "profile.html": {"admin.regenerate_apitoken", "admin.show_apitoken", "legacy_apitoken", "show_apitoken_now",
+                                "show_apitoken.js"}}
 #: a {{ }} or {% %} block, wherever a token can be printed from: directly, through a macro,
 #: a subscript or a variable set first. What it finds are names with "token" in them; the
 #: views hand templates the user and server records, whose fields are printed by name.

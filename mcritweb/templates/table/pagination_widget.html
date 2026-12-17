@@ -83,7 +83,7 @@
     </li>
     <li class="page-item">
       <select aria-label="Rows per page" class="form-select page-link" {{ _get_limit_onchange(**kwargs) }} style="border: none; background: transparent;">
-        {% for limit_option in [10, 25, 50, 100, 250] %}
+        {% for limit_option in pagination.limit_options %}
           <option value="{{ limit_option }}" {% if pagination.limit == limit_option %}selected{% endif %}>{{ limit_option }}</option>
         {% endfor %}
       </select>

@@ -1,12 +1,13 @@
 #!/usr/bin/python
-"""The API token is fetched when it is asked for, not printed into /settings.
+"""The API token is fetched when it is asked for, not printed into /settings or /profile.
 
 The settings page printed the token, a secret that is the same in every response, so the
 page was sent uncompressed (a BREACH attack reads such a secret out of a compressed
 response's length) and with `Cache-Control: no-store`. That kept 40 KB and more of HTML
-uncompressed on every visit, for a value most visits never look at. The page now holds a
-"Show token" button, which POSTs to admin.show_apitoken, and only that small answer
-carries the token.
+uncompressed on every visit, for a value most visits never look at. The profile's first
+revision printed it four times: in a span behind d-none, in a copy button's attribute and
+in two snippets. Both pages now hold a "Show token" button, which POSTs to
+admin.show_apitoken, and only that small answer carries the token.
 
 CSRF protection is switched back on in this module, as in testCsrf.py: the route has to
 refuse a request without this session's token, so that another site cannot have the
@@ -52,12 +53,13 @@ def show(client, token, **kwargs):
 
 # --- the page ------------------------------------------------------------------------
 
+@pytest.mark.parametrize("path", ["/settings", "/profile"])
 @pytest.mark.parametrize("role", ["pending", "visitor", "contributor", "admin"])
-def test_the_settings_page_holds_no_token(client, as_role, role):
+def test_the_page_holds_no_token(client, as_role, role, path):
     """The token was printed into the page, which kept the page uncompressed and
     out of every cache for as long as the token was on it."""
     as_role(role)
-    page = client.get("/settings")
+    page = client.get(path)
     assert page.status_code == 200
     body = page.get_data(as_text=True)
     assert f"apitoken-{role}" not in body
@@ -137,7 +139,7 @@ def test_it_refuses_a_signed_out_caller(client, make_user):
 
 
 def test_it_refuses_an_account_that_cannot_use_the_api(client, as_role):
-    """A pending account was never shown its token, and the API refuses it."""
+    """A pending account is shown no token, and the API refuses it."""
     as_role("pending")
     response = show(client, page_csrf_token(client))
     assert response.status_code == 403
@@ -159,5 +161,24 @@ def test_a_regenerated_token_is_shown_on_the_page_it_leads_to(app, client, as_ro
     assert new_token != "apitoken-contributor"
     assert new_token not in after
     assert "data-show-now" in after
+    assert "data-show-now" not in client.get("/settings").get_data(as_text=True)
+    assert show(client, page_csrf_token(client)).get_json() == {"apitoken": new_token}
+
+
+def test_a_token_rotated_on_the_profile_leads_back_to_it(app, client, as_role):
+    """The profile's rotate button names the page it is on, and the new token is what the
+    route answers next. It is not on the page; the page fetches it as soon as it has loaded,
+    this once, and the mark is not left behind for a later visit to either page."""
+    from mcritweb.db import UserInfo
+    user_id = as_role("contributor")
+    response = client.post("/admin/regenerate_apitoken", data={"csrf_token": page_csrf_token(client), "next": "profile"})
+    assert response.status_code == 302 and response.headers["Location"].endswith("/profile#developer")
+    with app.app_context():
+        new_token = UserInfo.fromDb(user_id=user_id).apitoken
+    assert new_token != "apitoken-contributor"
+    after = client.get("/profile").get_data(as_text=True)
+    assert new_token not in after
+    assert "data-show-now" in after
+    assert "data-show-now" not in client.get("/profile").get_data(as_text=True)
     assert "data-show-now" not in client.get("/settings").get_data(as_text=True)
     assert show(client, page_csrf_token(client)).get_json() == {"apitoken": new_token}

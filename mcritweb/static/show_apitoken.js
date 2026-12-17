@@ -1,5 +1,6 @@
-// The settings page's "Show token" button: fetches the account's API token and puts it on
-// the page, next to its copy button.
+// The "Show token" button of the settings page and of the profile's API token tab: fetches
+// the account's API token and puts it on the page, next to its copy button and, on the
+// profile, into the example snippets (data-apitoken-slot).
 //
 // The page used to print the token, a secret that is the same in every response, so it
 // could not be compressed (a BREACH attack reads such a secret out of a compressed
@@ -9,7 +10,8 @@
 // own (data-show-now), as the new token used to be on the page that followed.
 //
 // Deferred from settings.html's style block, so it runs after post_action.js, which
-// base.html defers above that block. It needs neither jQuery nor Bootstrap.
+// base.html defers above that block; the profile loads it at the end of the page, after
+// the elements it reads. It needs neither jQuery nor Bootstrap.
 
 var mcritShowApitoken = (function () {
     var button = document.querySelector("[data-show-apitoken]");
@@ -20,6 +22,8 @@ var mcritShowApitoken = (function () {
     var copy = document.getElementById("apitoken-copy");
     var copyButton = copy.querySelector(".btn-clipboard");
     var status = document.getElementById("apitoken-status");
+    var slots = Array.prototype.slice.call(document.querySelectorAll("[data-apitoken-slot]"));
+    var placeholders = slots.map(function (slot) { return slot.textContent; });
     var FAILED = "Could not load the API token. Reload the page and try again; if it fails again, sign in again.";
 
     // a polite live region, on the page from the start, so that it is read out when it changes
@@ -35,6 +39,9 @@ var mcritShowApitoken = (function () {
         copyButton.setAttribute("data-clipboard-value", "");
         copy.hidden = true;
         button.hidden = false;
+        slots.forEach(function (slot, index) {
+            slot.textContent = placeholders[index];
+        });
     }
 
     function show(pressed) {
@@ -58,6 +65,9 @@ var mcritShowApitoken = (function () {
             }
             value.textContent = answer.apitoken;
             copyButton.setAttribute("data-clipboard-value", answer.apitoken);
+            slots.forEach(function (slot) {
+                slot.textContent = answer.apitoken;
+            });
             copy.hidden = false;
             button.hidden = true;
             say("API token shown.", false);

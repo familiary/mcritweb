@@ -14,6 +14,25 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Added
+
+- A `/profile` page next to `/settings`, linked from the account menu (#347): the account and what
+  its role may do, the jobs and the submissions the backend recorded under the username, the query
+  uploads this instance kept for the account, and the API token behind a button. The jobs are keyed
+  by the username at the time of each request, so a renamed account's earlier jobs stay under the
+  old name. A pending account sees neither jobs nor submissions, as it cannot read the queue
+  elsewhere, and the submissions are capped at 50 a page, since each finished one costs a backend
+  lookup.
+- Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
+  account, a table of what its role may do here, the jobs and the sample submissions the backend
+  recorded under the username, the query uploads this instance kept for the account (an admin sees
+  everyone's), and, for a role the API accepts, the API token behind a "Show token" button with
+  `mcrit` and `curl` examples. The token is fetched from `POST /admin/show_apitoken`, which answers
+  only the caller's own token, and is never written into the page. The `/api/jobs` passthrough
+  forwards `username` and gains `jobs/count`. **Upgrading:** the `query_upload` table gains a
+  `user_id` column on the first start; uploads kept before it have no owner, so they show on no
+  one's profile but an admin's.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

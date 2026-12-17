@@ -120,6 +120,7 @@ ROUTE_POLICY = {
     # sessions everywhere (#284), so a GET only shows the button that posts it
     "authentication.logout": (LOGGED_IN, WRITES_ON_POST),
     "authentication.settings": (LOGGED_IN, READ_ONLY),
+    "authentication.profile": (LOGGED_IN, READ_ONLY),
     "admin.change_username": (LOGGED_IN, WRITES_ON_POST),
     "admin.change_password": (LOGGED_IN, WRITES_ON_POST),
     "admin.change_default_filter": (LOGGED_IN, WRITES_ON_POST),
@@ -133,7 +134,7 @@ ROUTE_POLICY = {
 
     # --- visitor and above -------------------------------------------------------
     # POST only, and only ever the caller's own token: to whom the API admits, as
-    # settings.html showed it
+    # settings.html showed it; the "Show token" buttons of settings and the profile
     "admin.show_apitoken": (VISITOR, READ_ONLY),
     "explore.families": (VISITOR, READ_ONLY),
     # the family type-ahead behind the edit modals (#77), and since #192 behind the
