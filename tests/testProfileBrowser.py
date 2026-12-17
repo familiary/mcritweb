@@ -128,7 +128,8 @@ def test_the_capability_table_is_read_without_swiping(open_profile, width):
 
     seen = open_profile(use, width=width)
     assert seen["overflow"] == 0, f"at {width}px the capability table is {seen['overflow']}px wider than its box"
-    assert len(seen["rows"]) == 7
+    # the rows of testProfile.CAPABILITY_LEVELS, "API administration" (#346) included
+    assert len(seen["rows"]) == 8
     for row in seen["rows"]:
         assert row["description"] and row["description"] in row["visible"], f"at {width}px the description is not on screen: {row}"
 
