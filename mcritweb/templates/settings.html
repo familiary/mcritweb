@@ -105,6 +105,36 @@ Settings
         </td>
       </tr>
       {% endif %}
+      {# admin/* and respawn take this instead of the apitoken. Only its hash is kept,
+         so it is printed on the page that issued it and never again. #345 #}
+      {% if user_info.role == 'admin' %}
+      <tr>
+        <td>management token:</td>
+        <td>
+          {% if new_management_token %}
+          <code>{{ new_management_token }}</code> {{ clipboard_btn(new_management_token) }}
+          <div class="text-warning small mt-1">Copy it now: it is not shown again.</div>
+          {% elif user_info.has_management_token %}
+          {% if user_info.management_token_expires %}Expires {{ user_info.management_token_expires.strftime('%Y-%m-%d %H:%M') }} UTC.{% else %}Never expires.{% endif %}
+          {% else %}
+          None. It is needed for <code>admin/*</code> and <code>respawn</code> on the API.
+          {% endif %}
+          <button type="button" class="btn btn-outline-dark btn-sm"
+                  data-post="{{ url_for('authentication.issue_management_token') }}"
+                  aria-label="Issue a new management token"
+                  title="Issue a new management token. Anything using the old one stops working.">
+            <i class="fa-solid fa-arrows-rotate"></i>
+          </button>
+          {% if user_info.has_management_token %}
+          <button type="button" class="btn btn-outline-danger btn-sm"
+                  data-post="{{ url_for('authentication.revoke_management_token') }}"
+                  aria-label="Revoke the management token" title="Revoke the management token.">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endif %}
     </table>
     <div class="mt-3">
       <a href="{{ url_for('authentication.profile') }}" class="btn btn-outline-primary btn-sm">

@@ -203,6 +203,7 @@ CAPABILITY_LEVELS = {
     "Family and function edits": CONTRIBUTOR,
     "Import and export": CONTRIBUTOR,
     "REST API": None,
+    "API administration": ADMIN,
     "Server and user administration": ADMIN,
 }
 
@@ -235,13 +236,21 @@ def test_every_cell_renders_as_a_badge_the_template_knows(client, as_role, role)
 
 
 def test_the_api_row_says_what_the_api_holds_to_contributors(app):
-    """api.py's CONTRIBUTOR_ONLY holds adding a sample to contributors; everything else a
-    visitor's token may do. The row reads that list rather than restating it."""
+    """api.py's ROUTES holds adding a sample to contributors; everything else a visitor's
+    token may do. The row reads the route table rather than restating it."""
     with app.test_request_context("/profile"):
         rows = {row["name"]: row for row in get_role_capabilities()}["REST API"]
     assert rows["visitor"] == {"kind": "limited", "label": "Read and query"}
     assert rows["contributor"] == rows["admin"] == {"kind": "allowed", "label": "Read, query and submit"}
     assert rows["pending"]["kind"] == "restricted"
+
+
+def test_the_api_administration_row_names_the_management_token(app):
+    """admin/* and respawn take an admin's management token (#345), read from ROUTES."""
+    with app.test_request_context("/profile"):
+        row = {row["name"]: row for row in get_role_capabilities()}["API administration"]
+    assert row["admin"] == {"kind": "allowed", "label": "With the management token"}
+    assert all(row[role]["kind"] == "restricted" for role in ("pending", "visitor", "contributor"))
 
 
 def test_the_query_cap_is_read_from_the_configuration(app, client, as_role):

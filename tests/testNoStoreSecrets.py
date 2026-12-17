@@ -30,6 +30,14 @@ def test_the_server_page_is_not_stored(client, as_role):
     assert "no-store" in page.headers.get("Cache-Control", "")
 
 
+def test_a_new_management_token_is_not_stored(client, as_role):
+    """The page that answers issuing one shows the management token, once (#345)."""
+    as_role("admin")
+    page = client.post("/settings/management_token")
+    assert page.status_code == 200
+    assert "no-store" in page.headers.get("Cache-Control", "")
+
+
 def test_the_server_page_after_a_change_is_not_stored(client, as_role):
     """change_server renders the same page, registration token included, from a POST."""
     as_role("admin")
@@ -54,6 +62,7 @@ def test_every_page_marked_as_showing_a_secret_is_not_stored(app):
     assert compression._UNCOMPRESSED_VIEWS == {
         "mcritweb.views.administration.show_apitoken",
         "mcritweb.views.administration.server",
-        "mcritweb.views.administration.change_server"}
-    for endpoint in ("admin.show_apitoken", "admin.server", "admin.change_server"):
+        "mcritweb.views.administration.change_server",
+        "mcritweb.views.authentication.issue_management_token"}
+    for endpoint in ("admin.show_apitoken", "admin.server", "admin.change_server", "authentication.issue_management_token"):
         assert getattr(app.view_functions[endpoint], "no_store", False), endpoint

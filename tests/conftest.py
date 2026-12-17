@@ -375,7 +375,11 @@ def make_user(app):
             user_info.role = role
             user_info.apitoken = f"apitoken-{role}"
             user_info.saveToDb()
-            return UserInfo.fromDb(username=username).user_id
+            user_id = UserInfo.fromDb(username=username).user_id
+            if role == "admin":
+                # admin/* and respawn take this one instead (#345); see management_headers
+                db.store_management_token(user_id, f"mgmt_{username}", None)
+            return user_id
     return _make_user
 
 
