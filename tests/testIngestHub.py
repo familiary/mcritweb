@@ -84,6 +84,15 @@ def test_a_visitor_is_told_what_the_role_lacks_and_loads_no_zone_script(client, 
     assert "Dropzone.forElement" not in html and "dropzone.js" not in html
 
 
+@pytest.mark.parametrize("tab", ["submit", "import"])
+def test_a_visitor_notice_tab_still_refuses_a_file_dropped_beside_the_zone(client, as_role, tab):
+    """The drop guard lives in upload_form.js. A notice tab loaded no script of the upload
+    form and suppresses the drop overlay, so a file dropped on it opened in place of the page."""
+    as_role("visitor")
+    html = client.get(f"/data/ingest/{tab}").get_data(as_text=True)
+    assert re.search(r'<script nonce="[^"]+" defer src="/static/upload_form\.js', html)
+
+
 @pytest.mark.parametrize("old, tab", [("/analyze/query", "query"), ("/data/submit", "submit"), ("/data/import", "import")])
 def test_an_old_page_sends_a_get_to_its_tab_with_the_query_string(client, as_role, old, tab):
     """Two entry points to the same forms would drift apart, so the old URLs only keep

@@ -182,3 +182,15 @@ def test_a_token_rotated_on_the_profile_leads_back_to_it(app, client, as_role):
     assert "data-show-now" not in client.get("/profile").get_data(as_text=True)
     assert "data-show-now" not in client.get("/settings").get_data(as_text=True)
     assert show(client, page_csrf_token(client)).get_json() == {"apitoken": new_token}
+
+
+@pytest.mark.parametrize("page", ["/settings", "/profile"])
+def test_the_script_runs_after_post_action_js_on_both_pages(client, as_role, page):
+    """After a regenerate the script fetches the token as the page loads, with post_action.js's
+    csrfToken(). base.html defers post_action.js; the profile loaded show_apitoken.js without
+    `defer`, so it ran first, the call threw, and the Show token button stayed disabled."""
+    as_role("contributor")
+    html = client.get(page).get_data(as_text=True)
+    assert re.search(r'<script nonce="[^"]+" defer src="/static/post_action\.js"', html)
+    assert re.search(r'<script nonce="[^"]+" defer src="/static/show_apitoken\.js"', html)
+    assert html.index("/static/post_action.js") < html.index("/static/show_apitoken.js")

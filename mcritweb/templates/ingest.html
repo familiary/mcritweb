@@ -12,6 +12,11 @@
     {% else %}
       {{ submit_or_query_dropzone_js(select_form_type=False) }}
     {% endif %}
+  {% else %}
+    {# no zone and no overlay on a visitor's notice tab, but the drop guard of upload_form.js:
+       without it a file dropped on the notice opened in place of the page. Its form and
+       overlay parts find neither and leave the page alone. #}
+    <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='upload_form.js') }}"></script>
   {% endif %}
 {% endblock %}
 {% set suppress_dropzone_overlay = true %}

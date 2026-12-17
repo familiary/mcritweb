@@ -371,6 +371,6 @@ print(client.getStatus())</code></pre>
 {{ pagination_js() }}
 <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='profile.js') }}"></script>
 {% if can_use_api %}
-<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='show_apitoken.js') }}"></script>
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='show_apitoken.js') }}"></script>
 {% endif %}
 {% endblock %}

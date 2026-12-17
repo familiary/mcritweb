@@ -9,9 +9,10 @@
 // other site can make a browser ask for it. After a regenerate the page asks once on its
 // own (data-show-now), as the new token used to be on the page that followed.
 //
-// Deferred from settings.html's style block, so it runs after post_action.js, which
-// base.html defers above that block; the profile loads it at the end of the page, after
-// the elements it reads. It needs neither jQuery nor Bootstrap.
+// Deferred on both pages (from settings.html's style block, from the end of the profile),
+// so it runs after post_action.js, which base.html defers above them: the show after a
+// regenerate calls post_action.js's csrfToken() at once. It needs neither jQuery nor
+// Bootstrap.
 
 var mcritShowApitoken = (function () {
     var button = document.querySelector("[data-show-apitoken]");

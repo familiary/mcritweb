@@ -459,6 +459,17 @@ form.form-inline input {
   padding: 1rem;
   font-size: 0.875rem;
 }
+/* the snippets' Bootstrap cards keep Bootstrap's white in the dark theme unless they take
+   the palette's names, as the profile card around them does */
+.profile-card .card {
+  background-color: var(--surface-page);
+  border-color: var(--border-subtle);
+  color: var(--text-body);
+}
+.profile-card .card-header {
+  background-color: var(--surface-chrome);
+  border-bottom-color: var(--border-subtle);
+}
 
 /* hint.css tooltips: the data-hint attribute, drawn by the element's ::after with a ::before
    arrow. hint.css is vendored and linked after this file, so the rules that change one of
