@@ -90,6 +90,11 @@ MUTATING_CLIENT_CALLS = {
 # a new entry is a regression. Both are empty - keep them that way.
 IN_VIEW_GUARD = set()
 
+# Routes that answer a visitor's GET with the ingest tab the form now lives on, whose
+# notice says what the role lacks, instead of a 403 (#349). The POST still meets the
+# role check, and anyone below a visitor is refused as usual.
+VISITOR_GET_TO_INGEST = {"data.submit": "/data/ingest/submit", "data.import_view": "/data/ingest/import"}
+
 # `@<role>_required` written above `@bp.route` never runs, because bp.route is
 # applied first and registers the undecorated function.
 KNOWN_INERT_DECORATORS = set()
@@ -152,6 +157,10 @@ ROUTE_POLICY = {
     "explore.getPicBlockMatches": (VISITOR, READ_ONLY),
     "explore.search": (VISITOR, READ_ONLY),
     "explore.statistics": (VISITOR, READ_ONLY),
+    "explore.users": (VISITOR, READ_ONLY),
+    # another account's profile: its name, role and submissions for a visitor and up,
+    # the whole page for an admin. The own page is authentication.profile, LOGGED_IN
+    "authentication.profile_of": (VISITOR, READ_ONLY),
     "analyze.compare": (VISITOR, READ_ONLY),
     "analyze.compare_versus": (VISITOR, READ_ONLY),
     "analyze.compare_submit_query": (VISITOR, READ_ONLY),
@@ -187,6 +196,7 @@ ROUTE_POLICY = {
     "analyze.start_unique_blocks": (VISITOR, WRITES_ON_GET),
     "analyze.start_cross_compare": (VISITOR, WRITES_ON_GET),
     "analyze.query": (VISITOR, WRITES_ON_POST),
+    "data.ingest": (VISITOR, READ_ONLY),
     "data.jobs": (VISITOR, READ_ONLY),
     "data.job_by_id": (VISITOR, READ_ONLY),
     "data.job_status": (VISITOR, READ_ONLY),

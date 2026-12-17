@@ -13,7 +13,7 @@
     <a class="nav-link {% if active=='blocks' %}active{% endif %}" href="{{ url_for('analyze.unique_blocks') }}">Blocks</a>
   </li>
   <li class="nav-item">
-    <a class="nav-link {% if active=='query' %}active{% endif %}"  href="{{ url_for('analyze.query') }}">Query</a>
+    <a class="nav-link {% if active=='query' %}active{% endif %}"  href="{{ url_for('data.ingest', tab='query') }}">Query</a>
   </li>
 </ul>
 {% endmacro %}
