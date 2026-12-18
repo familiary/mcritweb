@@ -80,6 +80,10 @@ class FakeMcritClient:
         self._record("getQueueData", *args, **kwargs)
         return []
 
+    def getQueueCount(self, *args, **kwargs):
+        self._record("getQueueCount", *args, **kwargs)
+        return 0
+
     def search_samples(self, *args, **kwargs):
         self._record("search_samples", *args, **kwargs)
         return self.empty_search_result()
@@ -371,7 +375,11 @@ def make_user(app):
             user_info.role = role
             user_info.apitoken = f"apitoken-{role}"
             user_info.saveToDb()
-            return UserInfo.fromDb(username=username).user_id
+            user_id = UserInfo.fromDb(username=username).user_id
+            if role == "admin":
+                # admin/* and respawn take this one instead (#345); see management_headers
+                db.store_management_token(user_id, f"mgmt_{username}", None)
+            return user_id
     return _make_user
 
 

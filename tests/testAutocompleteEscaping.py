@@ -97,7 +97,7 @@ TYPE_AHEAD_PAGES = (
     "/explore/samples",
     "/explore/families/1",
     "/explore/samples/0",
-    "/data/submit",
+    "/data/ingest/submit",
 )
 
 #: The pages the browser test can drive. `/explore/families/<id>` is missing on

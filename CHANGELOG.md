@@ -14,6 +14,54 @@ rather than reconstructing it from the commit log at release time.
 
 ## [Unreleased]
 
+### Added
+
+- Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
+  account, a table of what its role may do here, the jobs and the sample submissions the backend
+  recorded under the username, the query uploads this instance kept for the account (an admin sees
+  everyone's), and, for a role the API accepts, the API token behind a "Show token" button with
+  `mcrit` and `curl` examples. The jobs are keyed by the username at the time of each request, so a
+  renamed account's earlier jobs stay under the old name. The token is fetched from
+  `POST /admin/show_apitoken`, which answers only the caller's own token, and is never written into
+  the page. The `/api/jobs` passthrough forwards `username` and gains `jobs/count`. **Upgrading:** the
+  `query_upload` table gains a `user_id` column on the first start; uploads kept before it have no
+  owner, so they show on no one's profile but an admin's.
+- `/data/ingest` is the one place for the query, submit and import forms, behind one tab row (#349).
+  Each form still posts to its old route, so the role checks stay there, and a GET to
+  `/analyze/query`, `/data/submit` or `/data/import` lands on the matching tab with its query
+  string, so bookmarks keep working. A visitor's GET of the last two lands there too, on the tab's
+  notice of what the role lacks, where it was a 403. In multi-user mode, `/explore/users` lists the
+  accounts with their submission counts, and `/profile/<username>` shows another account's name and
+  submissions; only an admin sees the roles, the pending accounts and the dates. A visitor can now
+  see the other account names, which master did not show. The id, the dates, the jobs, the query
+  uploads and the token never reach a peer's page, and both pages show at most 50 rows, since each
+  costs a backend call. The submit form no longer throws on a visitor's query page when the filename
+  lookup answers 403.
+- The token API can now do everything the web UI does (#346, #345): account setup and preferences,
+  deleting your own account, browsing and editing the corpus, submitting analyses and reading their
+  results, LinkHunt, YARA, diagrams, function graphs and diffs, query promotion, import and export,
+  and user and server administration. No operation needs a lower role than the page it stands for,
+  tests fail when a new page or `McritClient` method has no API counterpart, and
+  `GET /api/capabilities` lists what the installed mcrit supports. `GET /api/jobs/<id>/download`
+  serves the cached report like the web UI's download does, so the file is named
+  `mcrit_result_<id>.json` there too. `auth/token` and `auth/register` take no token, so they accept
+  only `application/json`. User and server administration and `respawn` take an admin's separate
+  management token instead of the regular one, issued on `/settings` and shown once, since only its
+  hash is stored; it expires after `MCRITWEB_MANAGEMENT_TOKEN_DAYS` (default 90, 0 = never) and is
+  deleted when the account stops being admin or changes its password. Admin requests and those that
+  delete, `POST jobs/delete-selection` included, are logged with the account. See `docs/api.md`.
+  **Upgrading:** the `user` table gains two columns for the management token, added on first start;
+  scripts calling `admin/*` or `respawn` with an admin's regular token get 403 until they use one.
+
+### Changed
+
+- Every result table that pages through its rows now sorts by its column headers, over the whole
+  list on the server before the page is cut out of it, so page two continues where page one ended
+  (#50, #152). Each table sorts on its own, a sort starts again at page 1 and keeps the filters and
+  the other tables' pages, and the headers are plain links rather than click handlers. The match
+  tables of the result pages are now drawn from one set of macros in `table/match_row.html`
+  instead of a copy per page.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

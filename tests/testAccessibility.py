@@ -43,7 +43,7 @@ VISITOR_PAGES = [
     "/explore/functions/0",
     "/explore/statistics",
     "/data/matches/function/0/1",
-    "/analyze/query",
+    "/data/ingest/query",
     "/analyze/compare",
     "/analyze/compare_versus",
     "/analyze/cross_compare",
@@ -52,6 +52,7 @@ VISITOR_PAGES = [
     "/analyze/cross_compare?samples=0,1",
     "/analyze/unique_blocks?samples=0,1",
     "/settings",
+    "/profile",
     "/help",
     f"/data/jobs/{job_id_of('matches_for_sample')}",
     f"/data/linkhunt/{job_id_of('matches_for_sample')}",
@@ -63,8 +64,8 @@ VISITOR_PAGES = [
     f"/data/result/{job_id_of('matches_for_sample_vs')}?samid=3",
     f"/data/result/{job_id_of('matches_for_sample')}?funid=2",
 ]
-CONTRIBUTOR_PAGES = ["/data/submit"]
-ADMIN_PAGES = ["/admin/server", "/admin/users/", "/data/import", f"/data/result/{job_id_of('maintenance_rebuild_index')}"]
+CONTRIBUTOR_PAGES = ["/data/ingest/submit"]
+ADMIN_PAGES = ["/admin/server", "/admin/users/", "/data/ingest/import", f"/data/result/{job_id_of('maintenance_rebuild_index')}"]
 
 
 @pytest.fixture
