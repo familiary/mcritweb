@@ -62,6 +62,14 @@ rather than reconstructing it from the commit log at release time.
   tables of the result pages are now drawn from one set of macros in `table/match_row.html`
   instead of a copy per page.
 
+### Fixed
+
+- **Visitors no longer see Edit, Export and Delete buttons that only lead to a 403 (#455).** The
+  buttons on the sample and family lists and pages, the job delete trash in the job rows and the
+  "Delete these jobs" trash on the jobs page are now shown to contributors and admins only, the
+  roles whose routes accept them. A visitor used to type changes into the edit dialog and lose
+  them on Submit Changes.
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

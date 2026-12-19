@@ -220,7 +220,7 @@ def test_the_upload_page_wires_its_form(open_as, live_server):
 
 
 def test_the_job_delete_confirmation_opens(open_as, live_server):
-    page = ready(open_as("visitor"), f"{live_server}/data/jobs?state=finished")
+    page = ready(open_as("contributor"), f"{live_server}/data/jobs?state=finished")
 
     page.locator(".confirm-delete").first.click()
     page.wait_for_selector("#jobDeleteModal.show")
