@@ -207,7 +207,8 @@ def test_two_first_registrations_make_one_admin(app, monkeypatch):
     assert server_url == {"operator": "http://127.0.0.1:8001", "other": "http://127.0.0.1:8002"}[admin]
 
     loser = "other" if admin == "operator" else "operator"
-    assert "/login" in responses[admin][1].headers["Location"]
+    # the admin is signed in and sent where a login goes (#457)
+    assert responses[admin][1].headers["Location"] == "/"
     # the other request is sent back to /register, which now shows the ordinary form,
     # asking for the registration token the admin just set, instead of the setup form
     loser_client, loser_response = responses[loser]
