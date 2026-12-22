@@ -2,44 +2,82 @@
 {% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id, mark %}
 {% from 'table/row_decoration.html' import row_tint, badge_column_header, badge_column_cell %}
 
-{% macro family_row_std_js() %}
+{# The confirmation before a family goes: what goes, and whether its samples go with it. #}
+{% macro family_delete_modal() %}
+<div class="modal fade" id="deleteFamilyModal" tabindex="-1" aria-labelledby="deleteFamilyModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form action="{{ url_for('explore.delete_family') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="family_id" id="delete_family_id" value="">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="deleteFamilyModalLabel">Delete Family</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p>This deletes the family. It cannot be undone.</p>
+          <dl class="row">
+            <dt class="col-sm-3">Family</dt><dd class="col-sm-9" id="delete_family_name"></dd>
+            <dt class="col-sm-3">Samples</dt><dd class="col-sm-9" id="delete_family_num_samples"></dd>
+          </dl>
+          <div class="form-group">
+            <input type="checkbox" value="" name="family_keeping_samples" id="family_keeping_samples" checked>
+            &nbsp;&nbsp;
+            <label for="family_keeping_samples" class="col-form-label">Keep the samples (move them to the unknown family)</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="delete_family_cancel" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger" id="button_delete_family">Delete Family</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro family_dialogs_js() %}
 <script nonce="{{ csp_nonce() }}">
   whenReady(function(){
-    // delegated, so the listener holds whichever modal the page has, including one a
-    // live search (live_search.js) brings in; Bootstrap's modal events bubble
+    {# delegated, so the listener holds whichever modal the page has, including one a
+       live search (live_search.js) brings in; Bootstrap's modal events bubble #}
     document.addEventListener('show.bs.modal', function (event) {
-    var editFamilyModal = event.target;
-    if (editFamilyModal.id !== 'editFamilyModal') {
-      return;
-    }
-    // Button that triggered the modal
-    var button = event.relatedTarget;
-    // Extract info from data-bs-* attributes
-    var family_id = button.getAttribute('data-bs-familyid');
-    var family_name = button.getAttribute('data-bs-familyname');
-    var is_library = button.getAttribute('data-bs-islibrary');
-    // Update the modal's content.
-    var modalTitle = editFamilyModal.querySelector('.modal-title');
-    var modalBodyFamilyName = editFamilyModal.querySelector('.modal-body #family_new_name');
-    var modalBodyFamilyId = editFamilyModal.querySelector('.modal-body #family_id');
-    var modalBodyLibrary = editFamilyModal.querySelector('.modal-body #family_is_library');
-  
-    modalTitle.textContent = 'Change Data for Family ' + family_id;
-    modalBodyFamilyName.value = family_name;
-    modalBodyFamilyId.value = family_id;
-    if (is_library == "True") {
-      modalBodyLibrary.checked = true;
-    }
-    else {
-      modalBodyLibrary.checked = false;
-    }
-    })
+      var modal = event.target;
+      // Button that triggered the modal; its data-bs-* attributes carry the family
+      var button = event.relatedTarget;
+      if (modal.id === 'editFamilyModal') {
+        var family_id = button.getAttribute('data-bs-familyid');
+        modal.querySelector('.modal-title').textContent = 'Change Data for Family ' + family_id;
+        modal.querySelector('.modal-body #family_new_name').value = button.getAttribute('data-bs-familyname');
+        modal.querySelector('.modal-body #family_id').value = family_id;
+        modal.querySelector('.modal-body #family_is_library').checked = button.getAttribute('data-bs-islibrary') == "True";
+      } else if (modal.id === 'deleteFamilyModal') {
+        modal.querySelector('#delete_family_id').value = button.getAttribute('data-bs-familyid');
+        modal.querySelector('#delete_family_name').textContent = button.getAttribute('data-bs-familyname') || '(unnamed)';
+        modal.querySelector('#delete_family_num_samples').textContent = button.getAttribute('data-bs-numsamples');
+        // every opening starts from the safe default
+        modal.querySelector('#family_keeping_samples').checked = true;
+      }
+    });
+    {# a deletion cannot be undone, so Cancel is where the keyboard starts #}
+    document.addEventListener('shown.bs.modal', function (event) {
+      var modal = event.target;
+      if (modal.id === 'deleteFamilyModal') {
+        modal.querySelector('#delete_family_cancel').focus();
+      }
+    });
+  });
+</script>
+{% endmacro %}
 
-
-    // delegated, so rows a live search swaps in follow too
+{% macro family_row_std_js() %}
+{{ family_dialogs_js() }}
+<script nonce="{{ csp_nonce() }}">
+  whenReady(function(){
+    {# delegated, so rows a live search swaps in follow too #}
     $(document).on("click", "tr.family-row", function(e){
-      // links and buttons in the row (edit, compare, export, Malpedia) do their own thing;
-      // closest() also catches a click on the icon inside them
+      {# links and buttons in the row (edit, delete, compare, export, Malpedia) do their own thing;
+         closest() also catches a click on the icon inside them #}
       if ($(e.target).closest("a, button").length) {
         return;
       }
@@ -115,6 +153,9 @@
       {% endif %}
       {% if show_edit %}
       <a class="btn btn-outline-dark btn-sm" id="family_{{ family.family_id }}_edit" role="button" data-bs-toggle="modal" data-bs-target="#editFamilyModal" data-bs-islibrary="{{ family.is_library }}" data-bs-familyid="{{ family.family_id }}" data-bs-familyname="{{ family.family_name }}" title="Edit Family" aria-label="Edit family {{ family.family_name }}"><i class="fa-solid fa-pen-to-square"></i></a>
+      {% if g.user.role in ('admin', 'contributor') and family.family_id != 0 %}
+      <button type="button" class="btn btn-outline-dark btn-sm" id="family_{{ family.family_id }}_delete" data-bs-toggle="modal" data-bs-target="#deleteFamilyModal" data-bs-familyid="{{ family.family_id }}" data-bs-familyname="{{ family.family_name }}" data-bs-numsamples="{{ family.num_samples }}" title="Delete Family" aria-label="Delete family {{ family.family_name }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+      {% endif %}
     {% endif %}
     </td>
   </tr>

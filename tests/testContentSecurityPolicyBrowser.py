@@ -221,7 +221,7 @@ def test_the_rows_a_live_search_swaps_in_bring_their_script_with_the_pages_nonce
                 [...region.childNodes].filter(node => node.nodeName === 'SCRIPT').map(script => script.nonce)];
     }""")
     page_nonce, swapped_in = nonces
-    assert swapped_in, f"the rows swapped into {path} brought no script - not what this test means to cover"
+    # the dialogs' scripts are in the page's head now, so the rows bring none of their own
     assert swapped_in == [page_nonce] * len(swapped_in)
     page.locator(f"[data-bs-target='{dialog}']").first.click()
     page.wait_for_selector(f"{dialog}.show")
@@ -312,9 +312,10 @@ def test_a_matrix_cell_leads_to_its_matches_before_the_deferred_scripts_are_in(a
 def test_the_modals_and_the_sortable_headers_work(admin, live_server):
     page = admin.page
     admin.open(live_server + "/explore/families")
+    # Bootstrap ignores Escape until the show transition has ended: wait for `shown.bs.modal`
+    page.evaluate("() => { window.mcritDialogShown = false; document.getElementById('editFamilyModal').addEventListener('shown.bs.modal', () => { window.mcritDialogShown = true; }, {once: true}); }")
     page.locator("[data-bs-target='#editFamilyModal']").first.click()
-    page.wait_for_selector("#editFamilyModal.show")
-    page.check("#family_delete")
+    page.wait_for_function("() => window.mcritDialogShown")
     page.keyboard.press("Escape")
     with page.expect_navigation():
         page.locator("th[role=button]").first.click()

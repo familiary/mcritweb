@@ -302,12 +302,12 @@ def flash_modification(kind, sent, is_applied, client, entry_id, **requested):
         flash(f"The {kind} modification was sent, but MCRIT has not confirmed it yet - reload in a moment to check.", category="info")
 
 
-def is_sample_modified(client, sample_id, family_name=None, version=None, is_library=None):
+def is_sample_modified(client, sample_id, family_name=None, version=None, component=None, is_library=None):
     """Whether the sample shows every value that was asked for (None: not asked for)."""
     sample = client.getSampleById(sample_id)
     if sample is None:
         return False
-    requested = {"family": family_name, "version": version, "is_library": is_library}
+    requested = {"family": family_name, "version": version, "component": component, "is_library": is_library}
     return all(getattr(sample, field) == value for field, value in requested.items() if value is not None)
 
 
@@ -353,6 +353,23 @@ def is_family_modified(client, family_id, family_name=None, is_library=None):
     return family.is_library == (is_library and family.num_samples > 0)
 
 
+#: what a delete route takes for an entry id: digits only, so never a query sample's negative id
+ENTRY_ID_PATTERN = re.compile(r"[0-9]{1,18}")
+
+
+def posted_id(field):
+    """The entry id a form posted, or None if it is not one."""
+    value = request.form.get(field, "")
+    return int(value) if ENTRY_ID_PATTERN.fullmatch(value) else None
+
+
+def refuse_old_delete_form(kind, list_endpoint):
+    """A page loaded before deletion got its own button still posts the old checkbox to the edit
+    route. It meant "delete", so saving the rest of the form is not what was asked either."""
+    flash(f"Editing no longer deletes - use the {kind}'s trash button. Nothing was deleted or changed.", category="error")
+    return redirect(url_for(list_endpoint))
+
+
 @bp.route('/modifyFamily', methods=['POST'])
 @contributor_required
 @mcrit_server_required
@@ -365,6 +382,8 @@ def modifyFamily():
             # form submission answered with a 500 rather than saying what was wrong
             flash("Nothing to change - the form arrived empty.", category="error")
             return redirect(url_for('explore.families'))
+        if "family_delete" in request.form:
+            return refuse_old_delete_form("family", 'explore.families')
         client = get_client()
         family_id = request.form.get("family_id", None)
         if family_id is None: 
@@ -382,14 +401,6 @@ def modifyFamily():
         except Exception:
             flash("No valid family_id received.", category="error")
             return redirect(url_for('explore.families'))
-        # check if we want ot keep samples
-        is_family_keeping_samples = True if request.form.get("family_keeping_samples", None) is not None else False
-        is_family_delete = True if request.form.get("family_delete", None) is not None else False
-        # delete family
-        if is_family_delete:
-            job_id = require_result(with_server_errors(client).deleteFamily(family_id, keep_samples=is_family_keeping_samples), "a job for the family deletion")
-            flash("Job to delete family was scheduled.", category="info")
-            return redirect(url_for('data.job_by_id', job_id=job_id, refresh=5))
         # check if sample_entry should be modified
         new_family_name = request.form.get("family_new_name", None)
         new_is_library = True if request.form.get("family_is_library", None) is not None else False
@@ -404,6 +415,24 @@ def modifyFamily():
         else:
             flash("Nothing to change.", category="info")
     return redirect(url_for('explore.families'))
+
+
+@bp.route('/deleteFamily', methods=['POST'])
+@contributor_required
+@mcrit_server_required
+def delete_family():
+    """Schedule the deletion of a family (#452). Only the id and the keep-samples box are taken
+    from the page. Family 0 holds the unlabelled samples and stays: mcrit would zero its counters
+    when asked to keep them, and delete every one of them otherwise."""
+    family_id = posted_id("family_id")
+    client = get_client()
+    if not family_id or with_server_errors(client).getFamily(family_id, with_samples=False) is None:
+        flash("No valid family_id received. Nothing was deleted.", category="error")
+        return redirect(url_for('explore.families'))
+    keep_samples = "family_keeping_samples" in request.form
+    job_id = require_result(with_server_errors(client).deleteFamily(family_id, keep_samples=keep_samples), "a job for the family deletion")
+    flash("Job to delete family was scheduled.", category="info")
+    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=5))
 
 @bp.route('/familyNames')
 @visitor_required
@@ -481,6 +510,8 @@ def modifySample():
         if not request.form.to_dict(flat=False):
             flash("Nothing to change - the form arrived empty.", category="error")
             return redirect(url_for('explore.samples'))
+        if "sample_delete" in request.form:
+            return refuse_old_delete_form("sample", 'explore.samples')
         client = get_client()
         sample_id = request.form.get("sample_id", None)
         redirection_job_id = request.form.get("redirection_job_id", None)
@@ -504,31 +535,43 @@ def modifySample():
         except Exception:
             flash("No valid sample_id received.", category="error")
             return redirect(url_for('explore.samples'))
-        is_sample_delete = True if request.form.get("sample_delete", None) is not None else False
-        # delete sample
-        if is_sample_delete:
-            job_id = require_result(with_server_errors(client).deleteSample(sample_id), "a job for the sample deletion")
-            flash("Job to delete sample was scheduled.", category="info")
-            return redirect(url_for('data.job_by_id', job_id=job_id, refresh=5))
         # check if sample_entry should be modified
         new_family_name = request.form.get("sample_family_name", None)
         new_version = request.form.get("sample_version", None)
+        new_component = request.form.get("sample_component", None)
         new_is_library = True if request.form.get("sample_is_library", None) is not None else False
         if new_family_name is None or new_family_name == sample_entry.family:
             new_family_name = None
         if new_version is None or new_version == sample_entry.version:
             new_version = None
+        if new_component is None or new_component == (sample_entry.component or ""):
+            new_component = None
         if new_is_library is None or new_is_library == sample_entry.is_library:
             new_is_library = None
-        if any([item is not None for item in [new_family_name, new_version, new_is_library]]):
-            sent = client.modifySample(sample_id, family_name=new_family_name, version=new_version, is_library=new_is_library)
+        if any([item is not None for item in [new_family_name, new_version, new_component, new_is_library]]):
+            sent = client.modifySample(sample_id, family_name=new_family_name, version=new_version, component=new_component, is_library=new_is_library)
             flash_modification("sample", sent, is_sample_modified, client, sample_id,
-                               family_name=new_family_name, version=new_version, is_library=new_is_library)
+                               family_name=new_family_name, version=new_version, component=new_component, is_library=new_is_library)
         else:
             flash("Nothing to change.", category="info")
         if redirection_job_id:
             return redirect(url_for('data.result', job_id=redirection_job_id))
     return redirect(url_for('explore.samples'))
+
+
+@bp.route('/deleteSample', methods=['POST'])
+@contributor_required
+@mcrit_server_required
+def delete_sample():
+    """Schedule the deletion of a sample (#452). Only the id is taken from the page."""
+    sample_id = posted_id("sample_id")
+    client = get_client()
+    if sample_id is None or with_server_errors(client).getSampleById(sample_id) is None:
+        flash("No valid sample_id received. Nothing was deleted.", category="error")
+        return redirect(url_for('explore.samples'))
+    job_id = require_result(with_server_errors(client).deleteSample(sample_id), "a job for the sample deletion")
+    flash("Job to delete sample was scheduled.", category="info")
+    return redirect(url_for('data.job_by_id', job_id=job_id, refresh=5))
 
 
 @bp.route('/samples')

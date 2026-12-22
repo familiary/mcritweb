@@ -59,7 +59,7 @@ never) after it is issued. Admin and destructive requests (`DELETE`, and
 changed.
 
 Token-authenticated PUT requests accept a JSON object or form fields. Sample edits
-accept `family_name`, `version`, `component`, `is_library`; family edits accept `family_name`, `is_library`, `actors` (up to 64 short names);
+accept `family_name`, `version`, `component` (each up to 64 printable characters), `is_library`; family edits accept `family_name`, `is_library`, `actors` (up to 64 short names);
 function edits accept `function_name` (up to 256 printable ASCII characters, empty
 clears it). Omitted fields stay unchanged, empty strings and `false` are preserved,
 and unknown fields or malformed types receive 400. Account, preference, metadata

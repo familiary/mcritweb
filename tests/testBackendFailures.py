@@ -207,8 +207,8 @@ REQUIRED = [
      {"getSamplesByFamilyId": lambda family_id: samples_of_family(family_id)}),
     ("GET /explore/getPicBlockMatches/0x1", "getMatchesForPicBlockHash", "the matches of this block", {}),
     ("POST /data/submit", "addBinarySample", "a job for the submitted sample", {}),
-    ("POST /explore/modifyFamily", "deleteFamily", "a job for the family deletion", {}),
-    ("POST /explore/modifySample", "deleteSample", "a job for the sample deletion", {}),
+    ("POST /explore/deleteFamily", "deleteFamily", "a job for the family deletion", {}),
+    ("POST /explore/deleteSample", "deleteSample", "a job for the sample deletion", {}),
     (f"GET /data/linkhunt/{JOB_ID}", "getFunctionsBySampleId", "the functions of the reference sample", {}),
     ("GET /explore/fetchCombinedDotGraph/{}/{}".format(*two_functions_with_a_graph()), "getSampleById", "the sample of the first function", {}),
 ]
@@ -222,9 +222,9 @@ def perform(client, action):
         data = {"family": "test.family", "version": "1.0", "options": "unmapped", "form_type": "submit_form",
                 "file": (io.BytesIO(b"MZ not in the corpus"), "sample.exe")}
         return client.post("/data/submit_or_query", data=data, content_type="multipart/form-data")
-    if path == "/explore/modifyFamily":
-        return client.post(path, data={"family_id": "1", "family_delete": "on"})
-    return client.post(path, data={"sample_id": "1", "sample_delete": "on"})
+    if path == "/explore/deleteFamily":
+        return client.post(path, data={"family_id": "1"})
+    return client.post(path, data={"sample_id": "1"})
 
 
 @pytest.mark.parametrize(
@@ -262,7 +262,7 @@ def test_a_refused_post_says_nothing_was_changed(client, as_role, corpus_mcrit, 
     app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: half_real(corpus_mcrit, "deleteSample", failed(404))
     as_role("admin")
 
-    response = perform(client, "POST /explore/modifySample")
+    response = perform(client, "POST /explore/deleteSample")
 
     assert "Nothing was changed" in page(response)
 
@@ -376,7 +376,7 @@ def test_a_post_whose_backend_call_never_completes_does_not_claim_either_way(cli
         corpus_mcrit, "deleteSample", StubSession(raises=requests.exceptions.ReadTimeout("read timed out")))
     as_role("admin")
 
-    response = perform(client, "POST /explore/modifySample")
+    response = perform(client, "POST /explore/deleteSample")
 
     assert response.status_code == 503
     assert "Whether the request went through is unknown" in page(response)

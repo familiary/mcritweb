@@ -37,8 +37,8 @@
         <td class="result clickable" style="display: none;">{{ sample_to_job_id[sample.sample_id|string] }}</td>
         <td class="sha256" style="font-size: 13px; min-width: 100px;">{{ format_sha_short_clipboard(sample.sha256) }}</td>
         <td class="" style="padding: 0 5px; font-size: 13px">{{sample.family}}</td>
-        <td class="" style="padding: 0 5px; font-size: 13px">{{sample.version}}</td>
-        <td><a aria-label="Edit sample" title="Edit sample" class="btn btn-outline-dark btn-sm" style="padding: 1px; width: 25px; height: 25px;" id="{{method}}_sample_{{ sample.sample_id }}_edit" role="button" data-bs-toggle="modal" data-bs-target="#editSampleModal" data-bs-islibrary="{{ sample.is_library }}"  data-bs-version="{{ sample.version }}"  data-bs-sampleid="{{ sample.sample_id }}" data-bs-familyname="{{ sample.family }}"><i class="fa-solid fa-pen-to-square"></i></a></td>
+        <td class="" style="padding: 0 5px; font-size: 13px">{{sample.version}}{% if sample.component %} <span class="text-muted">/ {{ sample.component }}</span>{% endif %}</td>
+        <td style="white-space: nowrap;"><a aria-label="Edit sample" title="Edit sample" class="btn btn-outline-dark btn-sm" style="padding: 1px; width: 25px; height: 25px;" id="{{method}}_sample_{{ sample.sample_id }}_edit" role="button" data-bs-toggle="modal" data-bs-target="#editSampleModal" data-bs-islibrary="{{ sample.is_library }}"  data-bs-version="{{ sample.version }}" data-bs-component="{{ sample.component or '' }}" data-bs-sampleid="{{ sample.sample_id }}" data-bs-familyname="{{ sample.family }}"><i class="fa-solid fa-pen-to-square"></i></a>{% if g.user.role in ('admin', 'contributor') %} <button type="button" aria-label="Delete sample {{ sample.sample_id }}" title="Delete sample" class="btn btn-outline-dark btn-sm" style="padding: 1px; width: 25px; height: 25px;" data-bs-toggle="modal" data-bs-target="#deleteSampleModal" data-bs-version="{{ sample.version }}" data-bs-sampleid="{{ sample.sample_id }}" data-bs-familyname="{{ sample.family }}" data-bs-sha256="{{ (sample.sha256 or "")[:12] }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{% endif %}</td>
         <td class="id clickable" style="padding: 0 5px; font-size: 13px; color: var(--text-strong)">{{ sample.sample_id }}</td>
         <td class="" style="padding: 0 5px; font-size: 13px">{{sample.bitness}}</td>
         <td class="" style="padding: 0 5px; font-size: 13px; color: var(--text-strong)">{{sample.statistics['num_functions']}}</td>
@@ -58,6 +58,7 @@
 {% endmacro %}
 
 {% from 'table/column_table.html' import job_column_table %}
+{% from 'table/sample_row.html' import sample_edit_modal, sample_delete_modal, sample_dialogs_js %}
 {% from 'table/links.html' import format_pichash, format_function_id, format_family_name, format_family_id, format_sample_id, format_sha_short_clipboard, clipboard_btn %}
 
 {% extends 'base.html' %}
@@ -127,100 +128,9 @@ Results for Job: {{ job_info.job_id }}
 {% block content %}
 
 
-<script nonce="{{ csp_nonce() }}">
-  var button_clicked = false;
-  whenReady(function(){
-    var editSampleModal = document.getElementById('editSampleModal');
-    editSampleModal.addEventListener('show.bs.modal', function (event) {
-    // Button that triggered the modal
-    var button = event.relatedTarget;
-    // Extract info from data-bs-* attributes
-    var family_name = button.getAttribute('data-bs-familyname');
-    var sample_id = button.getAttribute('data-bs-sampleid');
-    var version = button.getAttribute('data-bs-version');
-    var is_library = button.getAttribute('data-bs-islibrary');
-    // Update the modal's content.
-    var modalTitle = editSampleModal.querySelector('.modal-title');
-    var modalBodyFamilyName = editSampleModal.querySelector('.modal-body #sample_family_name');
-    var modalBodyVersion = editSampleModal.querySelector('.modal-body #sample_version');
-    var modalBodySampleId = editSampleModal.querySelector('.modal-body #sample_id');
-    var modalBodyLibrary = editSampleModal.querySelector('.modal-body #sample_is_library');
-  
-    modalTitle.textContent = 'Change Data for Sample ' + sample_id;
-    modalBodyFamilyName.value = family_name;
-    modalBodyVersion.value = version;
-    modalBodySampleId.value = sample_id;
-    if (is_library == "True") {
-      modalBodyLibrary.checked = true;
-    }
-    else {
-      modalBodyLibrary.checked = false;
-    }
-    })
-  });
-</script>
-
-<!-- Modal -->
-<div class="modal fade" id="editSampleModal" tabindex="-1" aria-labelledby="editSampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="editSampleModalLabel">Modify Sample</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-          <form action="{{ url_for('explore.modifySample') }}" method="POST" style="width: 80%">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="text" class="form-control" name="sample_id" id="sample_id" hidden value="">
-            <input type="text" class="form-control" name="redirection_job_id" id="redirection_job_id" hidden value="{{ job_info.job_id }}">
-          <div class="form-group mb-3">
-            <label for="sample_family_name" class="col-form-label">Family Name:</label>
-            <input type="text" class="form-control" name="sample_family_name" id="sample_family_name" maxlength="64">
-          </div>
-          <div class="form-group mb-3">
-            <label for="sample_version" class="col-form-label">Version:</label>
-            <input class="form-control" name="sample_version" id="sample_version" maxlength="64">
-          </div>
-          <div class="form-group mb-3">
-            <input type="checkbox" value="" name="sample_is_library" id="sample_is_library">
-            &nbsp;&nbsp;
-            <label for="sample_is_library" class="col-form-label">Sample is Library?</label>
-          </div>
-          <div class="form-group mb-3">
-            <input type="checkbox" value="" name="sample_delete" id="sample_delete" onclick='toggle_delete_sample(this);'>
-            &nbsp;&nbsp;
-            <label for="sample_delete" class="col-form-label">Delete Sample</label>
-          </div>
-          <div>
-            <button type="button" class="btn btn-secondary mb-3" data-bs-dismiss="modal">Close</button>
-            <button type="submit" class="btn btn-primary mb-3">Submit Changes</button>
-            <button type="submit" id="button_delete_sample" class="btn btn-danger mb-3" hidden>Delete Sample</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
-  <script nonce="{{ csp_nonce() }}">
-    function toggle_delete_sample(cb) {
-    var deleteSampleButton = document.getElementById('button_delete_sample');
-    if (cb.checked) {
-      deleteSampleButton.hidden = false;
-    } else {
-      deleteSampleButton.hidden = true;
-    }
-  }
-    // every opening starts disarmed: Delete ticked and the dialog closed would otherwise
-    // come back ticked for the next sample, and its plain Submit would delete that one
-    document.getElementById('editSampleModal').addEventListener('show.bs.modal', function () {
-      var deleteBox = document.getElementById('sample_delete');
-      deleteBox.checked = false;
-      toggle_delete_sample(deleteBox);
-    });
-  </script>
-
-
-
+{{ sample_edit_modal(redirection_job_id=job_info.job_id) }}
+{{ sample_delete_modal() }}
+{{ sample_dialogs_js() }}
 
 <h1>Results for Job: {{ job_info.method|job_name }}</h1>
 {{ job_column_table(job_info, show_created=False, show_started=False, show_finished=False) }}

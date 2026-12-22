@@ -55,6 +55,11 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- Deleting a sample or a family has its own trash button and confirmation, and the edit dialogs
+  only save (#452). An edit form from before the upgrade that still asks to delete is refused with a
+  message. The unknown family can no longer be deleted.
+- The edit sample dialog has a Component field, and sample rows show the component under the
+  version. The three copies of the dialog are one (#453).
 - Every result table that pages through its rows now sorts by its column headers, over the whole
   list on the server before the page is cut out of it, so page two continues where page one ended
   (#50, #152). Each table sorts on its own, a sort starts again at page 1 and keeps the filters and
