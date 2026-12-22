@@ -134,6 +134,47 @@ def test_compare_moves_the_chosen_row_by_class(browser_page, live_server):
     assert painted(rows.nth(0), "--row-pending")[0] != wanted, "the row that lost the class is still painted"
 
 
+def page_forward(page):
+    with page.expect_navigation():
+        page.get_by_role("link", name="Next page").click()
+
+
+def test_compare_keeps_the_picked_sample_on_another_page(browser_page, live_server):
+    page = browser_page
+    page.goto(f"{live_server}/analyze/compare")
+    row = page.locator("tr.parent_table_sample").nth(2)
+    picked = row.locator("th.sample-id").inner_text()
+    click(row)
+    page_forward(page)
+
+    assert page.evaluate("selected") == picked
+    assert page.locator("tr.row-pending").count() == 0, "a row nobody picked is tinted"
+    assert page.locator("#button_match").is_visible()
+
+    with page.expect_navigation():
+        page.get_by_role("link", name="Previous page").click()
+    assert "row-pending" in classes(row_with_id(page, picked, "tr.parent_table_sample"))
+    assert page.locator("tr.row-pending").count() == 1
+
+
+def test_compare_does_not_carry_a_row_nobody_picked(browser_page, live_server):
+    """The first row is chosen only for being the first, so another page chooses its own."""
+    page = browser_page
+    page.goto(f"{live_server}/analyze/compare")
+    page_forward(page)
+
+    first = page.locator("tr.parent_table_sample").first
+    assert "row-pending" in classes(first)
+    assert page.evaluate("selected") == first.locator("th.sample-id").inner_text()
+
+
+def test_unique_blocks_keeps_its_submit_button_when_a_search_finds_nothing(browser_page, live_server):
+    page = browser_page
+    page.goto(f"{live_server}/analyze/unique_blocks?samples=1&query=zzznothing")
+    assert page.locator("tr.parent").count() == 0
+    assert page.get_by_role("button", name="Find Unique Blocks").is_visible()
+
+
 def test_compare_versus_moves_the_chosen_row_of_each_table_by_class(browser_page, live_server):
     page = browser_page
     page.goto(f"{live_server}/analyze/compare_versus")

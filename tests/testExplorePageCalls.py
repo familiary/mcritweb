@@ -59,8 +59,11 @@ def calls_to(fake_mcrit, name):
 #: from mcritweb: `sample_row` asks for `matching_only=True` and gets an answer only
 #: where `Job.has_sample_id` has one, which is the matching methods that carry a sample
 #: id as an argument. `combineMatchesToCross` is matching but is not one of them.
+#: Asked through `is_matching_job`, because an mcrit that knows
+#: `getMatchesForSampleVsGroup` answers it there and leaves the "matching" list alone.
 MATCHING_SAMPLE_METHODS = sorted(
-    set(Job({}, None).method_types["matching"]) & set(Job({}, None).method_types["sample_id"])
+    method for method in Job({}, None).method_types["sample_id"]
+    if Job({"payload": {"method": method}}, None).is_matching_job
 )
 
 
@@ -83,24 +86,18 @@ def expected_badges(queue, page_sample_ids):
 
     Written out here rather than taken from `JobCollection`, which is what the view
     builds and the macro asks: an expectation computed by the code under test cannot
-    disagree with it. The rule is the one the listing implements - it keeps the jobs
-    whose *own* sample id (their first argument) is on the page, and each of those then
-    badges every sample it names, which for a `...Vs` job is two of them.
+    disagree with it. A job counts for the sample it was started for, its first
+    argument, and for no other: the backend can only select jobs by that one, so a
+    second sample would get its count only from a page that lists the first as well.
     """
     counts = {}
     for document in queue:
         method = document["payload"]["method"]
         if method not in MATCHING_SAMPLE_METHODS:
             continue
-        arguments = json.loads(document["payload"]["params"])
-        named = [int(arguments["0"])]
-        if method == "getMatchesForSampleVs":
-            named.append(int(arguments["1"]))
-        if named[0] not in page_sample_ids:
-            continue
-        for sample_id in named:
-            if sample_id in page_sample_ids:
-                counts[sample_id] = counts.get(sample_id, 0) + 1
+        sample_id = int(json.loads(document["payload"]["params"])["0"])
+        if sample_id in page_sample_ids:
+            counts[sample_id] = counts.get(sample_id, 0) + 1
     return counts
 
 
@@ -149,7 +146,7 @@ def test_a_listing_asks_the_queue_only_for_the_methods_its_rows_can_show(client,
     client.get(path)
 
     methods = sorted(kwargs.get("method") for _args, kwargs in calls_to(fake_mcrit, "getQueueData"))
-    assert methods == ["getMatchesForSample", "getMatchesForSampleVs"], (
+    assert methods == MATCHING_SAMPLE_METHODS, (
         f"{path} asked the queue for {methods}"
     )
 
@@ -167,16 +164,14 @@ def test_a_listing_asks_each_method_only_for_the_samples_on_its_page(client, as_
     page = sorted(rows_on(response))
     assert page, f"{path} rendered no rows - nothing is being asserted"
     asked = [sorted(kwargs.get("sample_ids") or []) for _args, kwargs in calls_to(fake_mcrit, "getQueueData")]
-    assert asked == [page, page], f"{path} asked for {asked}, its rows are {page}"
+    assert asked == [page] * len(MATCHING_SAMPLE_METHODS), f"{path} asked for {asked}, its rows are {page}"
 
 
 def test_the_named_methods_are_the_ones_a_row_can_show():
-    """`SAMPLE_ROW_JOB_METHODS` is a hand-copy of an intersection that lives in mcrit,
-    and the two are tied together by nothing but this. Today the queue's
-    `getMatchesForSampleVsGroup` jobs are dropped either way, because `Job` does not
-    know the method at all and answers `sample_id` with None - so if mcrit ever teaches
-    `Job` about it, the badge would silently stop counting it and the row would go
-    blank, with no other test to say so. A version bump should fail here instead."""
+    """`SAMPLE_ROW_JOB_METHODS` names the methods by hand and keeps those the installed
+    `Job` reads a sample id from, so `getMatchesForSampleVsGroup` joins it with the mcrit
+    that knows it. A matching method it does not name would be on a sample's own page and
+    missing from its badge in the lists; a version bump should fail here instead."""
     assert sorted(SAMPLE_ROW_JOB_METHODS) == MATCHING_SAMPLE_METHODS, (
         "the installed mcrit's matching methods that carry a sample id have changed"
     )
@@ -211,6 +206,31 @@ def test_the_listing_still_shows_which_samples_have_matching_jobs(client, as_rol
     assert expected, "the captured queue annotates no sample in the corpus - nothing is being asserted"
     assert set(expected) <= set(rows_on(response)), "a sample the queue annotates is not on this page"
     assert badges(response) == expected
+
+
+def test_a_sample_shows_the_same_count_on_every_page(client, as_role, fake_mcrit):
+    """A 1vs1 job names two samples, and the queue is asked for the jobs of the page's
+    samples by the first only. The second one's row counted the job when the first was on
+    the same page and lost it when a search or a family left the first out."""
+    as_role("visitor")
+    job = next(document for document in fake_mcrit._queue if document["payload"]["method"] == "getMatchesForSampleVs")
+    first, second = (int(json.loads(job["payload"]["params"])[position]) for position in "01")
+    assert first != second
+
+    for sample_id in (first, second):
+        sample = fake_mcrit.getSampleById(sample_id)
+        beside_the_other = client.get("/explore/samples")
+        assert {first, second} <= set(rows_on(beside_the_other))
+        alone = client.get(f"/explore/samples?query={sample.sha256}")
+        assert rows_on(alone) == [sample_id]
+        own_page = client.get(f"/explore/samples/{sample_id}").get_data(as_text=True)
+        own_count = re.search(r'id="button_sample_analyze".*?</button>', own_page, re.DOTALL).group(0)
+        own_count = int((re.findall(r"&nbsp;(\d+)", own_count) or [0])[0])
+        of_this_sample = expected_badges(fake_mcrit._queue, [sample_id]).get(sample_id, 0)
+
+        counts = (badges(beside_the_other).get(sample_id, 0), badges(alone).get(sample_id, 0), own_count)
+        assert counts == (of_this_sample,) * 3, f"sample {sample_id} shows {counts}"
+        assert (job["_id"]["$oid"] in own_page) == (sample_id == first), "the jobs listed do not add up to the count"
 
 
 def test_fetching_the_queue_per_method_still_answers_newest_first(corpus_mcrit):
@@ -281,7 +301,7 @@ def test_a_failed_queue_read_costs_the_annotations_not_the_page(client, as_role,
 
 
 def test_half_a_queue_read_is_no_queue_read(client, as_role, fake_mcrit):
-    """The listing asks for two methods. If only one answers, keeping it renders
+    """The listing asks for each method by itself. If only one answers, keeping it renders
     badges that count some of a sample's matching jobs and not others, and the
     "Last 1:N Job" link comes from only one of the two - so the half-answer is not a
     smaller true result, it is a wrong one, shown with nothing to say it is wrong.
@@ -518,18 +538,16 @@ def test_asking_for_functions_still_searches_them(client, as_role, fake_mcrit):
 #: tests above are open-world - each says one call is *gone*, none says no other has
 #: arrived - so a view that grows a `getStatus()` or a per-row lookup passes all of
 #: them. This is the closed world, and it is the answer to issue #77 written down:
-#: three calls for a listing, two for the unified search, neither growing with the
-#: corpus, the page, or the age of the instance.
+#: the search and one queue read per method for a listing, two for the unified search,
+#: neither growing with the corpus, the page, or the age of the instance.
 SEARCH_INVENTORY = {
     "/explore/samples": [
         ("search_samples", {"limit": 25}),
-        ("getQueueData", {"method": "getMatchesForSample"}),
-        ("getQueueData", {"method": "getMatchesForSampleVs"}),
+        *(("getQueueData", {"method": method}) for method in SAMPLE_ROW_JOB_METHODS),
     ],
     "/explore/samples?query=citadel": [
         ("search_samples", {"limit": 25}),
-        ("getQueueData", {"method": "getMatchesForSample"}),
-        ("getQueueData", {"method": "getMatchesForSampleVs"}),
+        *(("getQueueData", {"method": method}) for method in SAMPLE_ROW_JOB_METHODS),
     ],
     "/explore/search?query=citadel": [
         ("search_families", {"limit": 25}),
@@ -548,7 +566,7 @@ def inventory(fake_mcrit):
 
 @pytest.mark.parametrize("path", sorted(SEARCH_INVENTORY))
 def test_a_sample_search_makes_these_backend_calls_and_no_others(client, as_role, fake_mcrit, path):
-    """The two queue reads are the cost that is left, and they are narrowed rather
+    """The queue reads are the cost that is left, and they are narrowed rather
     than bounded - `limit` is absent because the badge is a count of *all* of a
     sample's matching jobs, so a truncated read would undercount it silently.
 

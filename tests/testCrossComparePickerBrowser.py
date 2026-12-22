@@ -112,6 +112,27 @@ def test_a_row_the_url_carried_clicks_off_and_on_again(browser_page, live_server
     assert errors == []
 
 
+def test_a_search_without_hits_keeps_the_picker_working(browser_page, live_server):
+    """The options were drawn only below a table with rows, and the script behind the
+    search box, the remove buttons and the pages of the selection reads them."""
+    errors = open_picker(browser_page, live_server, "?samples=1,2&cache=3&query=zzznothing&rematch=true&minhashBandRange=1")
+    assert browser_page.locator("tr.parent").count() == 0
+    assert browser_page.locator("#btn-compare").is_visible()
+
+    with browser_page.expect_navigation():
+        browser_page.locator("tr", has=browser_page.locator("th.id:text-is('2')")).get_by_role("button").click()
+    assert browser_page.locator("th.id").all_text_contents() == ["1"]
+
+    with browser_page.expect_navigation():
+        browser_page.fill("#Search", "")
+        browser_page.press("#Search", "Enter")
+    assert browser_page.locator("tr.parent").count() > 1
+    assert browser_page.locator("#force_rematch").is_checked()
+    assert browser_page.locator("#minhashBandRange").input_value() == "1"
+    assert browser_page.evaluate("selected") == [], "a search drops what was clicked but not added"
+    assert errors == []
+
+
 def test_a_row_clicked_on_this_page_clicks_off_again(browser_page, live_server):
     errors = open_picker(browser_page, live_server, "?cache=1")
     row = row_of(browser_page, 2)

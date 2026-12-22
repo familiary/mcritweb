@@ -14,9 +14,11 @@ The corpus holds 5 families, 13 samples and 609 functions, which is enough for a
 second page at a limit of 10.
 """
 
+import html
 import logging
 import re
 import unittest
+from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 import pytest
 
@@ -382,6 +384,57 @@ def test_the_analyze_pages_render_entries_rather_than_wire_dicts(client, as_role
 
     assert response.status_code == 200
     assert sample.getShortSha256() in response.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("path, query_param", ANALYZE_PAGES)
+def test_the_pickers_show_an_exact_hit_once_and_on_top(client, as_role, fake_mcrit, monkeypatch, path, query_param):
+    """The backend answers the exact hit with every page. Issue #480."""
+    as_role("visitor")
+    hit, *others = [sample for _, sample in sorted(fake_mcrit._samples.items(), reverse=True)][:4]
+    monkeypatch.setattr(fake_mcrit, "search_samples", lambda *args, **kwargs: {
+        "search_results": {str(sample.sample_id): sample.toDict() for sample in others},
+        "cursor": {"forward": "f", "backward": "b"}, "id_match": hit.toDict(), "sha_match": None,
+    })
+    prefix = "a_" if query_param == "query_a" else ""
+    row_ids = re.compile(r'<th [^>]*class="(?:sample-)?id">(\d+)</th>')
+
+    def shown(extra=""):
+        page = client.get(f"{path}?{query_param}={hit.sample_id}{extra}").get_data(as_text=True)
+        # compare_versus draws its b table, which answers the same, below the a table
+        return [int(sample_id) for sample_id in row_ids.findall(page.partition('id="compare_search_form_b"')[0])]
+
+    other_ids = [sample.sample_id for sample in others]
+    assert shown() == [hit.sample_id, *other_ids]
+    assert shown(f"&{prefix}cursor=c&{prefix}page=2") == other_ids
+
+
+def test_cross_compare_keeps_its_options_when_a_selected_sample_is_gone(client, as_role, fake_mcrit):
+    """The page drops the sample by redirecting to itself, and the redirect named only some
+    of what the URL carried. Issue #480."""
+    as_role("visitor")
+    assert 99999 not in fake_mcrit._samples
+
+    response = client.get("/analyze/cross_compare?samples=1,99999,2&cache=3&rematch=true&onlySelected=true"
+                          "&minhashBandRange=1&query=win&sort=family&ascending=false&psl=25&_external=1")
+
+    assert response.status_code == 302
+    target = urlsplit(response.headers["Location"])
+    assert (target.netloc, target.path) == ("", "/analyze/cross_compare")
+    assert dict(parse_qsl(target.query)) == {
+        "samples": "1,2", "cache": "3", "rematch": "true", "onlySelected": "true",
+        "minhashBandRange": "1", "query": "win", "sort": "family", "ascending": "false", "psl": "25",
+    }
+
+
+def test_the_compare_button_of_a_family_searches_for_the_family(client, as_role, fake_mcrit):
+    """By name it found every family containing that name, and all of them for the unnamed
+    one. Issue #477."""
+    as_role("visitor")
+    page = client.get("/explore/families").get_data(as_text=True)
+
+    links = [html.unescape(href) for href in re.findall(r'name="compare" href="([^"]+)"', page)]
+    searches = [parse_qs(urlsplit(link).query)["query"] for link in links]
+    assert searches == [[f"family_id:{family_id}"] for family_id in sorted(fake_mcrit._families)]
 
 
 # --- the fake's own contract -----------------------------------------------------

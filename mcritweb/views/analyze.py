@@ -8,7 +8,7 @@ from mcritweb.db import remember_query_filename
 from mcritweb.views.authentication import visitor_required
 from mcritweb.views.client import get_client, get_sample_entries, remember_samples
 from mcritweb.views.cursor_pagination import CursorPagination
-from mcritweb.views.pagination import Pagination
+from mcritweb.views.pagination import Pagination, request_args_for_link_building
 from mcritweb.views.params import parse_band_range, parse_base_addr_form_param, parse_checkbox_query_param, parse_integer_list_query_param
 from mcritweb.views.search import search_page
 from mcritweb.views.utility import mcrit_server_required, query_upload_path, redirect_to_ingest
@@ -36,12 +36,11 @@ def _some_of(lines):
     return named + (", ..." if len(lines) > MAX_NAMED_IN_FLASH else "")
 
 
-def get_unique_samples_from_search_result(search_result):
-    """the page's samples, then the id / sha256 direct matches not already among them"""
-    unique = {sample_entry.sample_id: sample_entry for sample_entry in search_result.entries}
-    for direct_match in search_result.direct_matches:
-        unique.setdefault(direct_match.sample_id, direct_match)
-    return list(unique.values())
+def get_unique_samples_from_search_result(search_result, pagination):
+    """the page's samples, each once, below the id / sha256 direct matches on the first page.
+    The backend answers those with every page, see explore.exact_matches_to_prepend."""
+    direct_matches = search_result.direct_matches if pagination.is_first_page else []
+    return list({sample.sample_id: sample for sample in [*direct_matches, *search_result.entries]}.values())
 
 
 @bp.route('/blocks/family/<int:family_id>')
@@ -96,7 +95,7 @@ def unique_blocks():
     results = search_page(client, "samples", query, **pagination.getSearchParams(), limit=pagination.limit)
     pagination.read_cursor_from_result(results)
     if results is not None:
-        samples = get_unique_samples_from_search_result(results)
+        samples = get_unique_samples_from_search_result(results, pagination)
         # a selected sample listed in the search below needs no lookup of its own
         remember_samples(samples)
 
@@ -269,7 +268,7 @@ def cross_compare():
     results = search_page(client, "samples", query, **pagination.getSearchParams(), limit=pagination.limit)
     pagination.read_cursor_from_result(results)
     if results is not None:
-        samples = get_unique_samples_from_search_result(results)
+        samples = get_unique_samples_from_search_result(results, pagination)
         # a selected sample listed in the search below needs no lookup of its own
         remember_samples(samples)
 
@@ -285,12 +284,10 @@ def cross_compare():
         flash(f"Sample with Id {invalid_id} does not exist and was ignored", category="warning")
 
     if invalid_ids:
-        return redirect(url_for(
-            "analyze.cross_compare",
-            samples = ",".join([str(id) for id in selected_list]),
-            cache = ",".join([str(id) for id in cached_list]),
-            rematch = "true" if is_forcing_rematch else "false",
-        ))
+        # the options, the search and its page stay as the URL had them
+        args = request_args_for_link_building(request)
+        args["samples"] = ",".join([str(id) for id in selected_list])
+        return redirect(url_for("analyze.cross_compare", **args))
     if results is None:
         flash(f"Ups, search for {query} in MCRIT's samples failed!", category="error")
 
@@ -361,7 +358,7 @@ def compare():
     if results is None:
         flash(f"Ups, search for {query} in MCRIT's samples failed!", category="error")
     else:
-        samples = get_unique_samples_from_search_result(results)
+        samples = get_unique_samples_from_search_result(results, pagination)
 
     rematch = True if request.args.get('rematch', 'true').lower() == "true" else False
     return render_template(
@@ -390,7 +387,7 @@ def compare_versus():
         if results is None:
             flash(f"Ups, search for {query} in MCRIT's samples failed!", category="error")
         else:
-            samples = get_unique_samples_from_search_result(results)
+            samples = get_unique_samples_from_search_result(results, pagination)
         selected=request.args.get(f'selected_{a_or_b}', "")
 
         parameters[f"samples_{a_or_b}"] = samples
