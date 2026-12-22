@@ -55,6 +55,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Changed
 
+- The test suite runs on every core, in CI and with `make test` (#348), and no longer hashes a
+  password and compiles every template again for each test. The `dev` extra installs pytest-xdist
+  for it. The time limit of the unit test jobs is now meant as a budget: 12 minutes.
 - Every result table that pages through its rows now sorts by its column headers, over the whole
   list on the server before the page is cut out of it, so page two continues where page one ended
   (#50, #152). Each table sorts on its own, a sort starts again at page 1 and keeps the filters and
