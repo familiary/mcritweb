@@ -114,6 +114,21 @@ curl -X POST -H "apitoken: $MCRITWEB_API_TOKEN" \
   'https://your-host/api/rebuild_index'
 ```
 
+## The reference this instance serves
+
+`/api/docs` is a page listing every operation `/api` answers, with its role, parameters,
+curl and `McritClient` examples and a "Try it" form. It needs a signed-in account.
+`GET /api/openapi.json` is the same as an OpenAPI document, each operation with its role in
+`x-mcritweb-role`; it takes a session or a regular token of any role, and is the one answer
+here that a client may revalidate (`Cache-Control: private, no-cache` with an ETag)
+instead of `no-store`.
+
+Both are adapted from the backend's own `GET /openapi.json` (familiary/mcrit#388). With a
+backend that does not serve it, they are built from MCRITweb's route table alone and say
+so (`x-mcritweb-backend-spec: false`): all operations and roles, but incomplete
+parameters, bodies and responses for forwarded operations. Operations the installed
+`mcrit` has no client method for answer 501 and are left out.
+
 ## Accounts and first-user setup
 
 `POST /api/auth/token` and `POST /api/auth/register` need no token, so they accept

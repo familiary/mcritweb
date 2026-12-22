@@ -1,0 +1,180 @@
+{# The API reference (#448), rendered from /api/openapi.json by views/api_docs.py and kept
+   for everyone of one role: nothing here may depend on more than the document, the role
+   and the address. Every string of the document is escaped by autoescaping; descriptions
+   go through describe(), which escapes them too and only adds <p> and <code>.
+
+   Readable without JavaScript: the filter, the token button and the "Try it" forms are
+   `hidden` until static/api_docs.js shows them. #}
+<div class="api-reference" data-api-docs data-server="{{ server }}" data-result-operation="{{ result_operation or '' }}"{% if can_fetch_token %} data-show-apitoken="{{ show_apitoken_url }}"{% endif %}>
+  <h1>API reference</h1>
+  <p class="api-lead">
+    {{ count }} operations of the MCRITweb token API at <code>{{ base }}</code>,
+    for MCRITweb {{ info.version }} on MCRIT {{ mcrit_version or "(unknown version)" }}.
+    Every request sends your API token from <a href="{{ url_for('authentication.settings') }}">Settings</a>
+    as the <code>apitoken</code> header, and each operation needs the role it names.
+    The same reference as OpenAPI 3: <a href="{{ spec_url }}">openapi.json</a>.
+  </p>
+  {% if not backend_spec %}
+  <div class="alert alert-warning" role="note">
+    This MCRIT backend (version {{ mcrit_version }}) does not describe its API yet ({{ spec_change }}), so this
+    reference is built from MCRITweb's own list of routes. Every operation and the role it needs are here;
+    parameters, request bodies and responses of forwarded operations are incomplete, and an operation your
+    backend's version does not have answers with the backend's error. Update MCRIT for the full reference.
+  </div>
+  {% endif %}
+  {% if can_fetch_token %}
+  <div class="api-token mb-3" hidden>
+    <button type="button" class="btn btn-outline-dark btn-sm" data-api-token>Use my API token</button>
+    <span class="small" data-api-token-status role="status">The forms below send it once you allow it; it is kept on this page only, never stored.</span>
+  </div>
+  {% endif %}
+
+  <div class="row">
+    <nav class="col-lg-3 api-nav" aria-label="Operations">
+      <div class="api-filter" hidden>
+        <label for="api-filter" class="form-label">Filter operations</label>
+        <input type="search" id="api-filter" class="form-control form-control-sm" autocomplete="off" spellcheck="false" placeholder="path, name or method">
+        <p class="small" data-api-filter-status role="status"></p>
+      </div>
+      <ul class="api-nav-groups">
+        {% for section in sections %}
+        <li data-api-group="{{ section.anchor }}">
+          <a href="#{{ section.anchor }}">{{ section.label }}</a> <span class="api-count">{{ section.operations|length }}</span>
+          <ul class="api-nav-ops">
+            {% for op in section.operations %}
+            <li data-api-op="{{ op.id }}"><a href="#{{ op.id }}"><span class="api-method api-method-{{ op.method|lower }}">{{ op.method }}</span> <span class="api-path">{{ op.path }}</span></a></li>
+            {% endfor %}
+          </ul>
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    <div class="col-lg-9 api-main">
+      {% for section in sections %}
+      <section id="{{ section.anchor }}" class="api-group" aria-labelledby="{{ section.anchor }}-heading">
+        <h2 id="{{ section.anchor }}-heading">{{ section.label }}</h2>
+        {% if section.description %}{{ describe(section.description) }}{% endif %}
+
+        {% for op in section.operations %}
+        <article id="{{ op.id }}" class="api-op" aria-labelledby="{{ op.id }}-heading"
+                 data-api-filter="{{ (op.method ~ ' ' ~ op.path ~ ' ' ~ op.id ~ ' ' ~ op.summary ~ ' ' ~ section.label)|lower }}">
+          <h3 id="{{ op.id }}-heading"><span class="api-method api-method-{{ op.method|lower }}">{{ op.method }}</span> <code class="api-path">{{ op.path }}</code></h3>
+          {# mcrit's descriptions begin with the summary; it is said once #}
+          {% if op.summary and op.description and not op.description.startswith(op.summary.rstrip('.')) %}{{ describe(op.summary) }}{% endif %}
+          {{ describe(op.description or op.summary) }}
+
+          <ul class="api-chips">
+            <li class="api-chip"><a href="#{{ op.id }}">#{{ op.id }}</a></li>
+            {% if op.client_method %}<li class="api-chip">McritClient <code>{{ op.client_method }}</code></li>{% endif %}
+            {% if op.local %}<li class="api-chip">answered by MCRITweb</li>{% endif %}
+            {% if op.job %}<li class="api-chip">schedules a job &rarr; {% if result_operation %}<a href="#{{ result_operation }}">GET /jobs/{job_id}/result</a>{% else %}GET /jobs/{job_id}/result{% endif %}</li>{% endif %}
+            <li class="api-chip{% if op.role in ('contributor', 'admin', 'management') %} api-chip-restricted{% endif %}">
+              {% if op.role in ('contributor', 'admin') %}{{ op.role_label }} only{% else %}role: {{ op.role_label }}{% endif %}
+            </li>
+            {% if op.deprecated %}<li class="api-chip api-chip-restricted">deprecated</li>{% endif %}
+          </ul>
+
+          <h4>Parameters</h4>
+          {% if op.parameters %}
+          <div class="table-responsive">
+            <table class="table table-sm api-table">
+              <thead><tr><th scope="col">Name</th><th scope="col">In</th><th scope="col">Type</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead>
+              <tbody>
+                {% for parameter in op.parameters %}
+                <tr>
+                  <td><code>{{ parameter.name }}</code></td>
+                  <td>{{ parameter.in }}</td>
+                  <td>{{ parameter.type }}</td>
+                  <td>{{ "yes" if parameter.required else "no" }}</td>
+                  <td>{{ describe(parameter.description, inline=True) }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p>None.</p>
+          {% endif %}
+          {% if op.body %}
+          <p>Request body{% if op.body.required %}, required{% endif %}:
+            {% for content_type in op.body_types %}<code>{{ content_type }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.
+            {{ describe(op.body.description, inline=True) }}</p>
+          {% endif %}
+
+          <h4>Responses</h4>
+          <div class="table-responsive">
+            <table class="table table-sm api-table">
+              <thead><tr><th scope="col">Status</th><th scope="col">Description</th><th scope="col">Content</th></tr></thead>
+              <tbody>
+                {% for response in op.responses %}
+                <tr>
+                  <td>{{ response.code }}</td>
+                  <td>{{ describe(response.description, inline=True) }}</td>
+                  <td>{% for content_type in response.types %}<code>{{ content_type }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <h4>Examples</h4>
+          <pre class="api-snippet"><code>{{ op.curl }}</code></pre>
+          {% if op.python %}<pre class="api-snippet"><code>{{ op.python }}</code></pre>{% endif %}
+
+          <details class="api-try" hidden>
+            <summary>Try it</summary>
+            <form class="api-try-form" data-method="{{ op.method }}" data-path="{{ op.path }}"
+                  {%- if op.confirm %} data-confirm="{{ 'deletes' if op.deletes else ('queues a job' if op.job else 'changes') }}"{% endif %}
+                  {%- if op.job %} data-job{% endif %}
+                  {%- if op.ends_credential %} data-ends-token{% endif %}{% if op.public %} data-public{% endif %}
+                  {%- if op.body_types %} data-body-type="{{ op.body_types[0] }}"{% endif %}>
+              <fieldset{% if not op.try_enabled %} disabled{% endif %}>
+                <legend class="visually-hidden">{{ op.method }} {{ op.path }}</legend>
+                {% if not op.try_enabled %}<p class="api-try-reason">{{ op.try_reason }}</p>{% endif %}
+                {% for parameter in op.parameters if parameter.in in ('path', 'query') %}
+                <div class="mb-2">
+                  <label for="{{ op.id }}-{{ loop.index }}" class="form-label">{{ parameter.name }} <span class="small">({{ parameter.in }}{% if parameter.required %}, required{% endif %})</span></label>
+                  <input type="text" id="{{ op.id }}-{{ loop.index }}" class="form-control form-control-sm" name="{{ parameter.name }}" data-in="{{ parameter.in }}"
+                         autocomplete="off" spellcheck="false"{% if parameter.required %} required{% endif %}{% if parameter.example %} placeholder="{{ parameter.example }}"{% endif %}>
+                </div>
+                {% endfor %}
+                {% if op.body_types %}
+                <div class="mb-2">
+                  {% if op.body_types[0] == 'application/octet-stream' %}
+                  <label for="{{ op.id }}-body" class="form-label">Body (a file)</label>
+                  <input type="file" id="{{ op.id }}-body" class="form-control form-control-sm" data-body>
+                  {% else %}
+                  <label for="{{ op.id }}-body" class="form-label">Body (<code>{{ op.body_types[0] }}</code>)</label>
+                  <textarea id="{{ op.id }}-body" class="form-control form-control-sm api-body" rows="4" spellcheck="false" data-body></textarea>
+                  {% endif %}
+                </div>
+                {% endif %}
+                <button type="submit" class="btn btn-sm btn-primary" data-api-send>Send</button>
+                <p class="small api-try-status" role="status"></p>
+              </fieldset>
+              <div class="api-result" hidden>
+                <p class="small api-result-status"></p>
+                <pre class="api-snippet"><code class="api-result-body"></code></pre>
+              </div>
+            </form>
+          </details>
+        </article>
+        {% endfor %}
+      </section>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# asked before anything that writes, deletes or queues a job; Cancel has the focus #}
+  <dialog class="api-confirm" aria-labelledby="api-confirm-title" aria-describedby="api-confirm-text">
+    <form method="dialog">
+      <h2 id="api-confirm-title" class="h5">Send this request?</h2>
+      <p id="api-confirm-text" data-api-confirm-text></p>
+      <div class="d-flex justify-content-end gap-2">
+        <button type="submit" class="btn btn-sm btn-secondary" value="cancel" autofocus>Cancel</button>
+        <button type="submit" class="btn btn-sm btn-danger" value="send">Send</button>
+      </div>
+    </form>
+  </dialog>
+</div>

@@ -38,6 +38,7 @@ captured.
 | `maintenance_*.*` | the three maintenance jobs (`rebuildIndex`, `recalculatePicHashes`, `recalculateMinHashes`) and their results, one per branch of `result_maintenance.html` |
 | `functions_reference_<id>` | first 100 functions of a reference sample, graphs intact |
 | `functions_matched` | every function the 1-vs-1 page resolves by id, graphs dropped |
+| `openapi` | the backend's `GET /openapi.json` (familiary/mcrit#335), copied from mcrit's `mcrit/server/openapi.json` (familiary/mcrit#388) rather than by `regenerate.py`; for `/api/openapi.json` and `/api/docs` |
 
 Each report is a `.job` and a `.result` pair: `data.result()` dispatches on
 `job_info.parameters`, so the job record is as load-bearing as the report.

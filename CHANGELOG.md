@@ -16,6 +16,13 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- An API reference (#448): `/api/docs` lists every operation of the token API with its parameters,
+  responses, role, whether it queues a job, curl and `McritClient` examples and a "Try it" form,
+  and `GET /api/openapi.json` is the same as an OpenAPI document. The form sends your own token,
+  fetched only when you press "Use my API token" and never stored; anything that writes, deletes or
+  queues a job asks first. The descriptions come from the backend's spec (familiary/mcrit#388);
+  with a backend that has none, the reference is built from MCRITweb's route table and says that
+  parameters and responses are incomplete.
 - Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
   account, a table of what its role may do here, the jobs and the sample submissions the backend
   recorded under the username, the query uploads this instance kept for the account (an admin sees

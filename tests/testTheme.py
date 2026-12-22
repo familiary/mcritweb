@@ -1159,7 +1159,16 @@ MASTER_LIGHT = {
     # result_compare_function_vs.html:82 and single_function.html:203, the first loop colour
     "--cfg-loop-label": "#fdd0a2",
 }
-PINNED_LIGHT = {**MASTER_LIGHT, **LIGHT_CFG_COLORS}
+#: Colours of a page master did not have, pinned as they were introduced: the method badges
+#: of the API reference, /api/docs (#448)
+NEW_LIGHT = {
+    "--method-text": "white",
+    "--method-get": "#146c43",
+    "--method-post": "#0b5ed7",
+    "--method-put": "#946200",
+    "--method-delete": "#b02a37",
+}
+PINNED_LIGHT = {**MASTER_LIGHT, **LIGHT_CFG_COLORS, **NEW_LIGHT}
 
 
 def colour_or_text(value, properties):

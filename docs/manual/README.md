@@ -471,6 +471,7 @@ The token is not on the page until it is asked for: press "Show token" next to "
 Regenerating the token shows the new one straight away.
 This token can be used for API passthrough, using the MCRIT Web front-end as a relay when using the MCRIT python client to interact with (normally not exposed) MCRIT server.
 The [token API reference](https://github.com/familiary/mcritweb/blob/master/docs/api.md) documents the available operations, including admin maintenance and user management, and their role requirements.
+The link "API reference" below the token (and on the profile's API token tab) opens `/api/docs`, the operations of this instance's API: each with its parameters, its responses, the role it needs and curl and Python examples, and a "Try it" form that sends it with your token once you press "Use my API token". The token stays in that page and is never stored; a request that writes, deletes or starts a job asks first. The same reference is served as OpenAPI at `/api/openapi.json`. The descriptions come from the MCRIT backend (familiary/mcrit#388); with a backend that does not serve them, the page lists every operation and role from MCRITweb itself and says that the details are incomplete.
 A token issued before MCRITweb 1.5.0 has only 32 characters; the settings page marks it as deprecated and asks you to regenerate it, since a deployment may be configured to refuse such tokens.
 
 ![An example for the user information](images/user_info.png "An example for the user information")

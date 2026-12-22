@@ -263,4 +263,11 @@ ROUTE_POLICY = {
     "api.api_router": (APITOKEN, WRITES_ON_POST),
     "api.login_api": (PUBLIC, WRITES_ON_POST),
     "api.register_api": (PUBLIC, WRITES_ON_POST),
+
+    # --- the API reference (#448) --------------------------------------------------
+    # The description of the API, not its data: any signed-in user, pending included, may
+    # read it, and openapi.json also answers a valid token of any role (tests/testApiDocs.py).
+    # The page's "Try it" forms send through api.api_router, which applies the role.
+    "api_docs.openapi_json": (LOGGED_IN, READ_ONLY),
+    "api_docs.docs": (LOGGED_IN, READ_ONLY),
 }
