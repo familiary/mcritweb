@@ -219,6 +219,13 @@ def batch_arguments(match, client, collection):
     return (ids,), {"with_label_only": query_boolean("with_label_only")} if collection == "functions" else {}
 
 
+def pichashes_arguments(match, client):
+    body = request.get_data().strip()
+    if not re.fullmatch(rb"[a-fA-F0-9]{16}(?:\s*,\s*[a-fA-F0-9]{16})*", body):
+        abort(400, "Supply comma separated PicHashes of 16 hex digits each.")
+    return ([int(value, 16) for value in body.split(b",")],), {}
+
+
 def report_arguments(match, client, query=False, matching=False, function=False):
     if query and exceeds_query_upload_limit():
         abort(403)
@@ -540,6 +547,7 @@ ROUTES = (
     ApiRoute(r"query", "POST", "requestMatchesForSmdaReport", partial(report_arguments, query=True, matching=True), role="visitor"),
     ApiRoute(r"query/function", "POST", "getMatchesForSmdaFunction", partial(report_arguments, query=True, matching=True, function=True), role="visitor"),
     ApiRoute(r"query/pichash/(?P<hash>[0-9a-fA-F]{16})(?P<summary>/summary)?", "GET", "getMatchesForPicHash", hash_arguments, role="visitor"),
+    ApiRoute(r"query/pichashes/summary", "POST", "getPicHashCounts", pichashes_arguments, role="visitor"),
     ApiRoute(r"query/picblockhash/(?P<hash>[0-9a-fA-F]{16})(?P<summary>/summary)?", "GET", "getMatchesForPicBlockHash", hash_arguments, role="visitor"),
     ApiRoute(r"query/binary", "POST", "requestMatchesForUnmappedBinary", binary_query_arguments, role="visitor"),
     ApiRoute(r"query/binary/mapped/(?P<base_address>\d+)", "POST", "requestMatchesForMappedBinary", binary_query_arguments, role="visitor"),

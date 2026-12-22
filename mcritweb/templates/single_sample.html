@@ -151,12 +151,49 @@ Sample: {{ entry.sample_id }}
   <form style="width:100%" method="GET" required action="#" data-live-search="sample-functions">
     <input type="text" class="form-control shadow-none" name="query" value="{{ query or '' }}" id="query" placeholder="Search by function name or offset (0x...)" aria-label="Search this sample's functions by name or offset" aria-controls="sample-functions" autofocus autocomplete="on">
     <input type='submit' hidden>
+    {# Enter loads the page anew, which should keep the filter and the order over the whole sample #}
+    {% if commonness and commonness.whole %}
+      {% if commonness.only_here %}<input type="hidden" name="only_here" value="1">{% endif %}
+      <input type="hidden" name="whole_pagesort" value="{{ pagination.sort_by }}">
+      <input type="hidden" name="whole_pageasc" value="{{ pagination.is_ascending|string|lower }}">
+    {% endif %}
   </form>
   <p id="sample-functions-status" class="visually-hidden" role="status"></p>
   <div id="sample-functions">
   <h2 class="h3">Functions</h2>
+  {% if commonness %}
+    <p class="small text-muted mb-1">
+      Other samples and families are counted by exact PicHash: a function that differs only slightly counts
+      as a different one. n/a means the function has no PicHash, so it was not counted.
+    </p>
+    {% if commonness.too_large %}
+      <p class="small">{{ commonness.too_large }}</p>
+    {% else %}
+      <p class="d-flex flex-wrap align-items-center gap-2">
+        {% if commonness.only_here %}
+          <span>{{ commonness.whole.num_found }} {{ "function" if commonness.whole.num_found == 1 else "functions" }} only in this sample.
+            {% if commonness.whole.num_without_pichash %}{{ commonness.whole.num_without_pichash }} without a PicHash not listed.{% endif %}</span>
+        {% else %}
+          <a class="btn btn-outline-dark btn-sm" href="{{ commonness.only_here_url }}">Only in this sample</a>
+        {% endif %}
+        {% if commonness.whole %}
+          <a class="btn btn-outline-dark btn-sm" href="{{ commonness.plain_url }}">Show all functions, unsorted</a>
+        {% endif %}
+      </p>
+    {% endif %}
+  {% endif %}
+  {% if commonness and commonness.only_here %}
+    {% set no_functions = "No function with a PicHash is only in this sample." if not query else ("No functions matching \"" ~ query ~ "\" are only in this sample.") %}
+  {% elif query %}
+    {% set no_functions = "No functions in this sample match \"" ~ query ~ "\"." %}
+  {% else %}
+    {% set no_functions = "This sample has no functions on record." %}
+  {% endif %}
+  {# the two count columns are wide for a phone: the table scrolls, not the page #}
+  <div{% if commonness %} class="table-responsive position-relative"{% endif %}>
 {{ function_table(functions, for_sample_view=True, sort_pagination=pagination, column_setup=user_column_setup,
-                  empty_message=("No functions in this sample match \"" ~ query ~ "\".") if query else "This sample has no functions on record.", highlight_terms=query|search_terms) }}
+                  empty_message=no_functions, highlight_terms=query|search_terms, commonness=commonness) }}
+  </div>
 {% if functions %}
 {{ pagination_widget(pagination) }}
 {% endif %}

@@ -64,6 +64,7 @@ CASES = [
     ("POST", "query/function", {"report": True}),
     ("GET", "query/pichash/0123456789abcdef/summary", {}),
     ("GET", "query/picblockhash/0123456789abcdef/summary", {}),
+    ("POST", "query/pichashes/summary", {"data": b"0123456789abcdef"}),
     ("POST", "query/binary", {"data": b"MZsample"}),
     ("POST", "query/binary/mapped/4194304", {"data": b"mapped"}),
     ("GET", "jobs", {}),
