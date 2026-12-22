@@ -227,7 +227,7 @@
       <td class="job-cell" align="right" valign="middle">{{ "%5.2f"|format(0) }}%</td>
     {% endif %}
     <td align="right" class="buttons">
-      {% if not job.started_at or job.finished_at %}
+      {% if (not job.started_at or job.finished_at) and g.user.role in ('admin', 'contributor') %}
       <button aria-label="Delete job" title="Delete job" type="button" id="job_id_{{ job.job_id }}" class="confirm-delete btn btn-outline-dark btn-sm"><i class="fa-solid fa-trash"></i></button>
       {% endif %}
       {% if job.finished_at %}

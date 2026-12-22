@@ -145,12 +145,12 @@ Jobs
 
   {% if active %}
 <p>
-  Showing jobs for category: {{active}} <button aria-label="Delete these jobs" title="Delete these jobs" type="button" id="job_id_category_{{active}}" class="confirm-delete btn btn-outline-dark btn-sm"><i class="fa-solid fa-trash"></i></button>
+  Showing jobs for category: {{active}}{% if g.user.role in ('admin', 'contributor') %} <button aria-label="Delete these jobs" title="Delete these jobs" type="button" id="job_id_category_{{active}}" class="confirm-delete btn btn-outline-dark btn-sm"><i class="fa-solid fa-trash"></i></button>{% endif %}
 </p>
 {% endif %}
 {% if state %}
 <p>
-  Showing jobs for state: {{state}} <button aria-label="Delete these jobs" title="Delete these jobs" type="button" id="job_id_state_{{state}}" class="confirm-delete btn btn-outline-dark btn-sm"><i class="fa-solid fa-trash"></i></button>
+  Showing jobs for state: {{state}}{% if g.user.role in ('admin', 'contributor') %} <button aria-label="Delete these jobs" title="Delete these jobs" type="button" id="job_id_state_{{state}}" class="confirm-delete btn btn-outline-dark btn-sm"><i class="fa-solid fa-trash"></i></button>{% endif %}
 </p>
 {% endif %}
 

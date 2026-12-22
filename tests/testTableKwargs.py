@@ -19,13 +19,19 @@ data, and #56's marking half and #45 both go through here. What the convention s
 """
 
 import logging
+import types
 import unittest
 
 import pytest
+from flask import g
 
 LOG = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
 logging.disable(logging.CRITICAL)
+
+
+#: what the app's before_request puts on `g`; the job rows read the role from it (#455)
+_VISITOR = types.SimpleNamespace(role="visitor")
 
 
 @pytest.fixture
@@ -62,6 +68,7 @@ def test_a_table_macro_tolerates_a_kwarg_it_does_not_know(app, fake_mcrit, macro
         macro, macro, (declared + ", ") if declared else "")
 
     with app.test_request_context("/"):
+        g.user = _VISITOR
         app.jinja_env.from_string(source).render(rows=rows, **extra)
 
 
@@ -76,6 +83,7 @@ def test_the_ordinary_call_still_renders(app, fake_mcrit, macro):
         macro, macro, (", " + declared) if declared else "")
 
     with app.test_request_context("/"):
+        g.user = _VISITOR
         rendered = app.jinja_env.from_string(source).render(rows=rows, **extra)
 
     assert "<table" in rendered
