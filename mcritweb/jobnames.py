@@ -19,6 +19,8 @@ and a test should not have to build an app to check it.
 
 import json
 
+from mcritweb.views.params import band_range_label
+
 JOB_METHOD_NAMES = {
     # matching
     "getMatchesForSample": "Match 1vN",
@@ -69,10 +71,6 @@ def job_method_name(method):
     return JOB_METHOD_NAMES.get(method, method)
 
 
-#: The names MCRITweb's own forms give the `band_matches_required` setting, indexed by its
-#: value - the slider in compare.html and the dropzone use the same four.
-MINHASH_MATCHING_NAMES = ("Off", "Fast", "Standard", "Complete")
-
 #: How a job's named options read on a page, keyed by the parameter name mcrit's queue
 #: stores them under. Anything not listed is shown as `name: value`.
 OPTION_LABELS = {
@@ -115,8 +113,9 @@ def _split_params(job):
 
 
 def _format_option(name, value):
-    if name == "band_matches_required" and isinstance(value, int) and 0 <= value < len(MINHASH_MATCHING_NAMES):
-        return f"{OPTION_LABELS[name]}: {MINHASH_MATCHING_NAMES[value]}"
+    if name == "band_matches_required":
+        # the name of the "MinHash Matching" row; None for a value that is no band count
+        value = band_range_label(value) or value
     if isinstance(value, bool):
         return OPTION_LABELS.get(name, name) if value else None
     return f"{OPTION_LABELS.get(name, name)}: {value}"

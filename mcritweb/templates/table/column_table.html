@@ -275,6 +275,8 @@
           <td valign="middle">
             {% if job_info.finished_at %}
               {{ job_info.finished_at|date_time }}
+            {% elif job_info.is_terminated %}
+              Terminated
             {% elif job_info.is_failed %}
               Failed
             {% else %}
@@ -289,6 +291,8 @@
           <td valign="middle">
             {% if job_info.finished_at %}
               {{ job_info.duration }}
+            {% elif job_info.is_terminated %}
+              Terminated
             {% elif job_info.is_failed %}
               Failed
             {% else %}

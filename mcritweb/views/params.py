@@ -44,6 +44,16 @@ BAND_RANGE_LABELS = ["Off", "Fast", "Standard", "Complete"]
 BAND_VALUE_TO_LABEL = {value: BAND_RANGE_LABELS[arg] for arg, value in BAND_RANGE_ARG_TO_VALUE.items()}
 
 
+def band_range_label(band_matches_required):
+    """The label for this `band_matches_required`, or None if it is not a number of bands."""
+    # a bool would otherwise pass as 1 and be labelled "Complete"
+    if not isinstance(band_matches_required, int) or isinstance(band_matches_required, bool):
+        return None
+    # the API takes any integer, so a job can carry a value no slider position covers.
+    # Report it as it is rather than rounding it to a setting nobody selected.
+    return BAND_VALUE_TO_LABEL.get(band_matches_required, f"{band_matches_required} bands")
+
+
 def slider_position_for_band_range(band_matches_required):
     """The slider position that asks for this `band_matches_required`, or None.
 
@@ -103,12 +113,7 @@ def get_minhash_matching_label(job_info):
         # no such parameter, or a payload that is not the JSON object it should be.
         # A missing label is not worth breaking a results page over.
         return None
-    # a bool would otherwise pass as 1 and be labelled "Complete"
-    if not isinstance(band_matches_required, int) or isinstance(band_matches_required, bool):
-        return None
-    # the API takes any integer, so a job can carry a value no slider position covers.
-    # Report it as it is rather than rounding it to a setting nobody selected.
-    return BAND_VALUE_TO_LABEL.get(band_matches_required, f"{band_matches_required} bands")
+    return band_range_label(band_matches_required)
 
 
 def parse_integer_query_param(request, query_param:str):

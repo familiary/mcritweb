@@ -202,6 +202,7 @@ def test_the_status_of_a_running_job_reads_its_sub_jobs_but_nothing_they_name(cl
         "started": False,
         "finished": False,
         "failed": False,
+        "terminated": False,
         "progress": 0.25,
         "unfinished_sub_jobs": 2,
         # child-7 finished (1.0), child-8 and child-9 at 0.25
@@ -223,6 +224,7 @@ def test_the_status_of_a_job_without_sub_jobs_is_read_off_the_job_alone(client, 
         "started": True,
         "finished": False,
         "failed": False,
+        "terminated": False,
         "progress": 0.25,
         "unfinished_sub_jobs": 0,
     }
@@ -281,6 +283,39 @@ def test_a_finished_job_neither_polls_nor_refreshes(client, as_role, app):
     assert 'http-equiv="refresh"' not in body
 
 
+def test_a_terminated_job_says_so_and_does_not_poll(client, as_role, app):
+    """It never gets a finished_at, so it used to read as a job still on its way."""
+    job = dict(running(job_data(SOLO_JOB_ID, 3, "getMatchesForSample", [], params='{"0": 7}')), terminated=True)
+    backend = CountingJobs(job, [])
+    app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: backend
+    as_role("visitor")
+    body = client.get(f"/data/jobs/{SOLO_JOB_ID}?refresh=3").get_data(as_text=True)
+
+    assert "finished yet" not in body
+    assert len(re.findall(r"<td valign=\"middle\">\s*Terminated\s*</td>", body)) == 2, "the Finished and Duration rows"
+    assert "The job was terminated!" in body
+    assert f"/data/jobs/{SOLO_JOB_ID}/status" not in body
+    assert 'http-equiv="refresh"' not in body
+    assert client.get(f"/data/jobs/{SOLO_JOB_ID}/status").get_json()["terminated"] is True
+
+
+def test_a_job_that_finished_despite_its_termination_is_finished(client, as_role, app):
+    """A worker only notices a termination when it reports progress, so it can be too late."""
+    backend = CountingJobs(dict(job_data(DONE_JOB_ID, 3, params='{"0": 7}'), terminated=True), [])
+    app.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: backend
+    as_role("visitor")
+
+    assert "erminated" not in client.get(f"/data/jobs/{DONE_JOB_ID}?refresh=3").get_data(as_text=True)
+
+
+def test_a_terminated_sub_job_says_so_in_its_row(overview):
+    parent = job_data(PARENT_JOB_ID, 10, "combineMatchesToCross", ["aaa-job"])
+    body = overview(parent, [dict(running(job_data("aaa-job", 9, params='{"0": 7}')), terminated=True)]).get_data(as_text=True)
+
+    assert re.search(r">Terminated</td>", body)
+    assert "Not finished yet" not in body
+
+
 def test_a_page_that_will_not_poll_does_not_build_the_poll_state(client, as_role, app, monkeypatch):
     """The state reads a private part of mcrit's Job, so only a page that emits the
     polling script may take that risk - not every finished job's page."""
@@ -305,7 +340,7 @@ def test_the_poll_state_survives_a_job_without_its_raw_document():
 
     from mcritweb.views.data import job_overview_state
 
-    job = SimpleNamespace(started_at="2026-01-01", finished_at=None, is_failed=False, progress=0.5)
+    job = SimpleNamespace(started_at="2026-01-01", finished_at=None, is_failed=False, is_terminated=False, progress=0.5)
     assert job_overview_state(job)["unfinished_sub_jobs"] == 0
 
 

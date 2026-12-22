@@ -13,10 +13,12 @@ view now, which is the one place that assembles it.
 """
 
 import logging
+import pathlib
 import threading
 import unittest
 
 import pytest
+import requests
 from conftest import hold_each_write_for_the_other, log_in_as
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -70,6 +72,39 @@ def test_an_unconfirmed_reset_changes_nothing_and_still_answers(client, as_role)
 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/admin/server")
+
+
+@pytest.mark.parametrize("answer, confirmed", [({"message": "Successfully performed reset of MCRIT instance."}, True), (None, False)])
+def test_a_reset_clears_the_local_data_only_once_the_backend_confirms_it(app, client, as_role, fake_mcrit, answer, confirmed):
+    """The client answers None for a reset the backend refused or failed."""
+    fake_mcrit.respawn = lambda: answer
+    as_role("admin")
+    kept = [pathlib.Path(app.instance_path) / "cache" / "results" / "report.json",
+            pathlib.Path(app.instance_path) / "temp" / "uploads" / "query"]
+    for path in kept:
+        path.write_text("{}")
+
+    response = client.post("/admin/reset_server", data={"reset_server": "RESET"})
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/" if confirmed else "/admin/server")
+    assert [path.exists() for path in kept] == [not confirmed] * 2
+    with client.session_transaction() as session:
+        (category, message), = session["_flashes"]
+    assert category == ("success" if confirmed else "error")
+    assert ("successfully performed" in message) == confirmed
+
+
+def test_a_reset_that_got_no_answer_keeps_the_local_data(app, client, as_role, fake_mcrit):
+    def respawn():
+        raise requests.exceptions.ReadTimeout()
+    fake_mcrit.respawn = respawn
+    as_role("admin")
+    upload = pathlib.Path(app.instance_path) / "temp" / "uploads" / "query"
+    upload.write_text("{}")
+
+    assert client.post("/admin/reset_server", data={"reset_server": "RESET"}).status_code == 503
+    assert upload.exists()
 
 
 def test_changing_the_server_still_works_by_post(app, client, as_role):

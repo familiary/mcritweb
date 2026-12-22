@@ -232,6 +232,8 @@
                   <td>
                     {% if job.is_finished %}
                       <span class="badge bg-success">Indexed</span>
+                    {% elif job.is_terminated %}
+                      <span class="badge bg-dark">Terminated</span>
                     {% elif job.is_failed %}
                       <span class="badge bg-danger">Failed</span>
                     {% else %}

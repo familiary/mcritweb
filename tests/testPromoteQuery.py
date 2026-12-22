@@ -784,6 +784,22 @@ def test_a_query_uploaded_through_the_web_can_be_promoted(client, as_role, fake_
     assert not wrote_nothing(fake_mcrit), "the promotion reached the corpus with nothing"
 
 
+@pytest.mark.parametrize("options, method", [
+    ("unmapped", "getMatchesForUnmappedBinary"),
+    ("dumped", "getMatchesForMappedBinary"),
+])
+def test_a_promoted_binary_keeps_the_name_it_was_uploaded_under(client, as_role, fake_mcrit, options, method):
+    """Percent-encoded, as `data.submit` does it: the client pastes it into a query string."""
+    as_role("contributor")
+    register_query(fake_mcrit, method=method)
+    assert run_query(client, QUERIED_BYTES, options=options, filename="C++ & co.exe").status_code == 202
+
+    promote(client)
+
+    _, _, kwargs = calls_to(fake_mcrit, "addBinarySample")[0]
+    assert kwargs["filename"] == "C%2B%2B%20%26%20co.exe"
+
+
 def test_a_query_this_instance_never_saw_is_still_not_promotable(client, as_role, fake_mcrit):
     """The other side of the same statement, so the test above cannot be satisfied by
     offering promotion unconditionally. A query from the API or the IDA plugin, or one

@@ -758,7 +758,7 @@ def test_the_cache_is_per_backend(client, as_role, app, fake_mcrit):
 
 def test_a_backend_reset_clears_the_function_diff_memo(client, as_role, app, fake_mcrit):
     from mcritweb.views.functiondiff import _function_diff_memo
-    fake_mcrit.respawn = lambda: None
+    fake_mcrit.respawn = lambda: {"message": "reset"}
     as_role("admin")
     client.get(_diff_url(*DIFFERENT_PAIR))
     with app.app_context():

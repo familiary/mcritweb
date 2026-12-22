@@ -2110,10 +2110,12 @@ def job_by_id(job_id):
     if JOB_ID_PATTERN.fullmatch(job_id):
         job_id = job_id.lower()
         job_info = with_server_errors(client).getJobData(job_id)
-    if auto_refresh and job_info and job_info.is_failed:
+    # a worker can finish a job before it notices the termination
+    terminated = job_info is not None and job_info.is_terminated and not job_info.finished_at
+    if auto_refresh and job_info and (job_info.is_failed or terminated):
         auto_refresh = 0
         suppress_processing_message = True
-        flash('The job failed!', category='error')
+        flash('The job was terminated!' if terminated else 'The job failed!', category='error')
 
     if job_info is None:
         return render_template("job_invalid.html", job_id=job_id)
@@ -2191,6 +2193,7 @@ def job_overview_state(job_info, child_jobs=None):
         "started": job_info.started_at is not None,
         "finished": job_info.finished_at is not None,
         "failed": job_info.is_failed,
+        "terminated": job_info.is_terminated,
         "progress": job_info.progress,
         # the queue drops a sub-job from this list when it finishes, and also when it
         # fails for good (out of attempts, whether by its own error or by a dead worker),
@@ -2879,6 +2882,9 @@ def submit():
                 return "", 400 # Bad Request
             # the corpus holds lowercase hashes and both lookups match exactly, as promote_query does
             upload_sha256 = smda_report.sha256 = upload_sha256.lower()
+            # an empty field leaves what the report says, as promoting a query does
+            smda_report.family = family.strip() or smda_report.family
+            smda_report.version = version.strip() or smda_report.version
         else:
             # check here if it is already part of corpus
             upload_sha256 = hashlib.sha256(binary_content).hexdigest()
