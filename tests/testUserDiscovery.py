@@ -95,7 +95,7 @@ def test_a_pending_account_is_refused(client, as_role):
 def test_a_signed_out_reader_is_sent_to_login(client, make_user):
     make_user(role="visitor")
     response = client.get("/explore/users")
-    assert response.status_code == 302 and response.headers["Location"].endswith("/login")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login?next=/explore/users")
 
 
 def test_single_user_mode_has_no_directory(client, as_role, app):
@@ -258,7 +258,7 @@ def test_ones_own_name_leads_to_ones_own_page(client, as_role):
 def test_a_signed_out_reader_is_sent_to_login_from_a_profile(client, make_user):
     make_user(role="visitor", username="other")
     response = client.get("/profile/other")
-    assert response.status_code == 302 and response.headers["Location"].endswith("/login")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login?next=/profile/other")
 
 
 # --- another account's profile: what reaches the page -------------------------------------------------

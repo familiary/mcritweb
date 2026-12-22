@@ -7,8 +7,10 @@ import re
 import secrets
 import sqlite3
 import uuid
+from urllib.parse import quote, unquote, unquote_plus, urlsplit
 
 from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session, url_for
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
@@ -344,7 +346,8 @@ def login():
             session[PASSWORD_MARK] = password_mark(user_info)
             user_info.saveLogin(verified_password=verified_password if rehashed else None)
             db.clear_login_failures(request.remote_addr, username)
-            return redirect(url_for('index'))
+            # the form has no action, so it posts to the URL that carries `next`
+            return redirect(next_page(request.args.get('next')) or url_for('index'))
         db.record_failed_login(request.remote_addr, username)
         flash(error, category='error')
     return render_template('login.html')
@@ -415,11 +418,84 @@ def mark_the_session_with_the_current_password(response):
     return response
 
 
+#: GET endpoints `next` never leads to: they are not a page to read. Logging out, the login
+#: and registration forms, what a script or an <img> fetches, downloads, and the routes of
+#: routePolicy.py that queue a job on a GET. Every `api.` route is refused besides these.
+NOT_A_NEXT_PAGE = frozenset({
+    'authentication.login', 'authentication.logout', 'authentication.register',
+    'static', 'dropzone.static', 'help_image',
+    'explore.family_names', 'explore.fetchDotGraph', 'explore.fetchCombinedDotGraph', 'explore.findLoops',
+    'explore.getPicBlockMatches',
+    'data.diagram_file', 'data.download_result', 'data.job_status', 'data.match_functions_diff', 'data.specific_export',
+    'analyze.blocks_family', 'analyze.blocks_sample', 'analyze.compare_all', 'analyze.compare_function',
+    'analyze.compare_vs', 'analyze.start_cross_compare', 'analyze.start_unique_blocks',
+})
+
+#: Query parameters that are not carried into the login page's address: anything that
+#: reads like a credential, and a `next` of the target's own.
+NOT_CARRIED_ON = re.compile(r'token|secret|passw|api_?key|authorization|^next$', re.IGNORECASE)
+
+#: A longer target is dropped: percent-encoded once more into /login?next=, it could pass
+#: the request line a server accepts (gunicorn takes 4094 bytes).
+MAX_NEXT_LENGTH = 2000
+
+
+def next_page(target):
+    """`target` if it is safe to send someone who has just signed in there, else None.
+
+    `next` is whatever the address of the login page says, so anybody can write it. Only a
+    path of this application is taken: it starts with exactly one slash, is printable ASCII
+    without a backslash (which browsers read as a slash), has no `.` or `..` segment for
+    the browser to resolve into another path, and names a page that answers a GET.
+    """
+    if not target or len(target) > MAX_NEXT_LENGTH:
+        return None
+    if not target.startswith('/') or target.startswith('//'):
+        return None
+    if '\\' in target or any(not '!' <= character <= '~' for character in target):
+        return None
+    parts = urlsplit(target)
+    path = unquote(parts.path)
+    if '\\' in path or any(character < ' ' or character == '\x7f' for character in path):
+        return None
+    if {'.', '..'} & set(path.split('/')) or not path.startswith(request.root_path + '/'):
+        return None
+    try:
+        endpoint, _ = current_app.url_map.bind_to_environ(request.environ).match(path[len(request.root_path):], method='GET')
+    except HTTPException:
+        return None
+    if endpoint.startswith('api.') or endpoint in NOT_A_NEXT_PAGE:
+        return None
+    query = '&'.join(pair for pair in parts.query.split('&')
+                     if pair and not NOT_CARRIED_ON.search(unquote_plus(pair.split('=', 1)[0])))
+    return f'{parts.path}?{query}' if query else parts.path
+
+
+def _sign_in_first():
+    """Send a signed-out caller to the login page, which brings them back afterwards if
+    what they asked for is a page. A POST is not repeated after signing in."""
+    target = None
+    if request.method == 'GET':
+        # request.path is decoded and the query string is as it arrived
+        query = quote(request.query_string, safe="!$%&'()*+,-./:;=?@_~")
+        target = next_page(quote(request.root_path + request.path) + (f'?{query}' if query else ''))
+    if target is None:
+        return redirect(url_for('authentication.login'))
+    flash('Sign in to continue', category='info')
+    return redirect(url_for('authentication.login', next=target))
+
+
+def _forbid(role):
+    """A 403 that lets the error page say which role the request needed (error_pages.py)."""
+    g.required_role = role
+    abort(403)
+
+
 def login_required(view):
     @functools.wraps(view)
     def wrapped_view(**kwargs):
         if g.user is None:
-            return redirect(url_for('authentication.login'))
+            return _sign_in_first()
         return view(**kwargs)
     return wrapped_view
 
@@ -569,7 +645,7 @@ def issue_management_token():
     put it in the session cookie. Issue #345.
     """
     if g.user.role != 'admin':
-        abort(403)
+        _forbid('admin')
     token, g.user.management_token_expires = db.issue_management_token(g.user.user_id, current_app.config['MCRITWEB_MANAGEMENT_TOKEN_DAYS'])
     g.user.has_management_token = True
     return _render_settings(new_management_token=token)
@@ -746,9 +822,9 @@ def admin_required(view):
     @functools.wraps(view)
     def wrapped_view(**kwargs):
         if g.user is None:
-            return redirect(url_for('authentication.login'))
+            return _sign_in_first()
         if g.user.role != 'admin':
-            abort(403)
+            _forbid('admin')
         return view(**kwargs)
     return wrapped_view
 
@@ -757,9 +833,9 @@ def contributor_required(view):
     @functools.wraps(view)
     def wrapped_view(**kwargs):
         if g.user is None:
-            return redirect(url_for('authentication.login'))
+            return _sign_in_first()
         if g.user.role != 'admin' and g.user.role != 'contributor':
-            abort(403)
+            _forbid('contributor')
         return view(**kwargs)
     return wrapped_view
 
@@ -768,9 +844,9 @@ def visitor_required(view):
     @functools.wraps(view)
     def wrapped_view(**kwargs):
         if g.user is None:
-            return redirect(url_for('authentication.login'))
+            return _sign_in_first()
         if g.user.role != 'admin' and g.user.role != 'contributor' and g.user.role != 'visitor':
-            abort(403)
+            _forbid('visitor')
         return view(**kwargs)
     return wrapped_view
 

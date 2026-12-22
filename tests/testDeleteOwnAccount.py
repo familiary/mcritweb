@@ -391,7 +391,7 @@ def test_the_account_s_other_logins_end_with_it(app, carol):
     delete_account(laptop)
 
     assert not is_logged_in(phone)
-    assert phone.get("/settings").headers["Location"].endswith("/login")
+    assert phone.get("/settings").headers["Location"].endswith("/login?next=/settings")
 
 
 def test_a_browser_whose_account_was_deleted_can_sign_in_again(app, boss, carol):

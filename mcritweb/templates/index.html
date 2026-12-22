@@ -16,6 +16,12 @@ Home
       <i class="fas fa-crown"></i>
       {% endif %}
     </p>
+  {% set waiting = accounts_waiting() %}
+  {% if waiting %}
+    <div class="alert alert-info" role="status">
+      <a class="alert-link" href="{{ url_for('admin.users', tab='pending') }}">{{ waiting }} account{{ 's' if waiting != 1 }} waiting</a> for approval.
+    </div>
+  {% endif %}
   {% if g.user.role == 'pending' %}
     <h2 class="h4">Please wait for an admin to assign you a role</h2>
   {% else %}
@@ -26,6 +32,15 @@ Home
   <h2 class="h3">Latest Matching Jobs</h2>
   {{ minijob_table(jobs, table_id="matching_jobs", families_by_id=families, samples_by_id=samples, empty_message="No matching job has run yet. Click here to start one.", empty_link=url_for("analyze.compare")) }}
   {% endif %}
+{% else %}
+  <h1>MCRITweb</h1>
+  <p>MCRIT, the MinHash-based Code Relationship &amp; Investigation Toolkit, finds code that binaries share.<br>
+     MCRITweb is where you explore its malware families, samples and functions, and match files against them.</p>
+  <p>
+    <a class="btn btn-primary" href="{{ url_for('authentication.login') }}">Sign in</a>
+    {% if g.operation_mode == 'multi' %}
+    <a class="btn btn-outline-primary" href="{{ url_for('authentication.register') }}">Register</a>
+    {% endif %}
+  </p>
 {% endif %}
-  
 {% endblock %}

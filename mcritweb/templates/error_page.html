@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title%}
+{{ 'Access denied' if code == 403 else 'Page not found' }}
+{% endblock %}
+{% block content %}
+{% if code == 403 %}
+<h1>Access denied</h1>
+{% if g.user %}
+<p>{% if required_role %}This needs the <strong>{{ required_role }}</strong> role{% if required_role != 'admin' %} or a higher one{% endif %}.{% else %}Your account may not do this.{% endif %}
+   Your role is <strong>{{ g.user.role }}</strong>.</p>
+{% if g.user.role == 'pending' %}
+<p>An administrator has yet to approve your account.</p>
+{% endif %}
+{% endif %}
+{% else %}
+<h1>Page not found</h1>
+<p>There is nothing at this address.</p>
+<p><a href="{{ url_for('index') }}">Home</a>
+  {% if g.user and g.user.role != 'pending' %}&middot; <a href="{{ url_for('explore.search') }}">Search</a>{% endif %}</p>
+{% endif %}
+{% endblock %}

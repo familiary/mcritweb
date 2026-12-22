@@ -16,6 +16,12 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- A way in for someone new. Signed out, Home says what MCRIT is and offers Sign in, and
+  Register in multi-user mode. A link to a page that needs signing in leads back to that page
+  afterwards; only a page of this instance is followed, and token or password parameters are dropped
+  from the address. "Access denied" and "Page not found" are pages with the navbar, the first naming
+  the role needed and yours. A pending account no longer gets the Explore, Analyze and Data menus,
+  and an admin sees how many accounts wait for approval, on Home and next to Users (#454).
 - Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
   account, a table of what its role may do here, the jobs and the sample submissions the backend
   recorded under the username, the query uploads this instance kept for the account (an admin sees

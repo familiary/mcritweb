@@ -323,6 +323,11 @@ def get_all_user_info():
     return all_user_infos
     
 
+def count_pending_accounts():
+    """How many accounts wait for an admin to give them a role."""
+    return get_db().execute("SELECT COUNT(*) FROM user WHERE role = 'pending';").fetchone()[0]
+
+
 #: The account the first registration creates, as an admin. change_user_role will not
 #: demote it and delete_user will not delete it, so the instance always has an admin,
 #: whichever of the others are demoted or deleted.

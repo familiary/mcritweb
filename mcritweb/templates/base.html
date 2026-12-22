@@ -127,7 +127,7 @@
 
   <div class="collapse navbar-collapse mt-md-auto flex-column ms-lg-auto" id="navbarSupportedContent">
   <ul class="navbar-nav ms-lg-auto mt-lg-auto">
-    {% if g.user %}
+    {% if g.user and g.user.role != 'pending' %}
     <li><hr class="dropdown-divider"></li>
     <li class="nav-item dropdown">
       <a class="nav-link" href="#" id="navbarDropdownExplore" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" {% if g.user.role == 'pending' %} disabled{% endif %}>Explore</a>
@@ -184,7 +184,8 @@
         {% if g.user.role == 'admin'%}
           <a class="dropdown-item" href="{{ url_for('admin.server') }}">Server</a>
           {% if g.operation_mode == 'multi' %}
-            <a class="dropdown-item" href="{{ url_for('admin.users', tab='pending') }}">Users</a>
+            {% set waiting = accounts_waiting() %}
+            <a class="dropdown-item" href="{{ url_for('admin.users', tab='pending') }}">Users{% if waiting %} <span class="badge bg-secondary">{{ waiting }} account{{ 's' if waiting != 1 }} waiting</span>{% endif %}</a>
           {% endif %}
           <hr class="dropdown-divider">
         {% endif %}
