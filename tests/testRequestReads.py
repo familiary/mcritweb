@@ -210,11 +210,14 @@ def test_registering_the_first_user_saves_the_server_settings(app, client):
     })
 
     assert response.status_code == 302
-    assert "/login" in response.headers["Location"]
+    # signed in already, and sent where a login goes (#457)
+    assert response.headers["Location"] == "/"
     with app.app_context():
         assert UserInfo.fromDb(username="firstadmin").role == "admin"
         assert ServerInfo.fromDb().url == "http://127.0.0.1:8123"
-    assert client.post("/login", data={"username": "firstadmin", "inputPassword": PASSWORD}).status_code == 302
+    # this client is signed in, so the password is tried from another one
+    login = app.test_client().post("/login", data={"username": "firstadmin", "inputPassword": PASSWORD})
+    assert login.status_code == 302 and login.headers["Location"] == "/"
 
 
 # --- the rows the request already holds -------------------------------------------

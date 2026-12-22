@@ -61,6 +61,12 @@ rather than reconstructing it from the commit log at release time.
   the other tables' pages, and the headers are plain links rather than click handlers. The match
   tables of the result pages are now drawn from one set of macros in `table/match_row.html`
   instead of a copy per page.
+- **The first-run registration form explains the two operation modes and signs the new admin
+  in** (#457). Each mode now says what it does, and single-user that it closes registration for
+  everyone else. The registration token sits under the multi-user option and is shown only when
+  that is picked; it is still sent either way, and stays visible without scripts. The username
+  hint lists the reserved names, and so does the error for one. After registering, the admin
+  lands where a login goes instead of on `/login`.
 
 ## [1.8.0] - 2026-12-15
 

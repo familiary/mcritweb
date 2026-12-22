@@ -236,7 +236,7 @@ def register():
         elif not db.is_well_formed_username(username):
             error = "Username has wrong format. Must be 3-20 characters, alphanumeric with dots and underscores allowed, but cannot start or end with dots/underscores, nor contain two of them in a row."
         elif db.is_reserved_username(username):
-            error = "Username is reserved."
+            error = f"Username is reserved. These names cannot be used: {', '.join(db.RESERVED_USERNAMES)}."
         elif not password:
             error = 'Password is required.'
         elif not password == request.form['inputPassword2']:
@@ -282,14 +282,26 @@ def register():
                 user_info.registered = utc_now()
                 user_info.last_login = 'no login'
                 user_info.apitoken = generate_apitoken()
+                saved = False
                 try:
                     user_info.saveToDb()
+                    saved = True
                 except sqlite3.IntegrityError:
                     # the username is taken. Saying so here would hand back exactly the
                     # answer /login was just stopped from giving, from a route that is
                     # equally anonymous and equally unthrottled. Both outcomes leave by
                     # the same door with the same message. See #101.
                     current_app.logger.info("Registration rejected: requested username is already in use")
+                if g.first_user and saved:
+                    # the admin who just set the instance up is signed in the way /login would
+                    # sign them in, rather than sent there to type the same name and password
+                    # again (#457). Read back for the id and the stored hash the mark is made of.
+                    admin = UserInfo.fromDb(username=username)
+                    admin.last_login = utc_now()
+                    _start_session(admin)
+                    admin.saveLogin()
+                    flash('Registration complete - you are logged in.', category='success')
+                    return redirect(url_for('index'))
                 if g.first_user:
                     flash('Registration complete - you can log in now.', category='success')
                 else:
@@ -303,7 +315,8 @@ def register():
     if query_token is None or not re.match(r"^[a-zA-Z0-9._\-]{3,36}$", query_token):
         query_token = ""
     default_server = os.environ.get('MCRIT_DEFAULT_SERVER', "http://127.0.0.1:8000")
-    return render_template("register.html", default_mcrit_server=default_server, is_registration_token_required=is_registration_token_required, proposed_registration_token=proposed_registration_token, query_token=query_token)
+    return render_template("register.html", default_mcrit_server=default_server, is_registration_token_required=is_registration_token_required, proposed_registration_token=proposed_registration_token, query_token=query_token,
+                           reserved_usernames=db.RESERVED_USERNAMES)
 
 
 @bp.route('/login', methods=('GET', 'POST'))
@@ -335,13 +348,11 @@ def login():
         elif not check_password_hash(user_info.password, password):
             error = LOGIN_FAILED
         if error is None:
-            session.clear()
-            session['user_id'] = user_info.user_id
             user_info.last_login = utc_now()
             verified_password = user_info.password
             rehashed = _rehash_if_stale(user_info, password)
             # after the rehash, which puts a new hash for the same password in user_info
-            session[PASSWORD_MARK] = password_mark(user_info)
+            _start_session(user_info)
             user_info.saveLogin(verified_password=verified_password if rehashed else None)
             db.clear_login_failures(request.remote_addr, username)
             return redirect(url_for('index'))
@@ -352,6 +363,14 @@ def login():
 
 #: The session key holding `password_mark()` of the account as the session logged in.
 PASSWORD_MARK = 'password_mark'
+
+
+def _start_session(user_info):
+    """Sign this browser in as `user_info`: a fresh session holding the account's id and
+    its mark. Shared by /login and the first admin's registration, so the two cannot drift."""
+    session.clear()
+    session['user_id'] = user_info.user_id
+    session[PASSWORD_MARK] = password_mark(user_info)
 
 
 def password_mark(user_info):
