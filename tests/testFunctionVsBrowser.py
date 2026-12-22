@@ -94,7 +94,10 @@ def browser_page(app, live_server, make_user):
         except sync_api.Error as error:
             pytest.skip(f"no Chromium for playwright to drive: {error}")
         try:
-            context = browser.new_context()
+            # Bootstrap scrolls smoothly unless reduced motion is asked for: the page would
+            # still be scrolling to the graphs when a test clicks or measures them, and
+            # playwright scrolls a control that is still moving into view once more
+            context = browser.new_context(reduced_motion="reduce")
             context.add_cookies([{
                 "name": app.config["SESSION_COOKIE_NAME"],
                 "value": cookie,
