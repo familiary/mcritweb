@@ -328,7 +328,7 @@ def test_the_oldest_schema_is_brought_fully_up_to_date(tmp_path):
     _run_migration(tmp_path, db_path)
 
     assert {"user", "user_filters", "server", "user_column_settings",
-            "login_attempt", "query_upload"} <= _tables(db_path)
+            "login_attempt", "query_upload", "passkey", "webauthn_challenge"} <= _tables(db_path)
     assert "apitoken" in _columns(db_path, "user")
     assert "server_token" in _columns(db_path, "server")
 
@@ -477,6 +477,59 @@ def test_a_v1_4_8_database_only_gains_query_upload(tmp_path):
     assert "query_upload" in _tables(db_path)
     assert _columns(db_path, "query_upload") == ["job_id", "filename", "user_id"]
     assert _query(db_path, "SELECT user_id, samples_table_sample_id FROM user_column_settings") == [(1, 6)]
+
+
+def test_a_database_from_before_passkeys_gains_the_passkey_tables_and_keeps_them(tmp_path):
+    """Passkeys (#391) start from the schema of the release before them, which is today's
+    schema without the passkey and webauthn_challenge tables; a second start must not drop
+    the passkeys or challenges stored."""
+    from mcritweb.db import init_db
+
+    db_path = tmp_path / "mcritweb.sqlite"
+    with _run_migration(tmp_path, db_path).app_context():
+        init_db()
+    _query(db_path, "DROP TABLE passkey")
+    _query(db_path, "DROP TABLE webauthn_challenge")
+    _insert_legacy_user(db_path, "olduser", with_apitoken=True)
+    assert not {"passkey", "webauthn_challenge"} & _tables(db_path)
+
+    _run_migration(tmp_path, db_path)
+    assert _columns(db_path, "passkey") == ["id", "user_id", "credential_id", "public_key", "sign_count", "name", "added",
+                                             "transports"]
+    assert _columns(db_path, "webauthn_challenge") == ["challenge", "purpose", "user_id", "expires_at", "remote_addr"]
+    connection = sqlite3.connect(str(db_path))
+    connection.execute("INSERT INTO passkey (user_id, credential_id, public_key, sign_count, name, added) "
+                       "VALUES (1, 'cred', x'00', 3, 'Laptop', '2026-01-01 00:00:00.000000')")
+    connection.execute("INSERT INTO webauthn_challenge VALUES ('abc', 'passkey_sign_in', NULL, 4102444800, '192.0.2.1')")
+    connection.commit()
+    connection.close()
+
+    _run_migration(tmp_path, db_path)
+    assert _query(db_path, "SELECT user_id, credential_id, sign_count, name FROM passkey") == [(1, "cred", 3, "Laptop")]
+    assert _query(db_path, "SELECT challenge FROM webauthn_challenge") == [("abc",)]
+    assert _query(db_path, "SELECT username FROM user") == [("olduser",)]
+
+
+def test_a_webauthn_challenge_table_without_remote_addr_gains_it(tmp_path):
+    """The table as the first commit with it had it, before challenges were bounded per
+    address: the column is added, the rows kept, and a second start changes nothing."""
+    from mcritweb.db import init_db
+
+    db_path = tmp_path / "mcritweb.sqlite"
+    with _run_migration(tmp_path, db_path).app_context():
+        init_db()
+    _query(db_path, "DROP TABLE webauthn_challenge")
+    _query(db_path, "CREATE TABLE webauthn_challenge (challenge TEXT PRIMARY KEY, purpose TEXT NOT NULL, "
+                    "user_id INTEGER NULL, expires_at INTEGER NOT NULL)")
+    connection = sqlite3.connect(str(db_path))
+    connection.execute("INSERT INTO webauthn_challenge VALUES ('abc', 'passkey_sign_in', NULL, 4102444800)")
+    connection.commit()
+    connection.close()
+
+    _run_migration(tmp_path, db_path)
+    _run_migration(tmp_path, db_path)
+    assert _columns(db_path, "webauthn_challenge") == ["challenge", "purpose", "user_id", "expires_at", "remote_addr"]
+    assert _query(db_path, "SELECT challenge, remote_addr FROM webauthn_challenge") == [("abc", None)]
 
 
 def test_existing_users_gain_a_session_generation_of_0(tmp_path):

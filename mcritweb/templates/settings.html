@@ -11,6 +11,9 @@ Settings
 {% if can_use_api %}
 <script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='show_apitoken.js') }}"></script>
 {% endif %}
+{% if passkeys is not none %}
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='passkeys.js') }}"></script>
+{% endif %}
 <style>
     .list-group.col {
         min-height: 50px;
@@ -44,6 +47,11 @@ Settings
   <li class="nav-item" role="presentation">
     <button class="nav-link" id="pills-theme-tab" data-bs-toggle="pill" data-bs-target="#pills-theme" type="button" role="tab" aria-controls="pills-theme" aria-selected="false">Change theme</button>
   </li>
+  {% if passkeys is not none %}
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="pills-passkeys-tab" data-bs-toggle="pill" data-bs-target="#pills-passkeys" type="button" role="tab" aria-controls="pills-passkeys" aria-selected="false">Passkeys</button>
+  </li>
+  {% endif %}
   <li class="nav-item" role="presentation">
     <button class="nav-link" id="pills-delete-account-tab" data-bs-toggle="pill" data-bs-target="#pills-delete-account" type="button" role="tab" aria-controls="pills-delete-account" aria-selected="false">Delete account</button>
   </li>
@@ -355,6 +363,57 @@ Settings
     </div>
     </div>
   </div>
+  {# only where PASSKEY_ORIGIN switches passkeys on (views/passkeys.py). The add form is
+     shown by static/passkeys.js, where the browser can use passkeys #}
+  {% if passkeys is not none %}
+  <div class="tab-pane fade" id="pills-passkeys" role="tabpanel" aria-labelledby="pills-passkeys-tab">
+    <div class="text-start d-inline-block">
+    <p>A passkey signs you in without typing your password, with your device's fingerprint, face or PIN. Your password stays, and still signs you in.</p>
+    {% if passkeys %}
+    <table class="table table-sm w-auto align-middle" id="passkey-list">
+      <tr>
+        <th>Name</th>
+        <th>Added</th>
+        <th><span class="visually-hidden">Actions</span></th>
+      </tr>
+      {% for passkey in passkeys %}
+      <tr>
+        <td><input name="name" form="passkey-rename-{{ passkey.id }}" class="form-control" value="{{ passkey.name }}" maxlength="64" aria-label="Name of this passkey"></td>
+        <td class="text-nowrap">{{ passkey.added.strftime('%Y-%m-%d') }}</td>
+        <td>
+          <form id="passkey-rename-{{ passkey.id }}" action="{{ url_for('passkeys.rename', passkey_id=passkey.id) }}" method="post" class="d-inline-block mt-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Rename</button>
+          </form>
+          <form action="{{ url_for('passkeys.remove', passkey_id=passkey.id) }}" method="post" class="d-inline-block mt-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p>You have not added a passkey yet.</p>
+    {% endif %}
+    <p id="passkey-unsupported" class="text-muted">This browser cannot use passkeys.</p>
+    <form id="passkey-add" action="{{ url_for('passkeys.registration_options') }}" data-origin="{{ config.PASSKEY_ORIGIN }}" data-verify="{{ url_for('passkeys.register') }}" method="post" hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label for="passkey_name" class="form-label">A name for the new passkey</label>
+        <input name="name" id="passkey_name" class="form-control" maxlength="64" placeholder="Passkey">
+      </div>
+      <div class="mb-3">
+        <label for="passkey_password" class="form-label">Your current password</label>
+        <input type="password" name="password" id="passkey_password" class="form-control" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1">Add a passkey</button>
+      <button type="submit" class="btn btn-outline-secondary mt-1" data-hint="hybrid" hidden>Add one from a phone (QR code)</button>
+      <div role="status" class="small text-danger mt-1"></div>
+    </form>
+    </div>
+  </div>
+  {% endif %}
   {# offered to every role, pending included: what the account holds is its owner's, and
      deleting it should not need an admin. The root account is the one the instance keeps
      as its admin, so it is told why instead, as are the one admin left and the one
@@ -369,7 +428,7 @@ Settings
     {% else %}
     <form action="{{ url_for('authentication.delete_account') }}" method="post" class="text-start d-inline-block">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <p id="delete_account_effect">Deleting your account removes your username, password, API token and preferences from this instance, and signs you out everywhere. It cannot be undone. Samples and families you added and jobs you started stay on the MCRIT backend, where a job can still show the username it was requested under.</p>
+      <p id="delete_account_effect">Deleting your account removes your username, password, passkeys, API token and preferences from this instance, and signs you out everywhere. It cannot be undone. Samples and families you added and jobs you started stay on the MCRIT backend, where a job can still show the username it was requested under.</p>
       <div class="mb-3">
         <label for="delete_account_password" class="form-label">Your current password</label>
         <input type="password" name="password" id="delete_account_password" class="form-control" autocomplete="current-password" aria-describedby="delete_account_effect" required>
