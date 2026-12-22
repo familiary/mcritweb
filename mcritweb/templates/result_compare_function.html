@@ -36,7 +36,7 @@ Results for Job: {{ job_info.job_id }}
 {% endif %}
 
 <h2 class="h3" id="function-matches">Matches for Function: {{ funid }}</h2>
-<p>selection: {{ funp.max_value }}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }} (filtered: {{ matching_result.num_original_function_matches - funp.max_value}})</p>
+<p>selection: {{ funp.max_value }}{% if funp.max_value > 0 %}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }}{% endif %} (filtered: {{ matching_result.num_original_function_matches - funp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>
   <div class="form-group row">
     <input type="hidden" id="funid" name="funid" value="{{ funid }}">

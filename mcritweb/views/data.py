@@ -39,6 +39,7 @@ from mcritweb.views.MatchReportRenderer import (
 from mcritweb.views.memo import app_memo
 from mcritweb.views.pagination import Pagination
 from mcritweb.views.params import (
+    names_a_filter,
     parse_base_addr_form_param,
     parse_bitness_form_param,
     parse_checkbox_query_param,
@@ -1321,6 +1322,50 @@ def name_query_sample(job_info, matching_result: MatchingResult):
         sample_entry.filename = get_query_filename(job_info.job_id) or ""
 
 
+#: The filters every page has that has their form: the form above the family and sample
+#: matches, and the one above the function matches.
+SCORE_FILTER_FIELDS = ("filter_direct_min_score", "filter_direct_nonlib_min_score", "filter_frequency_min_score", "filter_frequency_nonlib_min_score", "filter_unique_only")
+FUNCTION_FILTER_FIELDS = ("filter_function_min_score", "filter_function_max_score", "filter_exclude_pic")
+#: Those, and the ones only some pages have in the same form.
+MATCH_FORM_FILTERS = SCORE_FILTER_FIELDS + ("filter_exclude_own_family", "filter_family_name")
+FUNCTION_FORM_FILTERS = FUNCTION_FILTER_FIELDS + ("filter_function_offset", "filter_max_num_families", "filter_min_num_samples", "filter_max_num_samples", "filter_exclude_library", "filter_func_unique")
+#: What a Clear button empties. On a page with two forms each has its own, which leaves the
+#: other form's filters alone.
+FILTERS_CLEARED_BY = {
+    "clear": MATCH_FORM_FILTERS + FUNCTION_FORM_FILTERS,
+    "clear_match_filters": MATCH_FORM_FILTERS,
+    "clear_function_filters": FUNCTION_FORM_FILTERS,
+}
+CHECKBOX_FILTERS = ("filter_unique_only", "filter_exclude_own_family", "filter_exclude_library", "filter_exclude_pic", "filter_func_unique")
+
+
+def active_filters(matching_result: MatchingResult, names):
+    """The filters among `names` that narrow the page, as (name, value) the way a form sends
+    them. A form sends its own fields only, so on a page with two it carries the other's along."""
+    values = [(name, matching_result.getFilterValue(name)) for name in names]
+    # 0 is "not set" for a score or a count, but an offset like any other
+    return [(name, "on" if name in CHECKBOX_FILTERS else value) for name, value in values
+            if value or (name == "filter_function_offset" and value is not None)]
+
+
+def saved_filter_fields(job_info, matching_result: MatchingResult, family_id, sample_id, function_id):
+    """The saved filters that apply to the page these ids select: those it has a field for.
+
+    One without a field empties a table without saying so, and leaves nothing on the page
+    to undo it with. The order is the one `result_matches_for_sample_or_query` picks the
+    page in.
+    """
+    if family_id is not None:
+        return SCORE_FILTER_FIELDS + FUNCTION_FILTER_FIELDS + ("filter_exclude_library",)
+    if sample_id is not None:
+        return FUNCTION_FILTER_FIELDS + ("filter_exclude_library",)
+    if function_id is not None and function_id in matching_result.function_id_to_family_ids_matched:
+        return FUNCTION_FILTER_FIELDS
+    if job_info.parameters.startswith("getMatchesForSampleVs("):
+        return FUNCTION_FILTER_FIELDS + ("filter_exclude_library",)
+    return SCORE_FILTER_FIELDS + ("filter_exclude_own_family",) + FUNCTION_FILTER_FIELDS + ("filter_exclude_library", "filter_max_num_families")
+
+
 def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult, diagram_size=None, as_api=False):
     name_query_sample(job_info, matching_result)
     score_color_provider = ScoreColorProvider()
@@ -1348,50 +1393,18 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
     filter_exclude_pic = parse_checkbox_query_param(request, "filter_exclude_pic")
     filter_func_unique = parse_checkbox_query_param(request, "filter_func_unique")
     user_id = get_session_user_id()
-    if (all(flag is None for flag in [filter_direct_min_score, filter_frequency_min_score, filter_family_name,
-                filter_function_min_score, filter_function_max_score, filter_min_num_samples, filter_max_num_samples, filter_max_num_families, filter_function_offset])
-            and not any([filter_unique_only, filter_exclude_own_family, filter_exclude_library, filter_exclude_pic, filter_func_unique])
-            and not filter_action == "clear"
-            and not (as_api and any(name.startswith('filter_') for name in request.args))):
-        # load default filters
-        # adjust filters based on family/sample filtering
+    if not names_a_filter(request):
+        # load default filters, as far as they apply to this page
         user_filters = UserFilters.fromDb(user_id)
         # if we don't have them yet, create them
         if user_filters is None:
             user_filters = UserFilters.fromDict(user_id, {})
             user_filters.saveToDb()
+        filter_fields = saved_filter_fields(job_info, matching_result, filtered_family_id, filtered_sample_id, filtered_function_id)
         filter_values = user_filters.toDict()
-        if filtered_family_id is None and filtered_sample_id is None and filtered_function_id is None:
-            filter_values["filter_min_num_samples"] = None
-            filter_values["filter_max_num_samples"] = None
-            filter_values["filter_max_num_families"] = None
-        elif filtered_family_id is not None:
-            filter_values["filter_min_num_samples"] = None
-            filter_values["filter_max_num_samples"] = None
-            filter_values["filter_max_num_families"] = None
-        elif filtered_sample_id is not None:
-            filter_values["filter_min_num_samples"] = None
-            filter_values["filter_max_num_samples"] = None
-            filter_values["filter_max_num_families"] = None
-    elif filter_action == "clear":
-        filter_values = {
-            "filter_direct_min_score": None,
-            "filter_direct_nonlib_min_score": None,
-            "filter_frequency_min_score": None,
-            "filter_frequency_nonlib_min_score": None,
-            "filter_unique_only": None,
-            "filter_exclude_own_family": None,
-            "filter_family_name": None,
-            "filter_function_min_score": None,
-            "filter_function_max_score": None,
-            "filter_function_offset": None,
-            "filter_max_num_families": None,
-            "filter_min_num_samples": None,
-            "filter_max_num_samples": None,
-            "filter_exclude_library": None,
-            "filter_exclude_pic": None,
-            "filter_func_unique": None,
-        }
+        for name in filter_values:
+            if name.startswith("filter_") and name not in filter_fields:
+                filter_values[name] = None
     else:
         filter_values = {
             "filter_direct_min_score": filter_direct_min_score,
@@ -1411,6 +1424,8 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
             "filter_exclude_pic": filter_exclude_pic,
             "filter_func_unique": filter_func_unique,
         }
+        for name in FILTERS_CLEARED_BY.get(filter_action, ()):
+            filter_values[name] = None
     matching_result.setFilterValues(filter_values)
     matching_result.getUniqueFamilyMatchInfoForSample(None)
     matching_result.applyFilterValues()
@@ -1458,7 +1473,7 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
             all_rows=matching_result.getSampleMatches,
             page_rows=lambda: matching_result.getSampleMatches(sample_pagination.start_index, sample_pagination.limit),
         )
-        return render_template("result_compare_family.html", diagram_size=diagram_size, divisors=score_divisors, famid=filtered_family_id, job_info=job_info, samp=sample_pagination, funp=function_pagination, sample_rows=sample_rows, function_rows=aggregated_function_rows(matching_result, function_pagination), num_original_aggregated_functions=num_original_aggregated_functions, matching_result=matching_result, scp=score_color_provider, ucs_famlib=user_column_setup_family_library, ucs_functions=user_column_setup_function_all)
+        return render_template("result_compare_family.html", match_filters=active_filters(matching_result, MATCH_FORM_FILTERS), function_filters=active_filters(matching_result, FUNCTION_FORM_FILTERS), diagram_size=diagram_size, divisors=score_divisors, famid=filtered_family_id, job_info=job_info, samp=sample_pagination, funp=function_pagination, sample_rows=sample_rows, function_rows=aggregated_function_rows(matching_result, function_pagination), num_original_aggregated_functions=num_original_aggregated_functions, matching_result=matching_result, scp=score_color_provider, ucs_famlib=user_column_setup_family_library, ucs_functions=user_column_setup_function_all)
     # filtered for sample
     elif filtered_sample_id is not None and (filtered_sample_entry := client.getSampleById(filtered_sample_id)) is not None:
         matching_result.filterToSampleId(filtered_sample_id)
@@ -1466,7 +1481,8 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
         # get offsets for matched functions
         if not assign_matched_offsets(client, matching_result.filtered_function_matches):
             return render_template("result_corrupted.html", reason=MISSING_ENTRIES_REASON, job_info=job_info)
-        sample_pagination = Pagination(request, 1, limit=10, query_param="samp", limit_param="sampl")
+        # no row when a filter hides the sample
+        sample_pagination = Pagination(request, matching_result.num_sample_matches, limit=10, query_param="samp", limit_param="sampl")
         # result_compare_sample.html draws one row per function match (it has an Offset B and a
         # Function B column, which only an individual match has), so it slices getFunctionsSlice
         # and this has to count the same list. Aggregating collapses the several functions of
@@ -1514,7 +1530,7 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
             all_rows=lambda: matching_result.getBestSampleMatchesPerFamily(library_only=True),
             page_rows=lambda: matching_result.getBestSampleMatchesPerFamily(library_pagination.start_index, library_pagination.limit, library_only=True),
         )
-        return render_template("result_compare_all.html", diagram_size=diagram_size, divisors=score_divisors, job_info=job_info, famp=family_pagination, libp=library_pagination, funp=function_pagination, family_rows=family_rows, library_rows=library_rows, function_rows=aggregated_function_rows(matching_result, function_pagination), num_original_aggregated_functions=num_original_aggregated_functions, matching_result=matching_result, scp=score_color_provider, ucs_famlib=user_column_setup_family_library, ucs_functions=user_column_setup_function_all, is_query_result=is_query_result, can_promote_query=is_query_result and query_upload_exists(current_app, job_info.job_id))
+        return render_template("result_compare_all.html", match_filters=active_filters(matching_result, MATCH_FORM_FILTERS), function_filters=active_filters(matching_result, FUNCTION_FORM_FILTERS), diagram_size=diagram_size, divisors=score_divisors, job_info=job_info, famp=family_pagination, libp=library_pagination, funp=function_pagination, family_rows=family_rows, library_rows=library_rows, function_rows=aggregated_function_rows(matching_result, function_pagination), num_original_aggregated_functions=num_original_aggregated_functions, matching_result=matching_result, scp=score_color_provider, ucs_famlib=user_column_setup_family_library, ucs_functions=user_column_setup_function_all, is_query_result=is_query_result, can_promote_query=is_query_result and query_upload_exists(current_app, job_info.job_id))
 
 
 def order_samples(samples, order):
@@ -1682,11 +1698,7 @@ def linkhunt_for_sample_or_query(job_info, matching_result: MatchingResult, as_a
     filter_exclude_families = parse_integer_list_query_param(request, "filter_exclude_families")
     filter_exclude_samples = parse_integer_list_query_param(request, "filter_exclude_samples")
     filter_strongest_per_family = parse_checkbox_query_param(request, "filter_strongest_per_family")
-    if (all(flag is None for flag in [filter_min_score, filter_lib_min_score, filter_link_score, filter_min_size,
-                filter_min_offset, filter_max_offset, filter_exclude_families, filter_exclude_samples])
-                and not filter_strongest_per_family
-                and not filter_action == "clear"
-                and not (as_api and any(name.startswith('filter_') for name in request.args))):
+    if not names_a_filter(request):
         # specify default filters
         filter_min_score = 65
         filter_lib_min_score = 80

@@ -314,6 +314,7 @@ Finally, the unique field gives a percentage for how many functions have been un
 
 The filter icons in each row can be used to filter the results to a specific family or sample (showing a 1vs1 result).
 The filters above the table can be used to limit the initial selection.
+They work together with the filters above the function matches further down, and *Clear* empties only the group it belongs to.
 
 #### Best Library Matches
 
@@ -484,5 +485,6 @@ Under "Delete account", every user can delete their own account by typing their 
 Under "Change theme", every user picks the colour theme of the pages they see while signed in: Light, Dark, or Match my system, which follows the light or dark preference of the operating system and switches with it. New accounts, and the pages you see before signing in, start on Match my system; an account from before the setting existed stays on Light until its user picks another.
 
 All users with level visitor or above can also set a number of filter preferences, that are automatically applied to all matching results.
+Each result page applies those it has a filter field for, so everything that narrows a page can be seen and changed on it.
 
 ![An example for the user filter preferences](images/pref_filter.png "An example for the user filter preferences")

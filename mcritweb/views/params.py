@@ -111,6 +111,16 @@ def get_minhash_matching_label(job_info):
     return BAND_VALUE_TO_LABEL.get(band_matches_required, f"{band_matches_required} bands")
 
 
+def names_a_filter(request):
+    """Whether the request names any `filter_*` parameter, an empty one or a button included.
+
+    That is what tells a page opened by a plain link, which applies the default filters,
+    from one whose filter form was submitted, which applies what the form says even where
+    that is nothing. Paging and sorting keep the parameters, so they keep the answer too.
+    """
+    return any(name.startswith("filter_") for name in request.args)
+
+
 def parse_integer_query_param(request, query_param:str):
     """ Try to find query_param in the request and parse it as int """
     param = None

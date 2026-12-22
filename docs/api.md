@@ -189,7 +189,8 @@ YARA, LinkHunt, graph and cross-ordering algorithms are shared with the UI.
 | Contributor | `POST jobs/delete-selection` | Delete a snapshot selected by `state`, `method` or `job_ids`; at most 10000 jobs per request |
 | Contributor | `DELETE jobs` | Backend queue cleanup by `method`, `created_before`, `finished_before`; an unfiltered deletion requires `confirm=DELETE` |
 
-With no explicit matching filters, `/filtered` uses the token owner's saved defaults.
+With no explicit matching filters, `/filtered` uses the token owner's saved defaults, as
+far as the result page for that scope has a field for them.
 Explicit filter parameters describe that request instead; a submitted `false` is not
 replaced by a saved `true`. The `filter_button_action=clear` action clears filters as
 in the UI. Local workflow failures return JSON with the relevant HTTP status,

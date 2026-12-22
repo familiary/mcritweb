@@ -200,7 +200,7 @@ Unique Blocks for {{ sample_ids|length }} Samples
         </div>
     </form>
     
-    <p>total: {{ blkp.max_value }}, showing: {{ 1 + blkp.start_index }} - {{ blkp.end_index }}</p>
+    <p>total: {{ blkp.max_value }}{% if blkp.max_value > 0 %}, showing: {{ 1 + blkp.start_index }} - {{ blkp.end_index }}{% endif %}</p>
     <table class="table table-hover">
         <thead class="table-light">
           <tr>
