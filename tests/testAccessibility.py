@@ -54,6 +54,7 @@ VISITOR_PAGES = [
     "/settings",
     "/profile",
     "/help",
+    "/api/docs",
     f"/data/jobs/{job_id_of('matches_for_sample')}",
     f"/data/linkhunt/{job_id_of('matches_for_sample')}",
 ] + [f"/data/result/{job_id_of(report)}" for report in

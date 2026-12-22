@@ -42,6 +42,7 @@ def user_data(user):
 
 
 def list_users(match):
+    """GET admin/users: every account, in multi-user mode."""
     # The UI's users list is hidden in single-user mode as well.
     if g.operation_mode == "single":
         abort(403, "User listing requires multi-user mode.")
@@ -49,6 +50,7 @@ def list_users(match):
 
 
 def user_role(match):
+    """PUT admin/users/<id>/role: change an account's role, with {"role": "visitor"} (or pending, contributor, admin)."""
     fields = body_fields(("role",))
     role = fields.get("role")
     if not isinstance(role, str):
@@ -69,6 +71,7 @@ def user_role(match):
 
 
 def delete_user(match):
+    """DELETE admin/users/<id>: delete an account and its preferences; answers 204."""
     try:
         delete_account(int(match["user_id"]))
     except PermissionError as error:
@@ -79,6 +82,7 @@ def delete_user(match):
 
 
 def regenerate_legacy_apitokens(match):
+    """POST admin/users/regenerate_legacy_apitokens: rotate every pre-1.5.0 API token and answer how many."""
     return {"status": "successful", "data": {"rotated": rotate_legacy_tokens()}}
 
 
@@ -90,6 +94,7 @@ def server_data():
 
 
 def get_server(match):
+    """GET admin/server: the backend connection settings, without the token."""
     return {"status": "successful", "data": server_data()}
 
 
@@ -104,6 +109,7 @@ def valid_server_url(url):
 
 
 def change_server(match):
+    """PUT admin/server: change the backend URL or token, as the server page does."""
     fields = body_fields(("mcrit_server_url", "mcrit_server_token"))
     if not all(isinstance(value, str) for value in fields.values()):
         abort(400, "Server settings must be strings.")

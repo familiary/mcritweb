@@ -54,6 +54,13 @@
   /* the tick and the cross of a yes/no column */
   --status-yes: green;
   --status-no: darkred;
+  /* the method badges of the API reference (issue 448): GET, POST, PUT and DELETE, each with
+     --method-text on it at 5:1 or more */
+  --method-text: white;
+  --method-get: #146c43;
+  --method-post: #0b5ed7;
+  --method-put: #946200;
+  --method-delete: #b02a37;
 
   /* score tints (ScoreColorProvider): the view picks the hue of a score, these decide
      how strongly it shows and what it is mixed into */
@@ -631,4 +638,155 @@ span[data-hint]:not(.score-swatch) {
 }
 .status-message .btn-close {
   margin: 0 0 0 auto;
+}
+
+/* The API reference, /api/docs (issue 448). The operations sit in a column beside their index,
+   which stays in view on a wide screen; on a narrow one the index lists the groups only,
+   and the filter above it still narrows the operations. */
+.api-nav {
+  margin-bottom: 1rem;
+}
+
+.api-nav ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.api-nav-ops {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 0.875rem;
+}
+
+.api-nav-ops a {
+  display: flex;
+  gap: 0.375rem;
+  align-items: baseline;
+  padding: 0.125rem 0;
+  text-decoration: none;
+}
+
+.api-nav-ops .api-method {
+  flex: none;
+}
+
+@media (min-width: 992px) {
+  .api-nav {
+    position: sticky;
+    top: 1rem;
+    align-self: flex-start;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .api-nav-ops {
+    display: none;
+  }
+
+  .api-nav-groups > li {
+    display: inline-block;
+    margin-right: 1rem;
+  }
+}
+
+.api-count,
+.api-try-reason {
+  color: var(--text-muted);
+}
+
+.api-method {
+  display: inline-block;
+  min-width: 4.25em;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  color: var(--method-text);
+  font-family: var(--bs-font-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.api-method-get { background-color: var(--method-get); }
+.api-method-post { background-color: var(--method-post); }
+.api-method-put { background-color: var(--method-put); }
+.api-method-delete { background-color: var(--method-delete); }
+
+.api-path {
+  overflow-wrap: anywhere;
+}
+
+.api-op {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+  scroll-margin-top: 1rem;
+}
+
+.api-op h3 {
+  font-size: 1.25rem;
+}
+
+.api-op h4 {
+  margin-top: 1rem;
+  font-size: 1rem;
+}
+
+.api-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding-left: 0;
+  list-style: none;
+}
+
+.api-chip {
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.api-chip-restricted {
+  border-color: var(--text-danger);
+  color: var(--text-danger);
+}
+
+.api-snippet {
+  position: relative;
+  padding: 0.75rem;
+  background-color: var(--surface-subtle);
+  border-radius: 4px;
+  overflow-x: auto;
+}
+
+.api-copy {
+  float: right;
+  margin: -0.25rem -0.25rem 0 0.5rem;
+}
+
+.api-try {
+  margin-top: 1rem;
+}
+
+.api-try summary {
+  color: var(--link);
+  cursor: pointer;
+}
+
+.api-confirm {
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.5rem;
+  background-color: var(--surface-page);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.api-body {
+  font-family: var(--bs-font-monospace, monospace);
 }

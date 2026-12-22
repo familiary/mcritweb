@@ -57,6 +57,13 @@
   --row-pending: #2a3542;
   --status-yes: #56d39a;
   --status-no: #ff9d96;
+  /* the method badges: deep tints of the four hues, as no surface here is light, with the
+     strong text on them at 6.5:1 or more */
+  --method-text: #e4e9ef;
+  --method-get: #1d4a35;
+  --method-post: #1f4f8a;
+  --method-put: #6b4a0a;
+  --method-delete: #7a2a30;
 
   /* a score's hue shows at 28% over the dark ground: strong enough to tell the bands
      apart, weak enough that body text keeps 5:1 on the brightest of them (yellow) */
