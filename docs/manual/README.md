@@ -446,6 +446,8 @@ At this time, there are 4 user roles with different access rights implemented.
 * `Contributor`: An account with full access rights
 * `Admin`: A full account that can also manage other users and the server
 
+While accounts are `Pending`, administrators see how many are waiting, on the home screen and next to Users in the menu.
+
 #### User Profile
 
 *View profile* in the user menu opens your own page, `/profile`, with five tabs.

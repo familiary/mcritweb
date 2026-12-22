@@ -81,7 +81,7 @@ def keep_upload(app, user_id, filename="query.exe", job_id="fedcba9876543210fedc
 def test_a_signed_out_reader_is_sent_to_login(client, make_user):
     make_user(role="visitor")
     response = client.get("/profile")
-    assert response.status_code == 302 and response.headers["Location"].endswith("/login")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login?next=/profile")
 
 
 @pytest.mark.parametrize("role", KNOWN_ROLES)

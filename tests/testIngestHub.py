@@ -145,7 +145,7 @@ def test_the_page_has_no_style_block_and_no_script_of_its_own(client, as_role):
 def test_a_signed_out_reader_is_sent_to_login(client, make_user):
     make_user(role="visitor")
     response = client.get("/data/ingest")
-    assert response.status_code == 302 and response.headers["Location"].endswith("/login")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login?next=/data/ingest")
 
 
 def test_a_pending_account_is_refused(client, as_role):
