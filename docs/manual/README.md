@@ -397,6 +397,12 @@ The data section bundles import and export of data, including the upload of samp
 The import section allows you to push previously exported data into your MCRIT instance.
 The data is integrated as seamlessly as possible, sorting samples under same family names if possible.
 
+#### Ingest
+
+*Ingest* in the Data menu puts the three upload forms behind one tab row: *Query* matches a binary, a memory dump or an SMDA report against the corpus without adding it, *Submit Binary* adds a sample under a family and a version, and *Import* loads an export from another instance.
+It is the one place for them: `/analyze/query`, `/data/submit` and `/data/import` open the matching tab, so older links and bookmarks keep working.
+A visitor can query and is told on the other two tabs that they need a contributor account.
+
 #### Export
 
 This functionality allows to export samples by ID or everything at once.
@@ -440,6 +446,22 @@ At this time, there are 4 user roles with different access rights implemented.
 * `Contributor`: An account with full access rights
 * `Admin`: A full account that can also manage other users and the server
 
+#### User Profile
+
+*View profile* in the user menu opens your own page, `/profile`, with five tabs.
+*Overview* shows the account and what its role may do here: a table with one row per capability, each marked allowed, limited (with the limit, such as the query upload cap) or restricted.
+*Jobs* and *Submissions* list the jobs and the binary submissions the MCRIT backend recorded under your username, 25 to a page, each linking to its job or result, and a finished submission to the sample it became.
+The backend records the name at the time of the request, so a renamed account's earlier jobs stay under the old name.
+*Query uploads* lists the files this instance kept of your queries, so one can be promoted to a sample; they follow the account, not its name, and an administrator sees every account's.
+*API token* holds a *Show token* button, which fetches the token when asked rather than printing it into the page, a button to rotate it, and two examples (the `mcrit` client and `curl`) with this instance's address filled in and the token once shown.
+
+#### Users
+
+*Users* in the Explore menu, in multi-user mode, lists who has an account here: the username and how many submissions the MCRIT backend recorded under that username, 25 to a page (at most 50), each name opening that account's profile.
+The backend records the name at the time of the request, so a renamed account's earlier submissions stay under the old name.
+An administrator also sees the roles, the pending accounts, the registration date and the last login, which the admin page shows as well.
+Another account's profile shows a visitor or a contributor its name and its submissions; an administrator sees the page the holder sees, apart from the API token.
+
 #### User Settings
 
 The user settings page allows user to edit their preferences.
@@ -448,6 +470,7 @@ If the user has access level contributor or administrator, it further shows an a
 The token is not on the page until it is asked for: press "Show token" next to "apitoken:" and it appears there, with a button that copies it.
 Regenerating the token shows the new one straight away.
 This token can be used for API passthrough, using the MCRIT Web front-end as a relay when using the MCRIT python client to interact with (normally not exposed) MCRIT server.
+The [token API reference](https://github.com/familiary/mcritweb/blob/master/docs/api.md) documents the available operations, including admin maintenance and user management, and their role requirements.
 A token issued before MCRITweb 1.5.0 has only 32 characters; the settings page marks it as deprecated and asks you to regenerate it, since a deployment may be configured to refuse such tokens.
 
 ![An example for the user information](images/user_info.png "An example for the user information")

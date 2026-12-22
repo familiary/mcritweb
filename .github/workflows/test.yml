@@ -45,7 +45,8 @@ jobs:
   unit:
     name: Unit tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # the suite takes 12 minutes on a usual runner and up to 20 on a slow one
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false

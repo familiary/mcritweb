@@ -187,6 +187,9 @@ def create_app(test_config=None, instance_path=None):
         # The default stays True for one release so operators can warn their users
         # first - the settings page and the admin users page now point those out.
         ACCEPT_LEGACY_APITOKENS=True,
+        # Days an admin's management token, which admin/* and respawn on the API take,
+        # stays valid after it is issued; 0 means it never expires. Issue #345.
+        MCRITWEB_MANAGEMENT_TOKEN_DAYS=90,
         # Bytes of a control flow graph that /explore/findLoops/ reads to look for loops.
         # A larger body is answered unread, without loops, and the graph is drawn without
         # them. A real 8000-block graph, the most loop analysis takes, is a few MB.
@@ -231,6 +234,11 @@ def create_app(test_config=None, instance_path=None):
     else:
         # load the test config if passed in
         app.config.from_mapping(test_config)
+
+    days = app.config.get('MCRITWEB_MANAGEMENT_TOKEN_DAYS')
+    if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+        app.logger.warning("MCRITWEB_MANAGEMENT_TOKEN_DAYS=%r is not a number of days; using 90", days)
+        app.config['MCRITWEB_MANAGEMENT_TOKEN_DAYS'] = 90
 
     # checked here rather than on use, where a value that is not a number would fail
     # every cache write - see _result_cache_bound
@@ -458,7 +466,13 @@ def create_app(test_config=None, instance_path=None):
     @app.template_filter('date_time')
     def date_time(input):
         return input[:10] + ' ' + input[11:19]
-    
+
+    @app.template_filter('duration')
+    def duration(value):
+        # mcrit's Job.duration is a timedelta for a finished job and None for any other
+        if isinstance(value, datetime.timedelta):
+            return f"{value.total_seconds():.2f}s"
+        return "-"
 
     # the colour theme (#70): load_logged_in_user resolves it onto g.theme, and every
     # template - base.html above all - renders it from these. A page rendered before that

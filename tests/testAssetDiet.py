@@ -120,7 +120,7 @@ def test_a_listing_page_does_not_download_dropzone(client, as_role):
     assert "window.mcritDropzoneOptions = {" in page and "Dropzone.options.myDropzone = {" not in page
 
 
-@pytest.mark.parametrize(("role", "path"), [("visitor", "/explore/samples"), ("visitor", "/settings"), ("contributor", "/analyze/query"), ("contributor", "/data/submit")])
+@pytest.mark.parametrize(("role", "path"), [("visitor", "/explore/samples"), ("visitor", "/settings"), ("contributor", "/data/ingest/query"), ("contributor", "/data/ingest/submit")])
 def test_the_upload_form_and_the_family_type_ahead_are_static_files(client, as_role, role, path):
     """Their code was inline on every page, about 10 KB of it before compression: on the
     settings page, which is sent uncompressed for its API token, and on a larger result
@@ -135,7 +135,7 @@ def test_the_upload_form_and_the_family_type_ahead_are_static_files(client, as_r
 
 def test_the_upload_pages_load_dropzone_up_front(client, as_role):
     as_role("contributor")
-    for path in ("/analyze/query", "/data/submit", "/data/import"):
+    for path in ("/data/ingest/query", "/data/ingest/submit", "/data/ingest/import"):
         page = client.get(path).get_data(as_text=True)
         assert 'src="/static/dropzone-patched.min.js"' in page, f"{path} does not load the patched Dropzone"
         assert "dropzone.min.css" in page, f"{path} does not load Dropzone's stylesheet"
@@ -188,7 +188,7 @@ def test_the_lazy_loader_attaches_by_hand_and_runs_the_handlers_once(client, as_
 
 def test_the_upload_pages_run_the_handlers_on_ready(client, as_role):
     as_role("contributor")
-    page = client.get("/analyze/query").get_data(as_text=True)
+    page = client.get("/data/ingest/query").get_data(as_text=True)
     assert '/static/upload_form.js' in page
     form = re.search(r'<form id="dropzone-additional-fields-form"[^>]*>', page).group(0)
     assert "data-lazy" not in form, form

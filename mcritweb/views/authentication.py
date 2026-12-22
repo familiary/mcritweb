@@ -1,3 +1,4 @@
+import datetime
 import functools
 import hashlib
 import hmac
@@ -7,11 +8,15 @@ import secrets
 import sqlite3
 import uuid
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from mcritweb import db
-from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, is_legacy_apitoken, utc_now
+from mcritweb.compression import no_store, uncompressed
+from mcritweb.db import ServerInfo, UserColumnSettings, UserFilters, UserInfo, generate_apitoken, get_query_uploads, is_legacy_apitoken, utc_now
+from mcritweb.views.client import get_client
+from mcritweb.views.pagination import Pagination
+from mcritweb.views.utility import query_upload_path
 
 bp = Blueprint('authentication', __name__, url_prefix='/')
 
@@ -165,10 +170,12 @@ def _current_hash_method():
         _CURRENT_HASH_METHOD = generate_password_hash(secrets.token_urlsafe(8)).split("$", 1)[0]
     return _CURRENT_HASH_METHOD
 
-#: The roles whose API token is worth anything. `token_required` is the authority; the
+#: The roles whose API token reaches the corpus. `token_required` is the authority; the
 #: settings page reads it too, so the page cannot show a token to someone whose token
-#: does not work, or - the way it went wrong - hide one that does. `pending` gets
-#: nothing, as in the web UI.
+#: does not work, or - the way it went wrong - hide one that does. A `pending` token
+#: reaches only what `token_required(allow_pending=True)` lets through, which the
+#: /api router narrows to the caller's own account (`me/*`, `auth/token`) and
+#: `capabilities`, as the web UI gives a pending account only its settings.
 API_ROLES = ('visitor', 'contributor', 'admin')
 #: set by admin.regenerate_apitoken, so that the settings page shows the new token at once
 SHOW_APITOKEN_NOW = 'show_apitoken_now'
@@ -367,6 +374,9 @@ def password_mark(user_info):
 
 @bp.before_app_request
 def load_logged_in_user():
+    if request.blueprint == 'api':
+        g.user = None
+        return
     user_id = session.get('user_id')
     if user_id is None:
         g.user = None
@@ -397,6 +407,8 @@ def mark_the_session_with_the_current_password(response):
     its own session this way, while every other session of the account still carries the
     old mark and ends on its next request.
     """
+    if request.blueprint == 'api':
+        return response
     user_info = g.get('user')
     if user_info is not None and session.get(PASSWORD_MARK) != password_mark(user_info):
         session[PASSWORD_MARK] = password_mark(user_info)
@@ -412,9 +424,166 @@ def login_required(view):
     return wrapped_view
 
 
+def format_relative_time(dt, now=None):
+    """How long ago `dt` was, in words: "just now", "5 minutes ago", "3 months ago".
+
+    Months are 30 days and a year 365, which is as exact as the words are. The year
+    starts at 365 days: 360 to 364 days used to fall through to "0 years ago".
+    """
+    if now is None:
+        now = utc_now()
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.UTC)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.UTC)
+    total_seconds = int((now - dt).total_seconds())
+    if total_seconds < 0:
+        return "in the future"
+    if total_seconds < 60:
+        return "just now"
+    minutes, hours, days = total_seconds // 60, total_seconds // 3600, total_seconds // 86400
+    if minutes < 60:
+        count, unit = minutes, "minute"
+    elif hours < 24:
+        count, unit = hours, "hour"
+    elif days < 30:
+        count, unit = days, "day"
+    elif days < 365:
+        count, unit = max(1, days // 30), "month"
+    else:
+        count, unit = days // 365, "year"
+    return f"{count} {unit}{'s' if count != 1 else ''} ago"
+
+
+def format_file_size(size_bytes):
+    """A size in B, KiB or MiB, as the upload caps are stated."""
+    if size_bytes < 1024:
+        return f"{size_bytes} B"
+    if size_bytes < 1024 * 1024:
+        return f"{size_bytes / 1024:.1f} KiB"
+    return f"{size_bytes / (1024 * 1024):.1f} MiB"
+
+
+#: the three ways the capabilities matrix on the profile says what a role may do. The
+#: template draws each as a badge; it knows these three names and nothing else.
+CAPABILITY_ALLOWED = "allowed"
+CAPABILITY_LIMITED = "limited"
+CAPABILITY_RESTRICTED = "restricted"
+
+
+def _at_least(role, needed):
+    """Whether `role` is `needed` or outranks it, in KNOWN_ROLES order."""
+    return role in KNOWN_ROLES and KNOWN_ROLES.index(role) >= KNOWN_ROLES.index(needed)
+
+
+def _capability(kind, label=None):
+    return {"kind": kind, "label": label or {CAPABILITY_ALLOWED: "Allowed", CAPABILITY_LIMITED: "Limited", CAPABILITY_RESTRICTED: "Restricted"}[kind]}
+
+
+def _allowed_from(role, needed):
+    return _capability(CAPABILITY_ALLOWED if _at_least(role, needed) else CAPABILITY_RESTRICTED)
+
+
+def get_role_capabilities():
+    """What each role may do here, as the matrix on the profile shows it.
+
+    Each row names a capability and gives every role a cell of a fixed vocabulary
+    (allowed, limited, restricted) with a label. The cells come from what enforces
+    them: the role each page's decorator asks for, the per-role query cap in
+    QUERY_UPLOAD_LIMITS (#19), and api.py's ROUTES table, so a deployment
+    that changes the cap and a change to the API's write list both show here.
+    """
+    # api.py imports this module's token_required; imported here to avoid the cycle
+    from mcritweb.views.api import ROLE_PERMISSIONS, ROUTES
+    limits = current_app.config.get("QUERY_UPLOAD_LIMITS", {})
+
+    def query_cap(role):
+        if not _at_least(role, "visitor"):
+            return _capability(CAPABILITY_RESTRICTED)
+        cap = limits.get(role)
+        if cap is None:
+            return _capability(CAPABILITY_ALLOWED, "Uncapped")
+        if cap <= 0:
+            return _capability(CAPABILITY_RESTRICTED)
+        return _capability(CAPABILITY_LIMITED, f"Up to {format_file_size(cap)}")
+
+    def api_access(role):
+        if role not in API_ROLES:
+            return _capability(CAPABILITY_RESTRICTED)
+        # from the route table that enforces it: adding a sample is what the API holds
+        # to its own role, a contributor's
+        submit = next(route for route in ROUTES if route.path == "samples/binary" and route.method == "POST")
+        if role not in ROLE_PERMISSIONS[submit.role]:
+            return _capability(CAPABILITY_LIMITED, "Read and query")
+        return _capability(CAPABILITY_ALLOWED, "Read, query and submit")
+
+    def api_management(role):
+        # admin/* and respawn take a separate management token (#345)
+        if all(role in ROLE_PERMISSIONS[route.role] for route in ROUTES if route.role == "management"):
+            return _capability(CAPABILITY_ALLOWED, "With the management token")
+        return _capability(CAPABILITY_RESTRICTED)
+
+    rows = [
+        ("Explore and match", "Browse families, samples and functions; run 1vsN, 1vs1 and cross comparisons.", lambda role: _allowed_from(role, "visitor")),
+        ("Query uploads", "Match an uploaded binary or SMDA report against the corpus without adding it.", query_cap),
+        ("Sample submissions", "Add binaries to the corpus.", lambda role: _allowed_from(role, "contributor")),
+        ("Family and function edits", "Rename functions, edit families and samples.", lambda role: _allowed_from(role, "contributor")),
+        ("Import and export", "Move corpus data between MCRIT instances.", lambda role: _allowed_from(role, "contributor")),
+        ("REST API", "Use the backend through /api with a personal token.", api_access),
+        ("API administration", "Manage accounts and the server, and respawn, through /api.", api_management),
+        ("Server and user administration", "Configure the backend, manage accounts and run maintenance jobs.", lambda role: _allowed_from(role, "admin")),
+    ]
+    return [{"name": name, "description": description, **{role: cell(role) for role in KNOWN_ROLES}} for name, description, cell in rows]
+
+
+#: the panes of the profile, in the order of the tab row; `developer` only for a role the API accepts
+PROFILE_TABS = ("overview", "jobs", "submissions", "uploads", "developer")
+
+
+def _sample_id_of_submission(result):
+    """The sample id a finished addBinarySample job produced, read from its result: the
+    worker answers {"sample_info": <SampleEntry dict>}. None for anything else - a job
+    that is not finished, a result the backend no longer has, a shape this version
+    does not know."""
+    if isinstance(result, dict) and isinstance(result.get("sample_info"), dict):
+        sample_id = result["sample_info"].get("sample_id")
+        if isinstance(sample_id, int):
+            return sample_id
+    return None
+
+
 @bp.route('/settings')
 @login_required
 def settings():
+    return _render_settings()
+
+
+@bp.route('/settings/management_token', methods=['POST'])
+@login_required
+@uncompressed
+@no_store
+def issue_management_token():
+    """Give the admin a new management token, shown on this one page and never again.
+
+    It is stored hashed, so a later visit to /settings cannot print it; a flash would
+    put it in the session cookie. Issue #345.
+    """
+    if g.user.role != 'admin':
+        abort(403)
+    token, g.user.management_token_expires = db.issue_management_token(g.user.user_id, current_app.config['MCRITWEB_MANAGEMENT_TOKEN_DAYS'])
+    g.user.has_management_token = True
+    return _render_settings(new_management_token=token)
+
+
+@bp.route('/settings/management_token/revoke', methods=['POST'])
+@login_required
+def revoke_management_token():
+    db.revoke_management_token(g.user.user_id)
+    flash('Your management token was revoked.', category='success')
+    return redirect(url_for('authentication.settings'))
+
+
+def _render_settings(new_management_token=None):
     # login_required has settled that g.user holds this session's row
     user_info = g.user
     user_id = user_info.user_id
@@ -427,10 +596,151 @@ def settings():
     if user_column_settings is None:
         user_column_settings = UserColumnSettings.fromDict(user_id, {})
         user_column_settings.saveToDb()
-    # the token is not printed: the page fetches it from admin.show_apitoken when asked,
-    # and at once, this one time, after a regenerate
-    show_apitoken_now = session.pop(SHOW_APITOKEN_NOW, False)
-    return render_template('settings.html', user_info=user_info, user_filters=user_filters, user_column_settings=user_column_settings.toUserColumnSettings(), can_use_api=user_info.role in API_ROLES, legacy_apitoken=is_legacy_apitoken(user_info.apitoken), account_kept=db.why_account_kept(user_info.user_id), show_apitoken_now=show_apitoken_now)
+
+    # UserInfo.fromDb hands datetimes; last_login is one or "no login"
+    has_login = user_info.last_login != "no login"
+    return render_template(
+        'settings.html',
+        user_info=user_info,
+        user_filters=user_filters,
+        user_column_settings=user_column_settings.toUserColumnSettings(),
+        can_use_api=user_info.role in API_ROLES,
+        legacy_apitoken=is_legacy_apitoken(user_info.apitoken),
+        # the token is not printed: the page fetches it from admin.show_apitoken when
+        # asked, and at once, this one time, after a regenerate
+        show_apitoken_now=session.pop(SHOW_APITOKEN_NOW, False),
+        registered_relative=format_relative_time(user_info.registered),
+        last_login_formatted=user_info.last_login.strftime("%Y-%m-%d %H:%M UTC") if has_login else "Never",
+        last_login_relative=format_relative_time(user_info.last_login) if has_login else None,
+        account_kept=db.why_account_kept(user_info.user_id),
+        new_management_token=new_management_token,
+    )
+
+
+@bp.route('/profile')
+@login_required
+def profile():
+    """The signed-in user's own page: the account, what the role may do, the jobs and
+    submissions the backend recorded under the username, the query uploads this
+    instance kept for the account, and the API token behind a button.
+
+    A page of this app's own data first: no reachability probe, so it renders with the
+    backend down as far as SQLite carries it. The backend calls are not wrapped: a
+    transport failure is the app's 503 page (backend_errors), and a backend that
+    answers but has no jobs is the empty state. A None from the queue - a failed read,
+    not an empty one - is said so, as data.jobs says it.
+
+    The jobs are the backend's, keyed by the username it recorded at the time of the
+    request (ADR-0007): a renamed account's earlier jobs stay under the old name.
+    The uploads are this instance's, keyed by the account's id, and follow a rename.
+    """
+    return render_profile(g.user, own=True)
+
+
+def render_profile(user_info, own):
+    """The profile of `user_info`, as the signed-in user may see it: whole for the
+    holder and for an admin, the public part for anyone else. The context carries only
+    what the viewer may see, so a template change cannot show more."""
+    full_view = own or g.user.role == 'admin'
+    client = get_client()
+    username = user_info.username
+    # the queue is a visitor's to read, as on data.jobs: a pending viewer sees no jobs,
+    # not even those under its own name - which may be a former user's, or a plugin's
+    # that submitted under a name nobody had registered yet. The viewer's role, not the
+    # profile's: an admin reading a pending account's page sees its jobs
+    sees_queue = g.user.role in ('visitor', 'contributor', 'admin')
+
+    # the jobs tab, for the holder and an admin: every job under the username, newest
+    # first, a page at a time
+    jobs_unavailable = False
+    job_count = 0
+    jobs = []
+    jobs_pagination = None
+    if full_view and sees_queue:
+        job_count = client.getQueueCount(username=username)
+        jobs_unavailable = job_count is None
+        if jobs_unavailable:
+            flash("Ups, reading MCRIT's job queue failed - the jobs could not be listed.", category="error")
+            job_count = 0
+        jobs_pagination = Pagination(request, job_count, limit=25, query_param="jp", limit_param="jlimit")
+        if job_count:
+            jobs = client.getQueueData(start=jobs_pagination.start_index, limit=jobs_pagination.limit, username=username, ascending=False) or []
+
+    # the submissions tab, the public ledger: the addBinarySample jobs under the
+    # username, with the sample each finished one produced, read from its result -
+    # one lookup per shown row at most, hence at most 50 rows a page
+    submission_count = client.getQueueCount(method="addBinarySample", username=username) if sees_queue else 0
+    if submission_count is None:
+        jobs_unavailable = True
+        submission_count = 0
+    submissions_pagination = Pagination(request, submission_count, limit=25, query_param="sp", limit_param="slimit", limit_options=(10, 25, 50))
+    submissions = []
+    if submission_count:
+        for job in client.getQueueData(start=submissions_pagination.start_index, limit=submissions_pagination.limit, method="addBinarySample", username=username, ascending=False) or []:
+            sample_id = _sample_id_of_submission(client.getResultForJob(job.job_id)) if job.is_finished else None
+            submissions.append({"job": job, "sample_id": sample_id})
+
+    # the uploads tab, for the holder and an admin: what analyze.query kept for this
+    # account (every account's on an admin's own page, the files nobody else can
+    # list), with what is still on disk
+    query_uploads = []
+    if full_view:
+        for job_id, filename in get_query_uploads(None if own and user_info.role == 'admin' else user_info.user_id):
+            upload_path = query_upload_path(current_app, job_id)
+            upload = {"job_id": job_id, "filename": filename, "size": None, "stored_at": None}
+            if upload_path is not None and os.path.isfile(upload_path):
+                stat = os.stat(upload_path)
+                upload["size"] = format_file_size(stat.st_size)
+                upload["stored_at"] = datetime.datetime.fromtimestamp(stat.st_mtime, tz=datetime.UTC)
+            query_uploads.append(upload)
+    uploads_pagination = Pagination(request, len(query_uploads), limit=25, query_param="up", limit_param="ulimit")
+
+    # the account as the viewer may see it: the name for everyone, the rest for the
+    # holder and an admin - a role would tell every visitor who the admins are
+    account = {"username": user_info.username}
+    if full_view:
+        has_login = user_info.last_login != "no login"
+        account.update({
+            "role": user_info.role,
+            "user_id": user_info.user_id,
+            "registered": user_info.registered,
+            "registered_relative": format_relative_time(user_info.registered),
+            "last_login": user_info.last_login if has_login else None,
+            "last_login_relative": format_relative_time(user_info.last_login) if has_login else None,
+        })
+
+    can_use_api = own and user_info.role in API_ROLES
+    tabs = [tab for tab in PROFILE_TABS
+            if (tab not in ("jobs", "submissions") or sees_queue)
+            and (tab == "submissions" or (full_view and tab != "developer") or (tab == "developer" and can_use_api))]
+    active_tab = request.args.get('tab', tabs[0])
+    if active_tab not in tabs:
+        active_tab = tabs[0]
+    return render_template(
+        'profile.html',
+        show_apitoken_now=session.pop(SHOW_APITOKEN_NOW, False),
+        tabs=tabs,
+        active_tab=active_tab,
+        account=account,
+        own=own,
+        full_view=full_view,
+        sees_queue=sees_queue,
+        can_use_api=can_use_api,
+        legacy_apitoken=is_legacy_apitoken(user_info.apitoken) if can_use_api else False,
+        api_base_url=f"{request.host_url.rstrip('/')}/api",
+        capabilities=get_role_capabilities() if full_view else None,
+        jobs=jobs,
+        job_count=job_count,
+        jobs_pagination=jobs_pagination,
+        jobs_unavailable=jobs_unavailable,
+        submissions=submissions,
+        submission_count=submission_count,
+        submissions_pagination=submissions_pagination,
+        query_uploads=query_uploads[uploads_pagination.start_index:uploads_pagination.end_index],
+        upload_count=len(query_uploads),
+        uploads_pagination=uploads_pagination,
+    )
+
 
 def admin_required(view):
     @functools.wraps(view)
@@ -465,25 +775,37 @@ def visitor_required(view):
     return wrapped_view
 
 
-def token_required(view):
+def token_required(view=None, *, allow_pending=False):
     """Authenticate an API caller by its `apitoken` header, and apply its role.
 
     The API is a passthrough to the backend, so a token has to carry the same
     authority the web UI grants the same person - otherwise the quickest way past a
     role check is to stop using the browser. The token's owner lands on `g.api_user`
-    for the router to narrow further; `pending` gets nothing, as in the web UI.
+    for the router to narrow further. A `pending` token is refused unless the view is
+    wrapped with `allow_pending=True`; the /api router is, and gives such a token its
+    own account (`me/*`, `auth/token`) and `capabilities`, nothing from the corpus.
     """
+    if view is None:
+        return functools.partial(token_required, allow_pending=allow_pending)
+
     @functools.wraps(view)
     def wrapped_view(**kwargs):
         # requests -> {'apitoken': '{}'.format(apitoken)})
         provided_token = request.headers.get("apitoken", "")
-        # check for valid token via DB
-        user_id = db.get_user_by_apitoken(provided_token)
+        # an admin's management token unlocks admin/* and respawn and nothing else; the
+        # router keeps it to those, and it is only ever an admin's (issue #345)
+        g.api_management = provided_token.startswith(db.MANAGEMENT_TOKEN_PREFIX)
+        if g.api_management:
+            user_id = db.get_user_by_management_token(provided_token)
+        else:
+            user_id = db.get_user_by_apitoken(provided_token)
         if user_id is None:
-            abort(403)
+            return Response(status=403)
         g.api_user = UserInfo.fromDb(user_id=user_id)
-        if g.api_user is None or g.api_user.role not in API_ROLES:
-            abort(403)
+        if g.api_user is None or g.api_user.role not in (KNOWN_ROLES if allow_pending else API_ROLES):
+            return Response(status=403)
+        if g.api_management and g.api_user.role != "admin":
+            return Response(status=403)
         # a token that authenticates can still be one the deployment has retired. The
         # pre-1.5.0 (32-character) tokens were left valid by 1.5.0 and would have stayed
         # valid forever; the switch lets an operator pick the cutover moment once their
@@ -521,6 +843,27 @@ def logout():
     else:
         flash('You\'re logged out now', category='success')
     return redirect(url_for('index'))
+
+
+@bp.route('/profile/<path:username>')
+@visitor_required
+def profile_of(username):
+    """Another account's page. A route of its own, so the role it asks for is on the
+    decorator: a pending account has its own profile and nobody else's.
+
+    What a viewer sees of another account is decided in render_profile, not by the
+    template: a visitor or a contributor gets the username and the submissions
+    ledger, which the jobs page shows them already; an admin gets the
+    page the holder sees, minus the token tab and the settings button. An unknown name
+    and, to anyone but an admin, a pending account are both a 404, so the directory's
+    hiding of pending accounts cannot be undone by guessing names.
+    """
+    if username == g.user.username:
+        return redirect(url_for('authentication.profile'))
+    target = UserInfo.fromDb(username=username)
+    if target is None or (target.role == 'pending' and g.user.role != 'admin'):
+        abort(404)
+    return render_profile(target, own=False)
 
 
 #: What the root account is told if it asks to be deleted. Its settings page offers no
