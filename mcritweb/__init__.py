@@ -130,7 +130,15 @@ def create_app(test_config=None, instance_path=None):
     from .search_highlighting import get_highlight_terms, split_search_matches
     from .secret_key import INSECURE_DEFAULT, load_or_create_secret_key
     from .theme import theme_context
-    from .views import administration, analyze, api, authentication, data, explore
+    from .views import (
+        administration,
+        analyze,
+        api,
+        authentication,
+        data,
+        explore,
+        name_suggestions,  # noqa: F401 - registers its route on explore.bp
+    )
     from .views.client import get_client, get_family_entries, get_sample_entries, remember_samples
     from .views.matching_statistics import matching_statistics
     from .views.params import get_minhash_matching_label

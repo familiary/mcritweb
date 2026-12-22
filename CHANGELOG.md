@@ -16,6 +16,13 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- A sample's page has a "Suggested names" view for contributors and admins (#449): a name for each
+  unnamed function from its labelled matches, to accept, edit or reject, and "accept all scoring at
+  least N%", which shows the count first and writes at most 100 names a click. The suggestions are
+  read again before writing, and rows that changed in the meantime are skipped and listed. Rejecting
+  stores nothing. The API gains `GET /api/samples/<id>/label_suggestions`, and
+  `PUT /api/functions/<id>` takes a `label_source`. Needs MCRIT 1.19.0 (familiary/mcrit#337); with
+  an older one the sample page is unchanged.
 - Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
   account, a table of what its role may do here, the jobs and the sample submissions the backend
   recorded under the username, the query uploads this instance kept for the account (an admin sees
