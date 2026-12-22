@@ -31,6 +31,7 @@ backend endpoint uses GET; use an HTTP client for these admin requests.
 | Contributor | `POST samples` | Add an SMDA JSON report to the corpus |
 | Contributor | `POST samples/binary` | Submit raw binary bytes |
 | Contributor | `PUT samples/<id>`, `PUT families/<id>`, `PUT functions/<id>` | Edit metadata / rename a function |
+| Contributor | `GET samples/<id>/label_suggestions` | Names for the sample's unnamed functions from its matches; optional `min_score`, `job_id`. `PUT functions/<id>` takes the suggestion's `label_source` to record where a name came from. Needs MCRIT 1.19.0 |
 | Contributor | `DELETE samples/<id>`, `DELETE families/<id>`, `DELETE jobs/<24-hex-id>` | Delete an entry or job; family deletion accepts `keep_samples` |
 | Contributor | `POST import`, `GET export`, `GET export/<ids>` | Import a JSON export / export the corpus or a selection; `compress=false` disables compression |
 | Contributor | `GET samples/<id>/smda` | The sample's SMDA report, reconstructed by the backend |

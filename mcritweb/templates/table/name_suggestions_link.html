@@ -1,0 +1,7 @@
+{# Its own file, so the sample page carries one include for the whole feature (#449). #}
+{% if name_suggestions_offered() %}
+  <p>
+    <a class="btn btn-outline-dark btn-sm" id="sample_{{ entry.sample_id }}_suggested_names" href="{{ url_for('explore.suggested_names', sample_id=entry.sample_id) }}">Suggested names</a>
+    for its unnamed functions, taken from their matches.
+  </p>
+{% endif %}

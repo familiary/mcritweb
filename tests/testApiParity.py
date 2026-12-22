@@ -51,6 +51,7 @@ CASES = [
     ("GET", f"samples/sha256/{SHA}", {}),
     ("GET", "samples/1/functions", {}),
     ("GET", "samples/1/smda", {}),
+    ("GET", "samples/1/label_suggestions", {}),
     ("GET", "families", {}),
     ("POST", "families/ids", {"data": "1,2"}),
     ("GET", "families/1", {}),
@@ -97,7 +98,7 @@ CASES = [
     ("POST", f"jobs/{JOB}/rerun", {}),
 ]
 CONTRIBUTOR_CASES = [case for case in CASES if case[0] in ("PUT", "DELETE") or case[1].endswith('/tags')
-                     or case[1] in ("samples", "samples/binary", "import", "export", "export/1,2", "samples/1/smda", "samples/1/binary")
+                     or case[1] in ("samples", "samples/binary", "import", "export", "export/1,2", "samples/1/smda", "samples/1/binary", "samples/1/label_suggestions")
                      or case[1].endswith("/rerun")]
 # Where the wire path is not the API path. McritClient.getMatchFunctionVs always
 # writes a second id, and the single-id path has always been forwarded through it.

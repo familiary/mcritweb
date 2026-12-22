@@ -247,10 +247,30 @@ def update_arguments(match, client, fields):
             if not isinstance(value, list) or len(value) > 64 or not all(isinstance(actor, str) and re.fullmatch(r"[A-Za-z0-9 ._-]{1,64}", actor) for actor in value):
                 abort(400, "Actors must be a list of up to 64 names of 1-64 characters.")
             options[name] = value
+        elif name == "label_source":
+            # the backend checks what is in it
+            if not isinstance(value, dict):
+                abort(400, "label_source must be an object.")
         elif not isinstance(value, str):
             abort(400, "Metadata fields must be strings.")
     if "function_name" in options and not re.fullmatch(r"[ -~]{0,256}", options["function_name"]):
         abort(400, "Function names must be up to 256 printable ASCII characters.")
+    return path_arguments(match, client)[0], options
+
+
+def label_suggestion_arguments(match, client):
+    options = {}
+    if "min_score" in request.args:
+        try:
+            options["min_score"] = float(request.args["min_score"])
+        except ValueError:
+            options["min_score"] = -1.0
+        if not 0 <= options["min_score"] <= 100:
+            abort(400, "min_score must be a number from 0 to 100.")
+    if "job_id" in request.args:
+        options["job_id"] = request.args["job_id"]
+        if not re.fullmatch(r"[0-9a-fA-F]{24}", options["job_id"]):
+            abort(400, "A job_id is 24 hexadecimal characters.")
     return path_arguments(match, client)[0], options
 
 
@@ -536,7 +556,8 @@ ROUTES = (
     ApiRoute(r"functions", "POST", "getFunctionsByIds", partial(batch_arguments, collection="functions"), role="visitor"),
     ApiRoute(r"functions/(?P<function_id>-?\d+)", "GET", "getFunctionById", partial(query_options, with_xcfg=False), role="visitor"),
     ApiRoute(r"functions/(?P<function_id>-?\d+)", "PUT", "modifyFunction",
-             partial(update_arguments, fields=("function_name",)), role="contributor"),
+             partial(update_arguments, fields=("function_name", "label_source")), role="contributor"),
+    ApiRoute(r"samples/(?P<sample_id>\d+)/label_suggestions", "GET", "getLabelSuggestions", label_suggestion_arguments, role="contributor"),
     ApiRoute(r"query", "POST", "requestMatchesForSmdaReport", partial(report_arguments, query=True, matching=True), role="visitor"),
     ApiRoute(r"query/function", "POST", "getMatchesForSmdaFunction", partial(report_arguments, query=True, matching=True, function=True), role="visitor"),
     ApiRoute(r"query/pichash/(?P<hash>[0-9a-fA-F]{16})(?P<summary>/summary)?", "GET", "getMatchesForPicHash", hash_arguments, role="visitor"),

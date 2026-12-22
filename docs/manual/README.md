@@ -180,6 +180,16 @@ Provides a short summary of the MCRIT installation and its database contents:
 
 A value the backend reports that the page has no label for is listed under *Other*.
 
+#### Suggested names
+
+Contributors get a *Suggested names* button on a sample's page (with MCRIT 1.19.0 or newer). It lists a name for each unnamed function of the sample, taken from the labelled functions that the newest 1 vs N match found, with the score, whether the hit was exact (PicHash), and the function, sample and family the name comes from. Without a finished match the page offers to start one, or links to the one that is running.
+
+* **Accept** writes the name as your label and records that it came from a match. If you change the text first, it is recorded as typed by hand.
+* **Reject** takes the row out of this review only. Nothing is stored: the rejected rows are part of the page address and come back when you start over.
+* **Accept all scoring at least N%** first shows how many there are and lists them. One click writes at most 100; click again for the rest. Rows whose source was relabelled after the match are left out and have to be accepted one by one.
+
+Before writing, MCRITweb reads the suggestions again. A row whose name, source or source label changed since you saw it, or that has a name by now, is skipped and listed with the reason.
+
 ### Analyze
 
 The Analyze section is all about matching.

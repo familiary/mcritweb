@@ -57,6 +57,7 @@ UI_OPERATIONS = {
     'explore.sample_by_id': [('GET', 'samples/1'), ('GET', 'search/functions')],
     'explore.modifyFunction': [('PUT', 'functions/1')],
     'explore.function_by_id': [('GET', 'functions/1')],
+    'explore.suggested_names': [('GET', 'samples/1/label_suggestions'), ('PUT', 'functions/1')],
     'explore.fetchDotGraph': [('GET', 'functions/1/graph')],
     'explore.fetchCombinedDotGraph': [('GET', 'functions/1/diff/2')],
     'explore.findLoops': [('POST', 'graphs/loops')],

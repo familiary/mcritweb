@@ -1,0 +1,137 @@
+{% from 'table/pagination_widget.html' import pagination_widget, pagination_js %}
+{% extends 'base.html' %}
+{% block title%}
+Suggested names: sample {{ sample_id }}
+{% endblock %}
+
+{% block style %}
+{{ pagination_js() }}
+{% endblock %}
+
+{% block content %}
+<h1>Suggested names for sample <a href="{{ url_for('explore.sample_by_id', sample_id=sample_id) }}">{{ sample_id }}</a></h1>
+
+{% if report %}
+  <div class="alert {{ 'alert-warning' if report.skipped or report.unseen else 'alert-success' }}" role="status">
+    <p class="mb-1">{{ report.written|length }} {{ 'name' if report.written|length == 1 else 'names' }} written, {{ report.skipped|length }} skipped.</p>
+    {% if report.written|length == 1 %}
+      <p class="mb-1"><a href="{{ url_for('explore.function_by_id', function_id=report.written[0].function_id) }}">Function {{ report.written[0].function_id }}</a> is now named <code>{{ report.written[0].name }}</code>.</p>
+    {% endif %}
+    {% if report.unseen %}
+      <p class="mb-1">{{ report.unseen }} suggestions in this set were not on the page you accepted, so they were not written.</p>
+    {% endif %}
+    {% if report.skipped %}
+      <ul class="mb-0">
+        {% for row in report.skipped %}
+          <li><a href="{{ url_for('explore.function_by_id', function_id=row.function_id) }}">Function {{ row.function_id }}</a> was skipped: {{ row.reason }}.</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if answer.match_status == 'pending' %}
+  <p>A match of this sample is still running or queued, so there is nothing to suggest yet.</p>
+  <p><a class="btn btn-primary btn-sm" href="{{ url_for('data.job_by_id', job_id=answer.pending_job_id, refresh=3) }}">Watch the matching job</a></p>
+{% elif answer.match_status != 'finished' %}
+  <p>This sample has not been matched against the corpus yet, so there is nothing to suggest names from.</p>
+  <p><a class="btn btn-primary btn-sm" href="{{ url_for('analyze.compare_all', sample_id_a=sample_id) }}">Start a 1 vs N match</a></p>
+{% else %}
+  <p>
+    {{ answer.num_unnamed_functions }} of {{ answer.num_functions }} functions have no name.
+    Suggestions come from <a href="{{ url_for('data.result', job_id=answer.job_id) }}">this match</a>{% if answer.matched_at %}, finished {{ answer.matched_at.replace('T', ' ') }} UTC{% endif %}
+    (<a href="{{ url_for('analyze.compare_all', sample_id_a=sample_id, rematch='true') }}">match again</a>).
+    Accepting writes the name as your label. A name you edit first is recorded as typed by hand.
+  </p>
+
+  <form class="row g-2 align-items-center mb-3" method="GET" action="{{ url_for('explore.suggested_names', sample_id=sample_id) }}">
+    {% if state.rejected %}<input type="hidden" name="rejected" value="{{ state.rejected }}">{% endif %}
+    <div class="col-auto"><label for="min_score" class="col-form-label">Accept all scoring at least (%)</label></div>
+    <div class="col-auto"><input type="number" class="form-control me-3" id="min_score" name="min_score" min="0" max="100" step="any" required value="{{ state.min_score or '' }}"></div>
+    <div class="col-auto"><button type="submit" class="btn btn-outline-dark btn-sm">Count them</button></div>
+  </form>
+
+  {% if min_score is not none %}
+    <div class="mb-3">
+      <p>
+        <strong>{{ num_rows }}</strong> {{ 'suggestion scores' if num_rows == 1 else 'suggestions score' }} at least {{ state.min_score }}%, listed below.
+        {% if num_rows > batch|length %}One click writes the first {{ batch|length }}; accept again for the rest.{% endif %}
+        {% if relabelled %}{{ relabelled }} more {{ 'has' if relabelled == 1 else 'have' }} a source that was relabelled after the match, to be accepted one by one.{% endif %}
+        <a href="{{ url_for('explore.suggested_names', sample_id=sample_id, rejected=state.rejected) }}">Show all suggestions</a>
+      </p>
+      {% if batch %}
+        <form method="POST" action="{{ url_for('explore.suggested_names', **state) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="accept_all">
+          {% for row in batch %}<input type="hidden" name="seen" value="{{ row.function_id }}:{{ fingerprint(row) }}">{% endfor %}
+          <button type="submit" class="btn btn-primary btn-sm">Accept {{ 'all ' if num_rows == batch|length else 'the first ' }}{{ batch|length }}</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if rejected %}
+    <p>
+      {{ rejected|length }} rejected for this review; nothing is stored, and they come back when you
+      <a href="{{ url_for('explore.suggested_names', sample_id=sample_id, min_score=state.min_score) }}">show them again</a>.
+    </p>
+  {% endif %}
+
+  {% if not rows %}
+    <p>There are no suggestions to show.</p>
+  {% else %}
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle" id="suggested-names">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Function</th>
+            <th scope="col">Suggested name</th>
+            <th scope="col">Score</th>
+            <th scope="col">Taken from</th>
+            <th scope="col">Labelled</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td><a href="{{ url_for('explore.function_by_id', function_id=row.function_id) }}">{{ '0x%x' % row.offset if row.offset is not none else row.function_id }}</a></td>
+              <td>
+                <form class="d-flex" method="POST" action="{{ url_for('explore.suggested_names', **state) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="accept">
+                  <input type="hidden" name="function_id" value="{{ row.function_id }}">
+                  <input type="hidden" name="seen" value="{{ fingerprint(row) }}">
+                  <input type="text" class="form-control me-3" name="function_name" value="{{ row.function_label }}" maxlength="256" required aria-label="Name for function {{ row.function_id }}">
+                  <button type="submit" class="btn btn-primary btn-sm me-3">Accept<span class="visually-hidden"> the name for function {{ row.function_id }}</span></button>
+                  {% if rejected|length < max_rejected %}
+                    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('explore.suggested_names', **dict(state, rejected=(rejected + [row.function_id])|join(','))) }}">Reject<span class="visually-hidden"> the name for function {{ row.function_id }}</span></a>
+                  {% endif %}
+                </form>
+                {% if row.alternatives %}
+                  <small>Other matches say:
+                    {% for alternative in row.alternatives %}<code>{{ alternative.function_label }}</code> ({{ '%.0f' % alternative.score }}%){{ ', ' if not loop.last }}{% endfor %}
+                  </small>
+                {% endif %}
+              </td>
+              <td>
+                {{ '%.0f' % row.score }}%
+                <span class="badge {{ 'bg-success' if row.is_pichash else 'bg-secondary' }}">{{ 'exact PicHash' if row.is_pichash else 'MinHash' }}</span>
+              </td>
+              <td>
+                <a href="{{ url_for('explore.function_by_id', function_id=row.source.function_id) }}">function {{ row.source.function_id }}</a>,
+                <a href="{{ url_for('explore.sample_by_id', sample_id=row.source.sample_id) }}">sample {{ row.source.sample_id }}</a>,
+                <a href="{{ url_for('explore.family_by_id', family_id=row.source.family_id) }}">{{ row.source.family or 'unnamed family' }}</a>
+              </td>
+              <td>
+                {% if row.source.username is not none %}by {{ row.source.username or 'nobody named' }}, {{ row.source.timestamp.replace('T', ' ') }}{% else %}not recorded{% endif %}
+                {% if row.source_label_changed %}<br><span class="badge bg-warning text-dark">label changed since the match</span>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pagination_widget(pagination) }}
+  {% endif %}
+{% endif %}
+{% endblock %}
