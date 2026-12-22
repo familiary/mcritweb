@@ -6,7 +6,7 @@ import re
 import types
 import uuid
 from datetime import datetime
-from urllib.parse import quote, urlencode
+from urllib.parse import quote
 
 from flask import Blueprint, Response, abort, current_app, flash, g, json, redirect, render_template, request, send_from_directory, session, url_for
 from mcrit.client.McritClient import McritClient
@@ -24,6 +24,7 @@ from werkzeug.exceptions import NotFound
 
 from mcritweb.backend_errors import require_result, with_server_errors
 from mcritweb.db import UserColumnSettings, UserFilters, get_query_filename, utc_now
+from mcritweb.jobnames import job_task
 from mcritweb.views.analyze import query as analyze_query
 from mcritweb.views.authentication import contributor_required, visitor_required
 from mcritweb.views.client import get_client, get_family_entries, get_sample_entries
@@ -63,6 +64,7 @@ from mcritweb.views.utility import (
     ingest_tab_on_get,
     job_parameters_or_blank,
     job_parameters_or_none,
+    local_page_or,
     mcrit_server_required,
     query_upload_path,
     redirect_to_ingest,
@@ -1931,6 +1933,47 @@ def known_job_category(category, statistics):
     return category in statistics or category in JOB_CATEGORIES
 
 
+def jobs_matching(client, jobs, query):
+    """The jobs in `jobs` whose row or parameters contain `query`, in their order.
+
+    The row names a job by its display name, its samples' and family's names and a short
+    sha256, and the parameters hold hardly any of that, so a search over them alone missed
+    what is on the screen (#456). A sha256 matches from its start, in any length.
+
+    The samples and families come in at most one request each. That asks the client
+    directly rather than `get_sample_entries`, whose fallback for a backend without the
+    batch route is one request per id - fine for a page of jobs, not for a whole queue.
+    """
+    needle = query.casefold()
+    described = {job.job_id: job for job in describable_jobs(jobs)}
+    sample_ids = {sample_id for job in described.values() for sample_id in job.sample_ids or []}
+    family_ids = {job.family_id for job in described.values() if job.family_id is not None}
+    samples = (client.getSamplesByIds(sorted(sample_ids)) or {}) if sample_ids else {}
+    families = (client.getFamiliesByIds(sorted(family_ids)) or {}) if family_ids else {}
+    matching_samples = {
+        sample_id for sample_id, sample in samples.items()
+        if needle in (sample.family or "").casefold()
+        or needle in (sample.filename or "").casefold()
+        or (sample.sha256 or "").casefold().startswith(needle)
+    }
+    matching_families = {
+        family_id for family_id, family in families.items() if needle in (family.family_name or "").casefold()
+    }
+
+    def matches(job):
+        if needle in job_parameters_or_blank(job).casefold():
+            return True
+        if job.job_id not in described:
+            return False
+        return (needle in job_task(job).casefold()
+                or needle in (job.family or "").casefold()
+                or (job.sha256 or "").casefold().startswith(needle)
+                or job.family_id in matching_families
+                or not matching_samples.isdisjoint(job.sample_ids or []))
+
+    return [job for job in jobs if matches(job)]
+
+
 @bp.route('/jobs')
 @visitor_required
 @mcrit_server_required
@@ -1980,7 +2023,7 @@ def jobs():
     # accidentally a category
     if active_category is not None and not known_job_category(active_category, statistics):
         # rendering an empty list would read as a fact about the queue rather than
-        # about the URL, so say which it is and fall back to the default tab
+        # about the URL, so say which it is and fall back to all jobs
         flash(f'"{active_category}" is not a job type.', category="error")
         active_category = None
     summarized_groups = {"matching": 0, "query": 0, "blocks": 0, "minhashing": 0, "collection": 0}
@@ -1988,25 +2031,12 @@ def jobs():
         for category in job_template.method_types[group]:
             if category in statistics:
                 summarized_groups[group] += sum(statistics[category].values())
-    if active_category is None:
-        for category in job_template.method_types["all"]:
-            if category in statistics:
-                active_category = category
-                break
-    # if we filter by state, don't filter by type
+    # if we filter by state, don't filter by type. With neither, the page lists every
+    # category: picking one from the live statistics hid the other jobs on the page linked
+    # as "All jobs" (#456), and moved the tab under a refresh (#36)
     state_category = request.args.get('state', None)
     if state_category:
         active_category = None
-    elif request.method != 'POST' and active_category is not None and request.args.get('active') != active_category:
-        # the category picked above is derived from the live queue statistics, so a URL
-        # that does not name it means something different on every request: a refresh
-        # or a step back in history then lands on a different tab (issue #36).
-        # redirect to the URL that does name it, so the browser can reproduce this page.
-        # the query is rebuilt rather than handed to url_for as keyword arguments,
-        # because the names url_for reserves for itself are user input here
-        canonical_args = request.args.to_dict()
-        canonical_args['active'] = active_category
-        return redirect(f"{url_for('data.jobs')}?{urlencode(canonical_args)}")
     totals = {"queued": 0, "in_progress": 0, "finished": 0, "failed": 0, "terminated": 0}
     for category, status_dict in statistics.items():
         for state, count in status_dict.items():
@@ -2068,11 +2098,13 @@ def jobs():
             # a failed read is not an empty result: "0 jobs matching" would be a claim
             # about the queue that nobody could check
             flash("Ups, reading MCRIT's job queue failed - the search could not be run.", category="error")
-        matches = [job for job in queue or [] if query.casefold() in job_parameters_or_blank(job).casefold()]
+        matches = jobs_matching(client, queue or [], query)
         pagination = Pagination(request, len(matches), limit=25, query_param="p", limit_param=limit_param)
         jobs = matches[pagination.start_index:pagination.end_index]
     else:
-        if active_category is None:
+        if active_category is None and not state_category:
+            max_count = sum(totals.values())
+        elif active_category is None:
             max_count = statistics["totals"][state_category] if state_category in statistics["totals"] else 0
         else:
             # getQueueStatistics only reports categories that have at least one job, so a
@@ -2287,7 +2319,8 @@ def delete_job_by_id(job_id):
                 client.deleteJob(job.job_id)
     elif JOB_ID_PATTERN.fullmatch(job_id):
         client.deleteJob(job_id.lower())
-    return redirect(url_for("data.jobs"))
+    # the delete buttons of a job table say which page they were on (#456)
+    return redirect(local_page_or(request.args.get("next"), url_for("data.jobs")))
     
 
 

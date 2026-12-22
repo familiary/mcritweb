@@ -11,6 +11,48 @@
 </script>
 {% endmacro %}
 
+{# The confirmation behind every `.confirm-delete` button: the ones in the rows of
+   `job_table` and, on the jobs page, the ones for a whole category or state. A page that
+   renders `job_table` has to call this once, or its delete buttons do nothing (#456). #}
+{% macro job_delete_dialog() %}
+  <!-- based on https://stackoverflow.com/a/8983053 -->
+  <div id="jobDeleteModal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="jobDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="jobDeleteModalLabel">Delete Job(s)</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Please confirm deletion.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="btnDelete" class="btn btn-danger">Delete</button>
+            </div>
+        </div>
+    </div>
+  </div>
+  <script nonce="{{ csp_nonce() }}">
+  whenReady(function(){
+    $('.confirm-delete').on('click', function(e) {
+        e.preventDefault();
+        $('#jobDeleteModal').data('id', $(this).attr("id")).modal('show');
+    });
+
+    $('#btnDelete').click(function() {
+        var job_id = $('#jobDeleteModal').data('id').replace("job_id_", "");
+        var url = "{{url_for('data.delete_job_by_id', job_id='PLACEHOLDER')}}".replace("PLACEHOLDER", job_id);
+        {# come back to this page afterwards, whichever one the table is on #}
+        url += "?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+        {# POST it: deleting a job must not be reachable by GET (issue #84) #}
+        postTo(url);
+        $('#jobDeleteModal').modal('hide');
+    });
+  });
+  </script>
+{% endmacro %}
+
 {# The label each branch prints is the same lookup in every case - it moved to
    mcritweb/jobnames.py so the result and overview pages can say the same thing (issue
    #39). The branches stay because what follows the label differs per method: which ids

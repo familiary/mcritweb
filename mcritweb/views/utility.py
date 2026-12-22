@@ -167,6 +167,19 @@ def describable_jobs(jobs):
     return [job for job in jobs or [] if job_is_describable(job)]
 
 
+def local_page_or(target, default):
+    """`target` if it is a page of this site, given as a path with its query, else `default`.
+
+    `target` comes from the request, so following anything else would be an open redirect:
+    it needs exactly one leading slash, and no backslash or control character, which
+    browsers read as a slash or drop.
+    """
+    if (not target or not target.startswith("/") or target.startswith("//") or "\\" in target
+            or any(ord(char) < 32 or ord(char) == 127 for char in target)):
+        return default
+    return target
+
+
 def get_server_url():
     return db.get_server_info().url
 

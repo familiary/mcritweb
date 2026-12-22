@@ -1,14 +1,15 @@
 #!/usr/bin/python
-"""The job list has to keep showing the tab the user is looking at (issue #36).
+"""The job list shows every job until a category is picked, and keeps showing the one
+that was picked (issues #456 and #36).
 
 Which category the job list shows is view state, and the only place a browser can
 carry view state across a refresh or a step back through history is the URL.
-`data.jobs` picks a default category by walking the known method types in a fixed
-order and taking the first one the *live* queue statistics mention, so a job list
-reached without an `active` parameter displays a tab that nothing in the URL records.
-Refresh it after the queue has changed - which is the entire reason anyone refreshes
-a job list - and the tab moves under the user; step back to it from a job page and
-the browser replays a URL that no longer means the same thing.
+`data.jobs` used to pick a default category by walking the known method types in a fixed
+order and taking the first one the *live* queue statistics mentioned, so refreshing a
+list reached without an `active` parameter could move the tab under the user. Redirecting
+to a URL that named the pick settled that, but left the page linked as "All jobs" showing
+one category, usually 1vN matching, so the query or import somebody had just started was
+not on it. Without `active` the list is now all jobs, which means the same on every load.
 
 The last two tests cover the categories the job list links to but could not render:
 one nobody has queued yet, and one that does not exist at all. Both indexed straight
@@ -28,7 +29,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
 logging.disable(logging.CRITICAL)
 
 
-#: A queue holding nothing of the category that `data.jobs` prefers by default
+#: A queue holding nothing of the category that `data.jobs` used to prefer
 #: (getMatchesForSample), so that a later arrival of one is a visible change.
 INITIAL_STATISTICS = {
     "combineMatchesToCross": {"queued": 0, "in_progress": 0, "finished": 3},
@@ -71,27 +72,35 @@ def category_shown(response):
     return match.group(1).decode() if match else None
 
 
-def test_the_job_list_names_in_its_url_the_tab_it_shows(client, as_role):
-    """Without this, the tab is a server-side guess the browser cannot reproduce."""
-    as_role("visitor")
-    response = client.get("/data/jobs", follow_redirects=True)
+def queue_reads(backend):
+    return [kwargs for name, _, kwargs in backend.calls if name == "getQueueData"]
 
-    assert response.status_code == 200
-    shown = category_shown(response)
-    assert shown is not None, "the job list rendered no category at all"
-    assert f"active={shown}" in address_bar(response), (
-        f"the job list shows '{shown}' but its URL {address_bar(response)} does not say so"
-    )
+
+def test_without_a_category_the_list_is_all_jobs(client, as_role, fake_mcrit):
+    """The house button is labelled "All jobs" and links here."""
+    as_role("visitor")
+    response = client.get("/data/jobs")
+
+    assert response.status_code == 200, "the list redirects to one category"
+    assert category_shown(response) is None
+    (read,) = queue_reads(fake_mcrit)
+    assert read["method"] is None and read["state"] is None
+
+
+def test_all_jobs_are_paged_by_the_whole_queue(client, as_role):
+    """25 jobs fit on one page; the 26th, whatever its category, needs a second."""
+    as_role("visitor")
+    one_page = client.get("/data/jobs").data.count(b'class="page-item ')
+
+    client.application.config["MCRIT_CLIENT_FACTORY"] = lambda **kwargs: QueueStatisticsClient(
+        {"addBinarySample": {"finished": 22}, "deleteSample": {"queued": 4}})
+    assert client.get("/data/jobs").data.count(b'class="page-item ') > one_page
 
 
 def test_refreshing_the_job_list_does_not_switch_tabs(client, as_role, fake_mcrit):
-    """The reported symptom: refresh to watch progress, land on another tab.
-
-    The refresh is the same URL the first request settled on - that is all a browser
-    replays for F5 or for a step back in history.
-    """
+    """The reported symptom: refresh to watch progress, land on another tab."""
     as_role("visitor")
-    first = client.get("/data/jobs", follow_redirects=True)
+    first = client.get("/data/jobs")
     was_showing = category_shown(first)
     url_the_browser_now_holds = address_bar(first)
 
@@ -123,24 +132,9 @@ def test_an_invented_category_falls_back_instead_of_failing(client, as_role):
 
     assert response.status_code == 200
     # the value is reported rather than rendered as a tab: the flash names it as not
-    # being a job type, and the tab shown is one the queue really has
+    # being a job type, and the list shown is all jobs
     assert b"is not a job type" in response.data
-    assert category_shown(response) in INITIAL_STATISTICS
-
-
-def test_the_canonical_redirect_stays_on_this_page(client, as_role):
-    """The redirect carries the request's own query string, which is user input. It has
-    to stay a relative URL to this route, and the names url_for reserves for itself -
-    which master's pagination refuses to act on - must arrive as inert parameters
-    rather than steer where the redirect points."""
-    as_role("visitor")
-    response = client.get("/data/jobs?_external=1&_anchor=evil&_scheme=javascript")
-
-    assert response.status_code == 302
-    location = response.headers["Location"]
-    assert location.startswith("/data/jobs?"), location
-    assert "#" not in location, "an _anchor turned into a fragment"
-    assert "active=" in location, "the redirect exists to name the tab"
+    assert category_shown(response) is None
 
 
 if __name__ == "__main__":
