@@ -417,5 +417,87 @@ def test_a_sort_link_starts_again_at_page_one_and_keeps_the_rest(client, as_role
     assert links, "the offset header carries no sort link"
     link = links[0].replace("&amp;", "&")
     assert "funp=1" in link and "funp=3" not in link
-    assert "funpasc=true" in link and "funl=10" in link
+    assert "funpasc=false" in link and "funl=10" in link
     assert "#function-matches" in link
+
+
+def _sort_link(page, sort_param, column):
+    links = re.findall(rf'<a class="sort-link" href="([^"]*{sort_param}={column}[^"]*)"', page)
+    assert links, f"the {column} header carries no sort link"
+    return links[0].replace("&amp;", "&")
+
+
+def test_a_first_click_sorts_text_up_and_numbers_down(client, as_role):
+    """Text columns start A to Z; scores, counts and other numbers start with the
+    highest, so a first click on a score shows the best matches rather than the worst."""
+    as_role("visitor")
+    job_id = job_id_of("matches_for_sample")
+    page = client.get(f"/data/result/{job_id}").get_data(as_text=True)
+    assert "fampasc=true" in _sort_link(page, "fampsort", "family_name")
+    for column in ("direct_score", "frequency_score", "num_minhash"):
+        assert "fampasc=false" in _sort_link(page, "fampsort", column), column
+    for column in ("best_score", "num_matched_families"):
+        assert "funpasc=false" in _sort_link(page, "funpsort", column), column
+
+
+def test_a_second_click_reverses_the_first(client, as_role):
+    as_role("visitor")
+    job_id = job_id_of("matches_for_sample")
+    down = client.get(f"/data/result/{job_id}?fampsort=direct_score&fampasc=false").get_data(as_text=True)
+    assert "fampasc=true" in _sort_link(down, "fampsort", "direct_score")
+    up = client.get(f"/data/result/{job_id}?fampsort=family_name&fampasc=true").get_data(as_text=True)
+    assert "fampasc=false" in _sort_link(up, "fampsort", "family_name")
+
+
+def test_the_ascending_first_columns_are_sortable_columns():
+    """A typo in the set would quietly turn a text column back to descending first."""
+    from mcritweb.views.result_sorting import (
+        AGGREGATED_FUNCTION_SORT_KEYS,
+        ASCENDING_FIRST_COLUMNS,
+        FAMILY_SAMPLE_SORT_KEYS,
+        MATCHED_FUNCTION_SORT_KEYS,
+    )
+
+    assert ASCENDING_FIRST_COLUMNS <= set(FAMILY_SAMPLE_SORT_KEYS) | set(AGGREGATED_FUNCTION_SORT_KEYS) | set(MATCHED_FUNCTION_SORT_KEYS)
+
+
+def _form(page, anchor):
+    forms = re.findall(rf"<form [^>]*#{anchor}\" method='GET'>(.*?)</form>", page, re.S)
+    assert len(forms) == 1, anchor
+    return forms[0]
+
+
+def test_filtering_keeps_the_sort(client, as_role):
+    """The GET filter forms carry the active sorts along, so applying a filter keeps them."""
+    as_role("visitor")
+    job_id = job_id_of("matches_for_sample")
+    page = client.get(f"/data/result/{job_id}?fampsort=direct_score&fampasc=false&funpsort=num_bytes&funpasc=true&funl=10").get_data(as_text=True)
+    for anchor in ("family-matches", "function-matches"):
+        form = _form(page, anchor)
+        for name, value in (("fampsort", "direct_score"), ("fampasc", "false"), ("funpsort", "num_bytes"), ("funpasc", "true")):
+            assert f'<input type="hidden" name="{name}" value="{value}">' in form, (anchor, name)
+        # only the sort travels this way, not every query parameter
+        assert 'name="funl"' not in form
+
+
+def test_only_sort_parameters_become_hidden_fields(client, as_role):
+    as_role("visitor")
+    job_id = job_id_of("matches_for_sample")
+    page = client.get(f"/data/result/{job_id}?funpsort=%22%3E%3Cscript%3E&xsort=1&funpsortx=1").get_data(as_text=True)
+    form = _form(page, "function-matches")
+    assert 'name="funpsort" value="&#34;&gt;&lt;script&gt;"' in form
+    assert 'name="xsort"' not in form and 'name="funpsortx"' not in form
+    assert "<script>" not in form
+
+
+def test_the_function_id_header_icons_are_hidden_from_screen_readers(client, as_role):
+    """The header link already says "Function A"; the icon's title would be read on top."""
+    as_role("visitor")
+    seen = 0
+    for job in ("matches_for_sample", "matches_for_sample_vs"):
+        page = client.get(f"/data/result/{job_id_of(job)}").get_data(as_text=True)
+        for icon in re.findall(r'<i class="fa-solid fa-project-diagram "[^>]*>', page):
+            if 'title="Function ID"' in icon:
+                seen += 1
+                assert 'aria-hidden="true"' in icon, (job, icon)
+    assert seen, "no Function A/B header icon rendered"

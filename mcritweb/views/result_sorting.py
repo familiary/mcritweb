@@ -5,9 +5,13 @@ server-paginated, so a sort in the browser would order the ten or hundred rows t
 shows and leave the rest of the list where it was.
 
 It needs no backend round trip either. A `MatchingResult` arrives whole, and
-`getBestSampleMatchesPerFamily`, `getSampleMatches` and `getAggregatedFunctionMatches`
-build their entire list before slicing a page out of it, so sorting the full list here
-costs a `sorted()` over rows mcrit builds anyway.
+`getBestSampleMatchesPerFamily` and `getSampleMatches` build their entire list before
+slicing a page out of it, so sorting those here costs a `sorted()` over rows mcrit builds
+anyway. The aggregated function table is the exception: unsorted, it aggregates only the
+page it shows (`aggregate_function_matches_page`, #194), while a sort has to aggregate the
+whole filtered report first, on every request and so again on each page change. That is
+about 0.07 s on real results, but grows with the report: roughly 0.6 s at 100k function
+matches and 5.5 s at 1M.
 
 The keys below are keyed by the column ids of `UserColumnSettings._default_settings`,
 the ids the row macros in `templates/table/match_row.html` dispatch on, so a header cell
@@ -18,6 +22,23 @@ Every key takes the row and the `MatchingResult`, because three columns are not
 properties of the row: the unique score, the library flag and the uniqueness flag are
 looked up on the result.
 """
+
+import re
+
+#: Columns whose first click sorts ascending: the text ones, read A to Z. Every other
+#: column is a number, a score or a flag, where the first click should bring the highest
+#: (the best matches, the most counts, the flag set) to the top.
+ASCENDING_FIRST_COLUMNS = frozenset({"family_name", "version", "sha256", "filename", "family_name_b"})
+
+
+#: The query parameters a result table's sort travels in: the table's page parameter
+#: (`samp`, `famp`, `libp`, `funp`) followed by `sort` or `asc`, see `Pagination`.
+_SORT_PARAM = re.compile(r"[a-z]{2,4}p(?:sort|asc)")
+
+
+def is_sort_param(name):
+    """Whether the query parameter `name` carries a result table's sort."""
+    return _SORT_PARAM.fullmatch(name) is not None
 
 
 def _text(value):
