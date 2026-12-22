@@ -38,6 +38,8 @@ Results for Job: {{ job_info.job_id }}
   </tbody>
   </table>
 
+{% include 'table/unmatched_functions.html' %}
+
 <h2 class="h3" id="function-matches">Function Matches</h2>
 <p>selection: {{ funp.max_value }}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }} (filtered: {{ matching_result.num_original_function_matches - funp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>

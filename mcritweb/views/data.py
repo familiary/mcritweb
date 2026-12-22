@@ -27,6 +27,7 @@ from mcritweb.db import UserColumnSettings, UserFilters, get_query_filename, utc
 from mcritweb.views.analyze import query as analyze_query
 from mcritweb.views.authentication import contributor_required, visitor_required
 from mcritweb.views.client import get_client, get_family_entries, get_sample_entries
+from mcritweb.views.compare_vs_functions import compare_vs_context
 from mcritweb.views.cross_compare import CROSS_ORDERINGS, get_sample_to_job_id, lazy_cross_panes, order_sample_ids, score_to_color
 from mcritweb.views.functiondiff import get_function_diff
 from mcritweb.views.MatchReportRenderer import (
@@ -1492,7 +1493,8 @@ def result_matches_for_sample_or_query(job_info, matching_result: MatchingResult
             return render_template("result_corrupted.html", reason=MISSING_ENTRIES_REASON, job_info=job_info)
         # we need to slice function matches ourselves based on pagination
         function_pagination = Pagination(request, matching_result.num_function_matches, limit=100, query_param="funp", limit_param="funl")
-        return render_template("result_compare_vs.html", divisors=score_divisors, job_info=job_info, matching_result=matching_result, funp=function_pagination, function_rows=matched_function_rows(matching_result, function_pagination), scp=score_color_provider, ucs_famlib=user_column_setup_family_library, ucs_functions=user_column_setup_function_sample)
+        one_sided = compare_vs_context(request, client, matching_result, job_params(job_info))
+        return render_template("result_compare_vs.html", one_sided=one_sided, divisors=score_divisors, job_info=job_info, matching_result=matching_result, funp=function_pagination, function_rows=matched_function_rows(matching_result, function_pagination), scp=score_color_provider, ucs_famlib=user_column_setup_family_library, ucs_functions=user_column_setup_function_sample)
     # unfiltered / default -> also 1 vs group
     else:
         family_pagination = Pagination(request, matching_result.num_family_matches, limit=10, query_param="famp", limit_param="fampl")
