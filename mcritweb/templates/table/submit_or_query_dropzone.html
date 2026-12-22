@@ -51,7 +51,12 @@ function handleSliderChange_dropzone(val) {
 {% endif %}
   {# what static/upload_form.js needs from the template: where to ask about a dropped
      file, and on the overlay, where Dropzone is fetched from on the first drag #}
+  {# the role's cap on a query (QUERY_UPLOAD_LIMITS, checked by analyze.query). It does not
+     apply to adding a sample, so a form that can do that only carries it for the query choice #}
+  {% set query_limit = config.QUERY_UPLOAD_LIMITS.get(g.user.role) if g.user and not show_submit_fields else none %}
   <form id="dropzone-additional-fields-form" data-filename-info="{{ url_for('data.request_filename_info') }}"
+    data-mode="{{ 'submit' if show_submit_fields else 'query' }}"
+    {%- if query_limit is not none %} data-query-limit="{{ query_limit }}" data-query-limit-text="Your account can query files of up to {{ query_limit|file_size }}."{% endif %}
     {%- if lazy %} data-lazy data-dropzone-css="{{ url_for('static', filename='dropzone.min.css') }}" data-dropzone-js="{{ url_for('static', filename='dropzone-patched.min.js') }}"{% endif %}>
   {% if select_form_type %}
     <div class="container-fluid">
@@ -93,6 +98,12 @@ function handleSliderChange_dropzone(val) {
           <input class="form-check-input" type="radio" name="options" id="smda" value="smda">
           <label class="form-check-label" for="smda">SMDA</label>
       </div>
+      {# the query and submit forms take the same three kinds of file #}
+      <p class="small text-muted mb-2">
+        Unmapped: a file as it is on disk, such as a PE or ELF. Dumped: an image taken from memory, which needs
+        the base address it was loaded at (and, to add it, its bitness). SMDA: a report SMDA has already made.
+        <a href="{{ url_for('help') }}#query">Manual</a>
+      </p>
      <!-- TODO: only show if file available -->
     <div class="form-group query-form-exclusive" {% if not show_query_fields %}style="display:none"{% endif %}>
     <div class="col-sm-12 d-inline-flex justify-content-center">
@@ -107,6 +118,10 @@ function handleSliderChange_dropzone(val) {
       </div>
     </div>
     </div>
+    {% if query_limit is not none %}
+    <p class="small text-muted query-form-exclusive">Up to {{ query_limit|file_size }} for your account.</p>
+    {% endif %}
+    <p class="small text-danger" id="dropzone-refusal" role="alert"></p>
     <button type="submit" class="btn btn-primary" id="submit-dropzone" disabled>{% if not select_form_type and not show_submit_fields %}Query{% else %}Submit{% endif %} <span id="submit-spinner" class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="display:none"></span></button>
 </form>
 </div>

@@ -72,6 +72,7 @@ Sample: {{ entry.sample_id }}
             <input type="checkbox" value="" name="sample_is_library" id="sample_is_library">
             &nbsp;&nbsp;
             <label for="sample_is_library" class="col-form-label">Sample is Library?</label>
+            <div class="form-text">Marks third-party or shared code: matches with it are reported as library matches, which the library-excluded scores leave out and LinkHunt drops. Results already computed keep the old setting.</div>
           </div>
           <div class="form-group mb-3">
             <input type="checkbox" value="" name="sample_delete" id="sample_delete" onclick='toggle_delete_sample(this);'>
@@ -108,11 +109,15 @@ Sample: {{ entry.sample_id }}
 
 
 <h1>Sample: {{ entry.sample_id }}</h1>
+{% if request.args.get('submitted') %}
+  <div class="alert alert-info" role="status">Next: <a class="alert-link" href="{{ url_for('analyze.compare', query='sha256:'+entry.sha256, selected=entry.sample_id) }}">find similar samples</a> for this sample.</div>
+{% endif %}
 {% set matching_jobs = job_collection.getJobsForSample(entry.sample_id, matching_only=True) -%}
 {% set last_matches_job = job_collection.getJobsForSample(entry.sample_id, method="getMatchesForSample", finished_only=True) -%}
 <div class="container">
     <div class="row">
       <div align="right" class="col">
+        <a class="btn btn-primary btn-sm" id="button_find_similar" href="{{ url_for('analyze.compare', query='sha256:'+entry.sha256, selected=entry.sample_id) }}">Find similar samples</a>
         <div class="btn-group dropdown">
           {# named by its content, so that the count it shows is part of its name (WCAG 2.5.3) #}
           <button type="button" class="btn btn-outline-dark btn-sm dropdown-toggle" id="button_sample_analyze" data-bs-toggle="dropdown" aria-expanded="false">

@@ -58,9 +58,39 @@ function fill_form(data) {
     $("#version").val(data["version"]);
 }
 
+// What the server would refuse after the upload, said before it, so the chosen file and the
+// typed fields stay. Null when there is nothing to say.
+function isSubmitting(form) {
+    return form.dataset.mode === "submit" || $("#submit_form").prop("checked");
+}
+
+// the cap on a query says nothing about adding a sample
+function tooLargeToQuery(form, file) {
+    const limit = form.dataset.queryLimit;
+    return !isSubmitting(form) && file && limit && file.size > Number(limit) ? form.dataset.queryLimitText : null;
+}
+
+function refusalBeforeUpload(form, file) {
+    const tooLarge = tooLargeToQuery(form, file);
+    if (tooLarge) {
+        return tooLarge;
+    }
+    if ($("#dumped").prop("checked")) {
+        if (!/^\s*(0x)?[0-9a-f]+\s*$/i.test($("#base_addr").val())) {
+            return "A dump needs its base address as a hexadecimal number, e.g. 0x400000.";
+        }
+        if (isSubmitting(form) && !$("#bitness32").prop("checked") && !$("#bitness64").prop("checked")) {
+            return "Please select the bitness of the dump.";
+        }
+    }
+    return null;
+}
+
 function mcritInitDropzone() {
     const myDropzone = Dropzone.forElement("#myDropzone");
     const form = document.getElementById("dropzone-additional-fields-form");
+
+    const refusal = $("#dropzone-refusal");
 
     myDropzone.on("removedfile", function (file) {
         if (this.files.length == 0) {
@@ -76,6 +106,8 @@ function mcritInitDropzone() {
 
         // activate button
         $("#submit-dropzone").prop("disabled", false);
+        // too large a query is said as soon as it is chosen; the rest waits for the button
+        refusal.text(tooLargeToQuery(form, file) || "");
 
         // fill form with data derived from file name
         const filename = file.name;
@@ -119,7 +151,11 @@ function mcritInitDropzone() {
     $("#submit-dropzone").click(function (e) {
         e.preventDefault();
         e.stopPropagation();
-        myDropzone.processQueue();
+        const reason = refusalBeforeUpload(form, myDropzone.files[0]);
+        refusal.text(reason || "");
+        if (!reason) {
+            myDropzone.processQueue();
+        }
     });
 
     myDropzone.on('error', function (file, response) {

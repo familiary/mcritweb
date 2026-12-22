@@ -1,4 +1,5 @@
 {% from 'table/links.html' import format_pichash, format_function_id, format_family_name, format_family_id, format_sample_id, format_sha_short_clipboard, sha256_provenance, clipboard_btn %}
+{% from 'table/result_actions.html' import job_actions_bar %}
 
 {% macro sample_column_table()%}
   {# `show_sha256_provenance=true` adds where each sample's sha256 comes from to its SHA256 cell
@@ -234,6 +235,24 @@
           <td valign="middle">{{ minhash_matching }}</td>
         </tr>
       {% endif %}
+      {# the sample or family the job is about, linked as the job rows of a list link them. A
+         deletion's target is gone, and a job whose payload cannot be read names none. #}
+      {% if job_is_describable(job_info) and job_info.method not in ["deleteSample", "deleteFamily"] %}
+        {% if job_info.sample_ids and not folded_ids %}
+          <tr>
+            <td valign="middle">{{ "Sample" if job_info.sample_ids|length == 1 else "Samples" }}:</td>
+            <td valign="middle">
+              {%- for sample_id in job_info.sample_ids|sort %}{{ format_sample_id(sample_id) }}{{ ", " if not loop.last }}{% endfor -%}
+            </td>
+          </tr>
+        {% endif %}
+        {% if job_info.has_family_id and job_info.family_id is not none %}
+          <tr>
+            <td valign="middle">Family:</td>
+            <td valign="middle">{{ format_family_id(job_info.family_id) }}</td>
+          </tr>
+        {% endif %}
+      {% endif %}
       <tr>
         <td valign="middle">Job ID:</td>
         <td valign="middle">{{ job_info.job_id }}</td>
@@ -392,4 +411,5 @@
     show_started=False,
     **kwargs,
   )}}
+  {{ job_actions_bar(job_info, columns_help=job_info.method.startswith("getMatches")) }}
 {% endmacro %}

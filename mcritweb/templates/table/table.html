@@ -96,6 +96,7 @@
             <input type="checkbox" value="" name="family_is_library" id="family_is_library">
             &nbsp;&nbsp;
             <label for="family_is_library" class="col-form-label">Family is Library?</label>
+            <div class="form-text">Marks third-party or shared code: matches with it are reported as library matches, which the library-excluded scores leave out and LinkHunt drops. Results already computed keep the old setting. Setting it on a family sets it on all its samples.</div>
           </div>
           <div class="form-group mb-3">
             <input type="checkbox" value="" name="family_delete" id="family_delete" onclick='toggle_delete_family(this);'>
@@ -177,6 +178,7 @@
             <input type="checkbox" value="" name="sample_is_library" id="sample_is_library">
             &nbsp;&nbsp;
             <label for="sample_is_library" class="col-form-label">Sample is Library?</label>
+            <div class="form-text">Marks third-party or shared code: matches with it are reported as library matches, which the library-excluded scores leave out and LinkHunt drops. Results already computed keep the old setting.</div>
           </div>
           <div class="form-group mb-3">
             <input type="checkbox" value="" name="sample_delete" id="sample_delete" onclick='toggle_delete_sample(this);'>

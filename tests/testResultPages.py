@@ -250,7 +250,7 @@ def test_the_result_of_an_added_binary_leads_to_its_sample(binary_result):
     response = binary_result({"sample_info": {"sample_id": 3}})
 
     assert response.status_code == 302
-    assert response.headers["Location"].endswith("/explore/samples/3")
+    assert response.headers["Location"].endswith("/explore/samples/3?submitted=1")
 
 
 @pytest.mark.parametrize("result_json", [

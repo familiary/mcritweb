@@ -19,6 +19,17 @@ Home
   {% if g.user.role == 'pending' %}
     <h2 class="h4">Please wait for an admin to assign you a role</h2>
   {% else %}
+  <form class="d-flex gap-2 mb-2" role="search" method="get" action="{{ url_for('explore.search') }}">
+    <input type="search" class="form-control" name="query" aria-label="Search families and samples" placeholder="Search families and samples" required>
+    <button type="submit" class="btn btn-primary">Search</button>
+  </form>
+  <p class="d-flex flex-wrap gap-2">
+    {% if g.user.role in ["admin", "contributor"] %}
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('data.ingest', tab='submit') }}">Submit a sample</a>
+    {% endif %}
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('data.ingest', tab='query') }}">Query a file</a>
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('analyze.compare') }}">Compare samples</a>
+  </p>
   <br />
   <h2 class="h3">Latest Sample Additions</h2>
   {{ minisample_table(latest_samples, empty_message="Nothing has been submitted yet. Click here to add the first sample.", empty_link=url_for("data.submit")) }}

@@ -1,0 +1,19 @@
+{# What the three compare pickers do, in a line each, and what their two options change.
+   One place, so the pickers cannot drift apart. The manual has the long form. #}
+{% macro compare_intro(method) %}
+  {% set text, anchor = {
+      "1vsN": ("Match one stored sample against every sample in the collection.", "compare-1vsn"),
+      "1vs1": ("Match two stored samples against each other.", "compare-1vs1"),
+      "cross": ("Match a group of stored samples and get a matrix of how similar each pair is.", "cross-compare"),
+  }[method] %}
+  <p class="text-muted">{{ text }} <a href="{{ url_for('help') }}#{{ anchor }}">Read more in the manual</a></p>
+{% endmacro %}
+
+{% macro matching_hint() %}
+  <p class="small text-muted">
+    Force rematch runs the job again instead of reusing an earlier one, for example after samples were added.
+    MinHash matching: Off finds PicHash (quasi-exact) matches only. Fast, Standard and Complete add fuzzy
+    MinHash matches, comparing functions that share at least 4, 2 or 1 index bands, so Complete finds the most.
+    <a href="{{ url_for('help') }}#compare-1vsn">Matching options in the manual</a>
+  </p>
+{% endmacro %}

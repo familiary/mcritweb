@@ -1,0 +1,23 @@
+{# From a result back to its job: its page, the form it was started from and a rerun, as the
+   job page offers them (`job_actions` in views/data.py). #}
+{% macro job_actions_bar(job_info, columns_help=false) %}
+  {% set actions = job_actions(job_info) %}
+  <div class="mb-3">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('data.job_by_id', job_id=job_info.job_id) }}">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i> Job overview
+    </a>
+    {% if actions.configuration_url %}
+    <a class="btn btn-outline-dark btn-sm" href="{{ actions.configuration_url }}">
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i> Modify configuration
+    </a>
+    {% endif %}
+    {% if actions.can_rerun %}
+    <button type="button" class="btn btn-outline-dark btn-sm" data-post="{{ url_for('data.rerun_job_by_id', job_id=job_info.job_id) }}">
+      <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Rerun job
+    </button>
+    {% endif %}
+    {% if columns_help %}
+    <a class="small" href="{{ url_for('help') }}#result-columns">What do these columns mean?</a>
+    {% endif %}
+  </div>
+{% endmacro %}

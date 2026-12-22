@@ -5,7 +5,7 @@ from smda.common.SmdaReport import SmdaReport
 
 from mcritweb.backend_errors import require_result, with_server_errors
 from mcritweb.db import remember_query_filename
-from mcritweb.views.authentication import visitor_required
+from mcritweb.views.authentication import format_file_size, visitor_required
 from mcritweb.views.client import get_client, get_sample_entries, remember_samples
 from mcritweb.views.cursor_pagination import CursorPagination
 from mcritweb.views.pagination import Pagination
@@ -493,7 +493,7 @@ def query():
         # that declares no length could only be measured by reading it, and browsers
         # always declare one for a form upload.
         if role_limit is not None and (request.content_length is None or request.content_length > role_limit + QUERY_FORM_ALLOWANCE):
-            flash(f'Your account may only upload files for query that are up to {role_limit} bytes in size.', category='error')
+            flash(f'Your account may only upload files for query that are up to {format_file_size(role_limit)} in size.', category='error')
             return "", 403
         f = request.files.get('file')
         if f is None:
@@ -514,7 +514,7 @@ def query():
 
         binary_content = f.read()
         if role_limit is not None and len(binary_content) > role_limit:
-            flash(f'Your account may only upload files for query that are up to {role_limit} bytes in size.', category='error')
+            flash(f'Your account may only upload files for query that are up to {format_file_size(role_limit)} in size.', category='error')
             return "", 403 # Bad Request
         if form_options == "smda":
             # the file is whatever was dropped on the page, so a body that is not a

@@ -159,6 +159,7 @@ Contributors can rename a function; the MCRIT backend records every name as a la
 The same operation is available to API tokens with the contributor role as `PUT /api/functions/<function_id>` with a `function_name` field:
 
 ![Renaming a function](images/function_rename.png "Renaming a function")
+*Compare with function* suggests the function pages you opened last; your browser keeps that list, the server does not.
 The analyze menu starts a 1vsN, 1vs1 or cross compare job for the sample, searches for all functions sharing the PicHash, or compares this function with any other stored function by its function_id:
 
 ![The analyze menu of a function](images/function_analyze_menu.png "The analyze menu of a function")
@@ -286,6 +287,7 @@ The page says so rather than offering an empty rule to copy.
 #### Result View
 
 All matching jobs have a Result View that allows to inspect the matching results.
+Its header links back to the job's page and, where the job page offers them, to *Modify configuration* and *Rerun job*.
 When not filtered, it is usually divided into these sections:
 
 ##### Job / Input Sample
@@ -315,7 +317,20 @@ Finally, the unique field gives a percentage for how many functions have been un
 The filter icons in each row can be used to filter the results to a specific family or sample (showing a 1vs1 result).
 The filters above the table can be used to limit the initial selection.
 
-#### Best Library Matches
+##### Result columns
+
+The match tables use short headers. Hovering one shows what it stands for.
+
+| Column | Meaning |
+| --- | --- |
+| FNs | Functions in the matched sample |
+| Min#, Min | MinHash (fuzzy) matches: a count in the family and function summaries, yes or no for a single function pair |
+| Pic#, Pic | PicHash (quasi-exact) matches, counted or marked in the same way |
+| Lib | How many of the matched functions also match library code, or whether this one does |
+| Direct | Share of the input sample's bytes that matched, weighted by match score; the second number leaves out functions that match libraries |
+| Frequency | The direct score, with functions that match many families counted less; the second number again leaves out libraries |
+| Uniq | Share of the input sample matched in this family only, or whether a function is matched in one family only |
+
 
 Similar to the family view but limited to families and samples that have the library flag.
 
