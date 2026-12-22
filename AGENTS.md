@@ -39,12 +39,12 @@ This repository owns **no analysis data of its own**. Families, samples, functio
 Requires **Python 3.12 or newer** (`pyproject.toml` sets `requires-python = ">=3.12"`) - inherited from mcrit, which has declared it since v1.10.0 (v1.5.0 to v1.9.x declared 3.11); the reference deployment (`docker-mcrit`) runs **Python 3.12**. Target 3.12 for anything new.
 
 ```bash
-make init   # pip install -e ".[dev]": the package, plus pytest/pytest-cov/ruff at the versions CI pins
+make init   # pip install -e ".[dev]": the package, plus pytest/pytest-cov/pytest-xdist/ruff at the versions CI pins
 ```
 
-`pytest`, `pytest-cov` and `ruff` are not runtime dependencies, so they are not in
-`requirements.txt`; `mcrit` declares the first two under its `dev` extra, so they do
-not arrive with it either.
+`pytest`, `pytest-cov`, `pytest-xdist` and `ruff` are not runtime dependencies, so they
+are not in `requirements.txt`; `mcrit` declares the first two under its `dev` extra, so
+they do not arrive with it either.
 
 A running MCRIT backend (server + worker + MongoDB) is required for essentially every page beyond login/register. Without it, `mcrit_server_required` flashes an error and redirects to the index.
 
@@ -54,7 +54,7 @@ A running MCRIT backend (server + worker + MongoDB) is required for essentially 
 source ./flask_env.sh     # sets FLASK_APP=mcritweb, FLASK_DEBUG=1
 flask init-db             # once, before first use — creates instance/mcritweb.sqlite
 flask run                 # http://127.0.0.1:5000/
-python -m pytest          # the offline suite, no backend needed
+python -m pytest -n auto  # the offline suite on every core, no backend needed
 ruff check .              # config in pyproject.toml [tool.ruff]; CI runs exactly this
 ```
 
@@ -132,7 +132,7 @@ Adding a **table column setting** additionally means updating `UserColumnSetting
 
 ## Testing
 
-`python -m pytest` runs the suite with **no backend and no network** — pagination, user filters, the app-factory fixtures in `tests/conftest.py`, and `testMigrations.py`, which upgrades databases built in historical schemas (transcribed from release tags, not read from git — a CI checkout has no tags). `[tool.pytest.ini_options]` in `pyproject.toml` maps the existing `test*.py` naming; keep it rather than renaming to `test_foo.py`. `make test` and `make lint` run exactly what CI runs (`python3 -m pytest`, `python3 -m ruff check .`) — they used to call `nose` and a `.pylintrc` that has never existed in this repository, fixed in v1.4.7.
+`python -m pytest` runs the suite with **no backend and no network** — pagination, user filters, the app-factory fixtures in `tests/conftest.py`, and `testMigrations.py`, which upgrades databases built in historical schemas (transcribed from release tags, not read from git — a CI checkout has no tags). `[tool.pytest.ini_options]` in `pyproject.toml` maps the existing `test*.py` naming; keep it rather than renaming to `test_foo.py`. `make test` and `make lint` run exactly what CI runs (`python3 -m pytest -n auto`, `python3 -m ruff check .`) — they used to call `nose` and a `.pylintrc` that has never existed in this repository, fixed in v1.4.7.
 
 Three backends are available to tests, all offline. `fake_mcrit` is strict — an unknown method raises `NotImplementedError` naming itself, so gaps surface as actionable failures. `recording_mcrit` never raises, for asking "did this request write anything". `corpus_mcrit` serves real captured reports from `tests/fixtures/` and is what makes result pages renderable; see the README there.
 
@@ -148,6 +148,14 @@ a lint beside it in `testResultPages.py` as well. The pages run under the
 Content-Security-Policy, which refuses `eval`, so a `wait_for_function` predicate is
 written as a function, `"() => ..."`: Playwright evaluates a bare expression with `eval`
 each time it polls, and the wait fails with an EvalError once it has to poll at all.
+
+**The suite has a time budget**, the `timeout-minutes` of the unit test job. It is there because
+every test is paid for on every push, three times over. CI prints the 20 slowest tests; look
+whether yours is among them. What keeps a test cheap: take users from `make_user` or `as_role`
+rather than hashing a password (scrypt takes 0.1 s, on purpose), check several things about a
+page in the test that has already rendered it, and parametrize over the cases that can fail
+differently rather than over all there are. When the job runs into its limit, make the slowest
+tests faster; do not raise the limit.
 
 **Adding a route means adding a row to `tests/routePolicy.py`** — who may call it, and whether it writes. `testRoutePolicy.py` fails on any endpoint in the url_map without one. That table is the record of the current access policy; change a value only together with the code, so it keeps describing reality. Two sets in it, `IN_VIEW_GUARD` and `KNOWN_INERT_DECORATORS`, are ratchets: both are empty today, and both may only shrink. An entry appearing in either is a regression, not a note.
 

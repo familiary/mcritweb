@@ -45,8 +45,9 @@ jobs:
   unit:
     name: Unit tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    # the suite takes 12 minutes on a usual runner and up to 20 on a slow one
-    timeout-minutes: 30
+    # a budget, not a formality: a suite that runs into it gets faster tests, not more minutes.
+    # See "Testing" in AGENTS.md
+    timeout-minutes: 12
 
     strategy:
       fail-fast: false
@@ -75,4 +76,4 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Run unit tests
-        run: python -m pytest
+        run: python -m pytest -n auto --durations=20

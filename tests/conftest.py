@@ -5,9 +5,11 @@ a fake MCRIT backend substituted through the MCRIT_CLIENT_FACTORY config key, so
 test needs a running mcrit-server. See issue #88.
 """
 
+import functools
 import threading
 
 import pytest
+from jinja2 import BytecodeCache
 from mcrit.storage.SampleEntry import SampleEntry
 from werkzeug.security import generate_password_hash
 
@@ -316,6 +318,34 @@ def corpus_mcrit():
     return CorpusMcritClient()
 
 
+class CompiledTemplates(BytecodeCache):
+    """Keeps compiled templates in memory for all apps of a test process.
+
+    Every test gets an app of its own, and each app would compile the same templates
+    again. Jinja drops an entry by itself when the template's source has changed.
+    """
+
+    def __init__(self):
+        self.compiled = {}
+
+    def load_bytecode(self, bucket):
+        if bucket.key in self.compiled:
+            bucket.bytecode_from_string(self.compiled[bucket.key])
+
+    def dump_bytecode(self, bucket):
+        self.compiled[bucket.key] = bucket.bytecode_to_string()
+
+
+COMPILED_TEMPLATES = CompiledTemplates()
+
+
+@functools.cache
+def password_hash():
+    """The hash of the password `make_user` gives everyone. It is a real one, so a login
+    behaves as usual, but scrypt is slow on purpose and most tests never log in with it."""
+    return generate_password_hash("password")
+
+
 @pytest.fixture
 def app(tmp_path, fake_mcrit):
     """A configured app on a throwaway database, wired to the fake backend."""
@@ -342,6 +372,7 @@ def app(tmp_path, fake_mcrit):
         },
         instance_path=str(instance_path),
     )
+    application.jinja_env.bytecode_cache = COMPILED_TEMPLATES
 
     with application.app_context():
         init_db()
@@ -371,7 +402,7 @@ def make_user(app):
         with app.app_context():
             user_info = UserInfo()
             user_info.username = username
-            user_info.password = generate_password_hash("password")
+            user_info.password = password_hash()
             user_info.role = role
             user_info.apitoken = f"apitoken-{role}"
             user_info.saveToDb()
