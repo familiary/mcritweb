@@ -207,6 +207,11 @@ For further options, you can
 In case you only want to compare two samples with each other, this is the option to choose.
 This usually delivers immediate results as the matching candidate are limited to only functions found in these samples.
 
+Above the matched function pairs, the result counts how many are identical (same PicHash) and how many changed (MinHash score below 100).
+"Show the functions only in A or only in B" adds a table for each side with the functions that have no counterpart in the other sample at the thresholds of the job; MCRIT only scores the candidates its banding finds, so a similar function can be missed.
+Functions marked "not compared" are too small to be matched or have no hash, so they may exist on both sides.
+The filters of the result page do not change the counts or these two lists, and a queried or deleted sample has no list.
+
 #### Cross-Compare
 
 When wanting to compare a group of samples among each others, use Cross-Compare.

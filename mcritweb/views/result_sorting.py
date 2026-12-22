@@ -104,3 +104,16 @@ def sorted_page(pagination, sort_keys, matching_result, all_rows, page_rows):
         return page_rows()
     rows = sorted(all_rows(), key=lambda row: sort_key(row, matching_result), reverse=not pagination.is_ascending)
     return rows[pagination.start_index:pagination.start_index + pagination.limit]
+
+
+#: The "Only in A" and "Only in B" tables of the 1-vs-1 page - rows are the dicts of
+#: `compare_vs_functions.unmatched_rows`.
+UNMATCHED_FUNCTION_SORT_KEYS = {
+    "function_id": lambda row, result: row["function_id"],
+    "offset": lambda row, result: row["offset"],
+    "function_name": lambda row, result: _text(row["function_name"]),
+    "num_instructions": lambda row, result: row["num_instructions"],
+    "num_blocks": lambda row, result: row["num_blocks"],
+    "num_bytes": lambda row, result: row["num_bytes"],
+    "is_comparable": lambda row, result: row["is_comparable"],
+}

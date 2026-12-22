@@ -16,6 +16,9 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- The 1 vs 1 result page counts the identical and the changed function pairs, and on request lists
+  the functions only in A or only in B, sortable and paged. Both come from the whole result, whatever
+  the page is filtered to, and functions too small to be compared are marked as such (#451).
 - Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
   account, a table of what its role may do here, the jobs and the sample submissions the backend
   recorded under the username, the query uploads this instance kept for the account (an admin sees

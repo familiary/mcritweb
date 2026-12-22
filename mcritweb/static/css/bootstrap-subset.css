@@ -566,6 +566,7 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 .text-end{text-align:right!important}
 .text-center{text-align:center!important}
 .text-decoration-underline{text-decoration:underline!important}
+.text-break{word-wrap:break-word!important;word-break:break-word!important}
 .text-primary{color:#0d6efd!important}
 .text-warning{color:#ffc107!important}
 .text-danger{color:#dc3545!important}

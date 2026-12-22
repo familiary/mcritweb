@@ -1,0 +1,71 @@
+{# The half of a 1-vs-1 comparison the match table leaves out (issue #451), included by
+   result_compare_vs.html with `one_sided` from views/compare_vs_functions.py. #}
+{% from 'table/links.html' import format_offset, format_function_id %}
+{% from 'table/match_row.html' import header_cell %}
+{% from 'table/pagination_widget.html' import pagination_widget, set_pagination_params %}
+
+<h2 class="h3" id="unmatched">Differences</h2>
+<p>
+  Matched function pairs:
+  <strong>{{ one_sided.counts.identical }}</strong> identical (same PicHash),
+  <strong>{{ one_sided.counts.changed }}</strong> changed (MinHash score below 100){% if one_sided.counts.same_minhash %},
+  <strong>{{ one_sided.counts.same_minhash }}</strong> with a MinHash score of 100 but no shared PicHash{% endif %}.
+</p>
+{% if one_sided.architectures_differ %}
+  <div class="alert alert-warning">The two samples are of different architectures. MCRIT does not match across architectures.</div>
+{% endif %}
+{% if one_sided.sides is none %}
+  <p><a href="{{ one_sided.show_url }}">Show the functions only in A or only in B</a></p>
+{% else %}
+  <p>
+    These functions have no counterpart in the other sample at the thresholds of this job:
+    {% if one_sided.settings.band_matches_required > 0 %}
+      no MinHash score of {{ one_sided.settings.minhash_threshold }} or more, and no shared PicHash (compared from {{ one_sided.settings.pichash_size }} instructions).
+      MCRIT only scores the candidates its banding finds, so a similar function can be missed.
+    {% else %}
+      no shared PicHash (compared from {{ one_sided.settings.pichash_size }} instructions). MinHash matching was off for this job.
+    {% endif %}
+    {% if not one_sided.settings.is_recorded %}This result does not record its settings, so these are partly assumed.{% endif %}
+    Functions marked "not compared" are too small to be matched or have no hash, so they may well exist on both sides.
+    The filters of the match table do not apply here.
+  </p>
+  {% for label, sample, side in one_sided.sides %}
+    <h3 class="h4" id="only-{{ label|lower }}">Only in {{ label }} <small class="text-muted">sample {{ sample.sample_id }}</small></h3>
+    {% if side.reason %}
+      <p class="text-muted">{{ side.reason }}</p>
+    {% else %}
+      {% set page = side.pagination %}
+      <p>{{ page.max_value }} of {{ side.num_functions }} functions, {{ side.num_not_comparable }} of them not compared{% if page.max_value %}, showing: {{ 1 + page.start_index }} - {{ page.end_index }}{% endif %}</p>
+      {% if page.max_value %}
+        {{ set_pagination_params(page, _anchor="only-" ~ label|lower) }}
+        <table class="table table-hover">
+          <thead class="table-light">
+            <tr>
+              {% call header_cell(page, "function_id") %}Function{% endcall %}
+              {% call header_cell(page, "offset", align="right") %}Offset{% endcall %}
+              {% call header_cell(page, "function_name") %}Name{% endcall %}
+              {% call header_cell(page, "num_instructions", align="right") %}Instructions{% endcall %}
+              {% call header_cell(page, "num_blocks", align="right") %}Blocks{% endcall %}
+              {% call header_cell(page, "num_bytes", align="right") %}Bytes{% endcall %}
+              {% call header_cell(page, "is_comparable") %}Status{% endcall %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in side.rows %}
+              <tr>
+                <td>{{ format_function_id(row.function_id) }}</td>
+                <td style="text-align: right;">{{ format_offset(row.offset) }}</td>
+                <td class="text-break">{{ row.function_name or "-" }}</td>
+                <td style="text-align: right;">{{ row.num_instructions }}</td>
+                <td style="text-align: right;">{{ row.num_blocks }}</td>
+                <td style="text-align: right;">{{ row.num_bytes|int }}</td>
+                <td>{% if row.is_comparable %}no counterpart{% else %}<span class="text-muted">not compared</span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {{ pagination_widget(page, _anchor="only-" ~ label|lower) }}
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+{% endif %}
