@@ -1,5 +1,6 @@
 import datetime
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -414,6 +415,8 @@ def delete_user(user_id):
         if reason is None:
             database.execute("DELETE FROM user_filters WHERE user_id = ?;", (user_id,))
             database.execute("DELETE FROM user_column_settings WHERE user_id = ?;", (user_id,))
+            database.execute("DELETE FROM passkey WHERE user_id = ?;", (user_id,))
+            database.execute("DELETE FROM webauthn_challenge WHERE user_id = ?;", (user_id,))
             database.execute("DELETE FROM user WHERE id = ?;", (user_id,))
         return reason
     return _under_write_lock(delete)
@@ -917,6 +920,10 @@ def init_db():
         db.executescript(f.read().decode('utf8'))
     with current_app.open_resource('sql' + os.sep + 'create_table_query_upload.sql') as f:
         db.executescript(f.read().decode('utf8'))
+    with current_app.open_resource('sql' + os.sep + 'create_table_passkey.sql') as f:
+        db.executescript(f.read().decode('utf8'))
+    with current_app.open_resource('sql' + os.sep + 'create_table_webauthn_challenge.sql') as f:
+        db.executescript(f.read().decode('utf8'))
 
 @click.command('init-db')
 @with_appcontext
@@ -1070,6 +1077,27 @@ def migrate(app_context):
             with app_context.open_resource('sql' + os.sep + 'create_table_query_upload.sql') as f:
                 db.executescript(f.read().decode('utf8'))
             print("EXECUTED MIGRATION: CREATED TABLE QUERY_UPLOAD")
+        # since users can sign in with a passkey (#391), ensure the table exists
+        try:
+            db.execute('SELECT * FROM passkey').fetchone()
+        except sqlite3.OperationalError:
+            with app_context.open_resource('sql' + os.sep + 'create_table_passkey.sql') as f:
+                db.executescript(f.read().decode('utf8'))
+            print("EXECUTED MIGRATION: CREATED TABLE PASSKEY")
+        # and for the challenges a passkey answer is checked against, kept here rather than
+        # only in the session cookie, so that a copy of the cookie cannot answer one twice
+        try:
+            db.execute('SELECT * FROM webauthn_challenge').fetchone()
+        except sqlite3.OperationalError:
+            with app_context.open_resource('sql' + os.sep + 'create_table_webauthn_challenge.sql') as f:
+                db.executescript(f.read().decode('utf8'))
+            print("EXECUTED MIGRATION: CREATED TABLE WEBAUTHN_CHALLENGE")
+        try:
+            db.execute('SELECT remote_addr FROM webauthn_challenge').fetchone()
+        except sqlite3.OperationalError:
+            db.execute('ALTER TABLE webauthn_challenge ADD COLUMN remote_addr TEXT NULL')
+            db.execute('CREATE INDEX IF NOT EXISTS idx_webauthn_challenge_address ON webauthn_challenge (remote_addr)')
+            print("EXECUTED MIGRATION: ADDED REMOTE_ADDR TO WEBAUTHN_CHALLENGE")
         # since the profile lists a user's query uploads, each upload records who made it
         query_upload_columns = [column[0] for column in db.execute('SELECT * FROM query_upload').description]
         if "user_id" not in query_upload_columns:
@@ -1301,3 +1329,129 @@ def get_query_filename(job_id):
     cursor = db.cursor()
     record = cursor.execute("SELECT filename FROM query_upload WHERE job_id = ?;", (str(job_id),)).fetchone()
     return record["filename"] if record is not None else None
+
+
+#: A passkey's name is its owner's label for it on the settings page, nothing more.
+MAX_PASSKEY_NAME_LENGTH = 64
+
+#: What a passkey added or renamed without a name is called.
+DEFAULT_PASSKEY_NAME = "Passkey"
+
+
+def passkey_name(name):
+    """A name as typed, reduced to what the settings page shows: printable, trimmed and capped."""
+    if not isinstance(name, str):
+        name = ""
+    name = "".join(character for character in name if character.isprintable()).strip()[:MAX_PASSKEY_NAME_LENGTH]
+    return name or DEFAULT_PASSKEY_NAME
+
+
+#: The most passkeys one account can have.
+MAX_PASSKEYS = 20
+
+
+def count_passkeys(user_id):
+    return get_db().execute("SELECT COUNT(*) FROM passkey WHERE user_id = ?;", (user_id,)).fetchone()[0]
+
+
+def add_passkey(user_id, credential_id, public_key, sign_count, name, transports=()):
+    """Store a verified passkey for `user_id`, with the transports the browser reported it
+    on, and return True; or False if the account has MAX_PASSKEYS already, counted under the
+    write lock so that two at once cannot both slip under it. Raises sqlite3.IntegrityError
+    if the credential is stored already, for this account or another."""
+    def add(database):
+        if database.execute("SELECT COUNT(*) FROM passkey WHERE user_id = ?;", (user_id,)).fetchone()[0] >= MAX_PASSKEYS:
+            return False
+        database.execute(
+            "INSERT INTO passkey (user_id, credential_id, public_key, sign_count, name, added, transports) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?);",
+            (user_id, credential_id, public_key, sign_count, passkey_name(name), format_timestamp(utc_now()),
+             json.dumps(list(transports))),
+        )
+        return True
+    return _under_write_lock(add)
+
+
+def get_passkeys(user_id):
+    """The account's passkeys, oldest first, as dicts with `id`, `credential_id`, `name`,
+    `added` (a datetime) and `transports` (a list)."""
+    records = get_db().execute(
+        "SELECT id, credential_id, name, added, transports FROM passkey WHERE user_id = ? ORDER BY id;",
+        (user_id,)).fetchall()
+    return [{"id": record["id"], "credential_id": record["credential_id"], "name": record["name"],
+             "added": parse_timestamp(record["added"]), "transports": json.loads(record["transports"] or "[]")}
+            for record in records]
+
+
+def get_passkey_by_credential_id(credential_id):
+    """The stored row for a credential id, whoever owns it, or None."""
+    return get_db().execute("SELECT * FROM passkey WHERE credential_id = ?;", (credential_id,)).fetchone()
+
+
+def update_passkey_sign_count(passkey_id, sign_count):
+    db = get_db()
+    db.execute("UPDATE passkey SET sign_count = ? WHERE id = ?;", (sign_count, passkey_id))
+    db.commit()
+
+
+def rename_passkey(user_id, passkey_id, name):
+    """Rename one of `user_id`'s passkeys. False if the account has no passkey by that id."""
+    db = get_db()
+    cursor = db.execute("UPDATE passkey SET name = ? WHERE id = ? AND user_id = ?;",
+                        (passkey_name(name), passkey_id, user_id))
+    db.commit()
+    return cursor.rowcount == 1
+
+
+def remove_passkey(user_id, passkey_id):
+    """Remove one of `user_id`'s passkeys. False if the account has no passkey by that id."""
+    db = get_db()
+    cursor = db.execute("DELETE FROM passkey WHERE id = ? AND user_id = ?;", (passkey_id, user_id))
+    db.commit()
+    return cursor.rowcount == 1
+
+
+#: The most unanswered passkey challenges kept for one address, and for all of them: the
+#: sign-in options are public, and every request for them writes a row, so these bound
+#: what a flood of requests - with a copied session cookie or none - can make the table
+#: hold. Beyond either, the oldest go first.
+CHALLENGES_PER_ADDRESS = 20
+CHALLENGES_IN_ALL = 10000
+
+
+def add_webauthn_challenge(challenge, purpose, user_id, remote_addr, expires_at, now):
+    """Keep a passkey challenge, handed to `remote_addr`, until `expires_at` (Unix seconds).
+    Prunes the ones that expired before `now`, then the oldest beyond
+    CHALLENGES_PER_ADDRESS for this address and beyond CHALLENGES_IN_ALL in all - oldest by
+    rowid, which SQLite hands out above every row present, so in the order they were added."""
+    def add(database):
+        database.execute("DELETE FROM webauthn_challenge WHERE expires_at < ?;", (now,))
+        database.execute(
+            "INSERT INTO webauthn_challenge (challenge, purpose, user_id, expires_at, remote_addr) VALUES (?, ?, ?, ?, ?);",
+            (challenge, purpose, user_id, expires_at, remote_addr))
+        database.execute(
+            "DELETE FROM webauthn_challenge WHERE rowid IN (SELECT rowid FROM webauthn_challenge WHERE remote_addr IS ? "
+            "ORDER BY rowid DESC LIMIT -1 OFFSET ?);", (remote_addr, CHALLENGES_PER_ADDRESS))
+        database.execute(
+            "DELETE FROM webauthn_challenge WHERE rowid IN (SELECT rowid FROM webauthn_challenge "
+            "ORDER BY rowid DESC LIMIT -1 OFFSET ?);", (CHALLENGES_IN_ALL,))
+    _under_write_lock(add)
+
+
+def take_webauthn_challenge(challenge, purpose, user_id, now):
+    """Delete a challenge kept for `purpose` and `user_id` (None for no account) that has not
+    expired by `now`, and say whether there was one. A single DELETE, so of two requests
+    answering the same challenge at once only one gets True."""
+    db = get_db()
+    cursor = db.execute(
+        "DELETE FROM webauthn_challenge WHERE challenge = ? AND purpose = ? AND user_id IS ? AND expires_at >= ?;",
+        (challenge, purpose, user_id, now))
+    db.commit()
+    return cursor.rowcount == 1
+
+
+def drop_webauthn_challenges(challenges):
+    """Forget challenges no answer will be taken for any more."""
+    db = get_db()
+    db.executemany("DELETE FROM webauthn_challenge WHERE challenge = ?;", [(challenge,) for challenge in challenges])
+    db.commit()

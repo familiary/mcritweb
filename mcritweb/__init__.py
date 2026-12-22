@@ -1,7 +1,10 @@
 import datetime
+import ipaddress
 import mimetypes
 import os
+import re
 import secrets
+from urllib.parse import urlsplit
 
 from flask import Flask, g, redirect, render_template, request, send_from_directory, url_for
 
@@ -82,6 +85,63 @@ def _trusted_proxy_count(configured, logger):
     return value
 
 
+def _passkey_origin(configured, logger):
+    """Validate PASSKEY_ORIGIN, the origin browsers reach this instance at, or None -
+    passkeys off - if a browser would not offer passkeys there.
+
+    A browser offers passkeys only to a page served over HTTPS, or from localhost, and
+    only for a domain name: the relying party id is the origin's host, and an IP address
+    cannot be one. The value is checked against every passkey response, so it has to be
+    exactly scheme, host and, if not the default, port - `https://mcrit.example.org`; a
+    default port written out (`:443`) is dropped, as the browser drops it from the origin.
+    The host has to be written as the browser's address bar has it, in ASCII (punycode for
+    an international name), with no trailing dot, and not as one of the numeric forms a
+    browser also reads as an IP address, such as `2130706433` for 127.0.0.1.
+    """
+    if configured in (None, ""):
+        return None
+    try:
+        parts = urlsplit(configured.strip().rstrip("/")) if isinstance(configured, str) else None
+        host = parts.hostname if parts else None
+        port = parts.port if parts else None
+    except ValueError:
+        parts = host = port = None
+    problem = None
+    if not host or parts.path or parts.query or parts.fragment or parts.username or parts.password:
+        problem = "is not an origin, like https://mcrit.example.org"
+    elif not (parts.scheme == "https" or (parts.scheme == "http" and host == "localhost")):
+        problem = "is not served over HTTPS"
+    elif _is_ip_address(host):
+        problem = "names an IP address rather than a domain name"
+    elif not _DOMAIN_NAME.fullmatch(host):
+        problem = "does not name its host as a domain name, like mcrit.example.org"
+    if problem:
+        logger.warning("PASSKEY_ORIGIN=%r %s; passkeys are switched off", configured, problem)
+        return None
+    if port == _DEFAULT_PORTS[parts.scheme]:
+        port = None
+    return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
+
+
+#: A domain name as an origin carries it: ASCII labels of letters, digits and hyphens, none
+#: empty, so no trailing dot.
+_DOMAIN_NAME = re.compile(r"(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*")
+
+_DEFAULT_PORTS = {"https": 443, "http": 80}
+
+
+def _is_ip_address(host):
+    """True for an IP address in any form a browser reads as one: the dotted quad and IPv6,
+    and the shorthands, decimal, octal and hexadecimal (`127.1`, `2130706433`, `0x7f.1`),
+    which all end in a label that is a number - which no domain name does."""
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return True
+    except ValueError:
+        pass
+    return re.fullmatch(r"(0x[0-9a-f]*|[0-9]+)", host.rsplit(".", 1)[-1]) is not None
+
+
 #: What RESULT_CACHE_MAX_BYTES and RESULT_CACHE_MAX_FILES fall back to when the
 #: configured value is not a bound.
 RESULT_CACHE_DEFAULTS = {'RESULT_CACHE_MAX_BYTES': 1024 * 2**20, 'RESULT_CACHE_MAX_FILES': 1000}
@@ -130,7 +190,7 @@ def create_app(test_config=None, instance_path=None):
     from .search_highlighting import get_highlight_terms, split_search_matches
     from .secret_key import INSECURE_DEFAULT, load_or_create_secret_key
     from .theme import theme_context
-    from .views import administration, analyze, api, authentication, data, explore
+    from .views import administration, analyze, api, authentication, data, explore, passkeys
     from .views.client import get_client, get_family_entries, get_sample_entries, remember_samples
     from .views.matching_statistics import matching_statistics
     from .views.params import get_minhash_matching_label
@@ -225,6 +285,12 @@ def create_app(test_config=None, instance_path=None):
         # reverse proxy that sends HSTS itself (docker-mcrit's NGINX does, with `preload`)
         # set this to None, so the header is sent once.
         STRICT_TRANSPORT_SECURITY='max-age=31536000; includeSubDomains',
+        # The origin browsers reach this instance at, e.g. 'https://mcrit.example.org',
+        # which passkey sign-in (#391) checks every response against and takes its
+        # relying party id from. None leaves passkeys off and their buttons hidden. Only
+        # HTTPS and a domain name are accepted, as only those get a browser to offer
+        # passkeys at all; see _passkey_origin.
+        PASSKEY_ORIGIN=None,
     )
 
     if test_config is None:
@@ -244,6 +310,7 @@ def create_app(test_config=None, instance_path=None):
     # every cache write - see _result_cache_bound
     for name in RESULT_CACHE_DEFAULTS:
         app.config[name] = _result_cache_bound(name, app.config.get(name), app.logger)
+    app.config['PASSKEY_ORIGIN'] = _passkey_origin(app.config.get('PASSKEY_ORIGIN'), app.logger)
 
     # Behind a reverse proxy - and the recommended deployment, docker-mcrit, terminates
     # TLS in NGINX in front of this app - the only peer the WSGI server ever sees is the
@@ -348,6 +415,10 @@ def create_app(test_config=None, instance_path=None):
     # a token looked for in the form would have the whole upload parsed before
     # analyze.query could refuse one over the caller's cap. See mcritweb/csrf.py.
     csrf.header_only(analyze.query)
+    # passkeys.js sends its token as a header, and a body is refused over its size before
+    # these read it; a token looked for in the form would parse the body first
+    for view in (passkeys.registration_options, passkeys.register, passkeys.sign_in_options, passkeys.sign_in):
+        csrf.header_only(view)
 
     db.init_app(app)
     db.migrate(app)
@@ -357,6 +428,7 @@ def create_app(test_config=None, instance_path=None):
     app.register_blueprint(administration.bp)
     app.register_blueprint(data.bp)
     app.register_blueprint(api.bp)
+    app.register_blueprint(passkeys.bp)
     # a failed backend call answers with a page saying so, not a stack trace (#43)
     backend_errors.register(app)
     app.config['MCRITWEB_VERSION'] = get_mcritweb_version()
@@ -480,6 +552,9 @@ def create_app(test_config=None, instance_path=None):
     @app.context_processor
     def colour_theme():
         return theme_context(getattr(g, "theme", db.NEW_THEME))
+
+    # whether the login page shows the passkey button (#391): the setting, and multi-user mode
+    app.add_template_global(authentication.passkeys_on)
 
     @app.template_global()
     def join_hint_strings(list_of_strings):

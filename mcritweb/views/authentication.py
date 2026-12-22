@@ -196,6 +196,13 @@ def set_operation_mode():
         g.operation_mode = db.get_server_info().operation_mode
 
 
+def passkeys_on():
+    """Whether this instance offers passkeys (views/passkeys.py, #391): PASSKEY_ORIGIN names
+    where browsers reach it, and it is multi-user with its first account registered. The
+    pages show no passkey controls and the routes answer 404 otherwise."""
+    return bool(current_app.config.get('PASSKEY_ORIGIN')) and not g.first_user and g.get('operation_mode') == 'multi'
+
+
 def multi_user(view):
     @functools.wraps(view)
     def wrapped_view(**kwargs):
@@ -335,19 +342,30 @@ def login():
         elif not check_password_hash(user_info.password, password):
             error = LOGIN_FAILED
         if error is None:
-            session.clear()
-            session['user_id'] = user_info.user_id
-            user_info.last_login = utc_now()
             verified_password = user_info.password
             rehashed = _rehash_if_stale(user_info, password)
             # after the rehash, which puts a new hash for the same password in user_info
-            session[PASSWORD_MARK] = password_mark(user_info)
-            user_info.saveLogin(verified_password=verified_password if rehashed else None)
-            db.clear_login_failures(request.remote_addr, username)
+            start_session(user_info, verified_password=verified_password if rehashed else None)
             return redirect(url_for('index'))
         db.record_failed_login(request.remote_addr, username)
         flash(error, category='error')
     return render_template('login.html')
+
+
+def start_session(user_info, verified_password=None):
+    """Sign this browser in to `user_info`'s account: what a password login and a passkey
+    sign-in (views/passkeys.py) both end with, so that the session they leave behind is the
+    same one, carrying the mark load_logged_in_user checks.
+
+    `verified_password` is the stored hash login() checked, when it rehashed the password,
+    for saveLogin.
+    """
+    session.clear()
+    session['user_id'] = user_info.user_id
+    user_info.last_login = utc_now()
+    session[PASSWORD_MARK] = password_mark(user_info)
+    user_info.saveLogin(verified_password=verified_password)
+    db.clear_login_failures(request.remote_addr, user_info.username)
 
 
 #: The session key holding `password_mark()` of the account as the session logged in.
@@ -614,6 +632,8 @@ def _render_settings(new_management_token=None):
         last_login_relative=format_relative_time(user_info.last_login) if has_login else None,
         account_kept=db.why_account_kept(user_info.user_id),
         new_management_token=new_management_token,
+        # the Passkeys tab is there only where passkeys are switched on
+        passkeys=db.get_passkeys(user_id) if passkeys_on() else None,
     )
 
 

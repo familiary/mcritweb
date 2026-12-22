@@ -93,6 +93,18 @@ A browser that has seen the header refuses plain HTTP for the host until its `ma
 
 The session cookie is named `__Host-session`, which a browser accepts only from the host itself, over HTTPS, for the whole site. It falls back to `session` when the cookie cannot meet those terms: with `SESSION_COOKIE_SECURE = False` for plain HTTP, with a `SESSION_COOKIE_DOMAIN`, or with a `SESSION_COOKIE_PATH` or `APPLICATION_ROOT` other than `/`. `SESSION_COOKIE_NAME` in `instance/config.py` overrides either.
 
+### Passkeys
+
+Users can sign in with a passkey as well as with their password. A browser offers passkeys only to a site served over HTTPS (or from `localhost`) and only on a domain name, never on an IP address, so the option is off until MCRITweb is told the address its users reach it at, in `instance/config.py`:
+
+```python
+PASSKEY_ORIGIN = "https://mcrit.example.org"
+```
+
+It is the scheme, the host and, if it is not the default, the port, exactly as in the browser's address bar, with no path. Every passkey response is checked against it, and its host is the relying party id the passkeys are bound to: a browser refuses a passkey whose relying party id is not the host it is on, and changing the setting later leaves the passkeys added under the old one unable to sign in. Behind a reverse proxy, name the address users type, not the one the proxy forwards to; MCRITweb takes the origin from this setting only, never from the request or an `X-Forwarded-Host` header, so a proxy changes nothing else. A value that is not an HTTPS origin on a domain name is refused, logged, and leaves passkeys off. While it is unset, and in single-user mode, the login page shows no passkey button, the settings page no Passkeys tab, and the passkey routes answer 404. Passkeys come in addition to the password: every account keeps one, and a passkey sign-in counts against the same login throttle. A password change ends passkey sign-ins too but keeps the passkeys, and says how many the account has, so that one added by whoever knew the old password can be removed. An account can have up to 20.
+
+A passkey can also live on a phone. The browser then shows a QR code, the phone scans it and confirms over Bluetooth, so the computer needs Bluetooth switched on for that; MCRITweb draws no QR code itself. Where the browser can, the login page also offers passkeys in the username field's autofill. The login page and the Passkeys tab each have a "Use a phone (QR code)" button that goes straight to it, shown unless the browser says it cannot reach a phone.
+
 ### Backend timeout
 
 Every call MCRITweb makes to the MCRIT backend is bounded by `MCRIT_CLIENT_TIMEOUT`, a `(connect, read)` pair in seconds that defaults to `(10, 280)`. Without it a backend that is down or hung held a gunicorn request thread indefinitely, since gunicorn's own timeout does not reclaim a thread under the `gthread` worker. The read bound sits under the 300 s that docker-mcrit's NGINX waits, so a slow backend ends in MCRITweb's error page rather than a proxy 504. Raise both together if long synchronous calls - a whole-corpus import or export - need more, or set the read to `None` in `instance/config.py` to wait indefinitely. It takes effect with an MCRIT release whose `McritClient` supports a timeout; an older one ignores it.

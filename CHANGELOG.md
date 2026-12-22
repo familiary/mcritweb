@@ -52,6 +52,20 @@ rather than reconstructing it from the commit log at release time.
   delete, `POST jobs/delete-selection` included, are logged with the account. See `docs/api.md`.
   **Upgrading:** the `user` table gains two columns for the management token, added on first start;
   scripts calling `admin/*` or `respawn` with an admin's regular token get 403 until they use one.
+- Signing in with a passkey (#391). A "Passkeys" tab under Settings adds one, after the current
+  password, and renames or removes them; the login page offers "Sign in with a passkey" where the
+  browser supports it, and in the username field's autofill where the browser offers that. A passkey
+  on a phone signs in from any computer through the QR code the browser shows ("Use a phone (QR
+  code)"; Bluetooth on). A passkey is another way in, not instead of the password: every account
+  keeps its password, and a passkey sign-in ends as a password login does, so the login throttle,
+  "sign out everywhere" and a password change end its sessions too; a password change keeps the
+  passkeys, up to 20 per account, and says how many there are. Browsers offer passkeys only over
+  HTTPS and on a domain name, so they are off until `PASSKEY_ORIGIN` names the address users reach
+  the instance at, such as `PASSKEY_ORIGIN = "https://mcrit.example.org"` in `instance/config.py`,
+  and they stay off in single-user mode.
+  **Upgrading:** a new dependency, `webauthn`, so run `pip install -r requirements.txt`; the
+  database gains `passkey` and `webauthn_challenge` tables on first start, through an idempotent
+  migration.
 
 ### Changed
 

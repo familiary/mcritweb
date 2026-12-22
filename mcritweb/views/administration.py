@@ -1,6 +1,7 @@
 import json
 
 from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
+from markupsafe import Markup
 from werkzeug.security import check_password_hash
 
 from mcritweb import db
@@ -16,6 +17,7 @@ from mcritweb.views.authentication import (
     admin_required,
     login_required,
     multi_user,
+    passkeys_on,
     visitor_required,
 )
 from mcritweb.views.client import backend_version, get_client
@@ -74,6 +76,13 @@ def change_password():
         error_msg = str(error)
     if error_msg is None:
         flash('Password successfully changed. Your API token was replaced too; anything using the old one has to be updated.', category='success')
+        # the passkeys stay, being the account's other way in: a password changed because it
+        # leaked leaves any passkey added with it, so say they are there
+        passkey_count = db.count_passkeys(user_info.user_id) if passkeys_on() else 0
+        if passkey_count:
+            flash(Markup('{} can still sign in to this account. <a href="{}">Review them under Passkeys</a>.').format(
+                '1 passkey' if passkey_count == 1 else f'{passkey_count} passkeys',
+                url_for('authentication.settings', _anchor='passkeys')), category='warning')
         return redirect(url_for('index'))
     flash(error_msg, category='error')
     return redirect(url_for('authentication.settings'))

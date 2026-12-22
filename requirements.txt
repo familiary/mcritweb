@@ -13,3 +13,4 @@ networkx
 mcrit>=1.12.0
 levenshtein
 markdown
+webauthn>=2.0,<4
