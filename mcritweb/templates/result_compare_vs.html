@@ -2,7 +2,7 @@
 {% from 'table/column_table.html' import sample_column_table, matching_result_job_column_table %}
 {% from 'table/matching_statistics_table.html' import matching_statistics_table %}
 {% from 'table/links.html' import format_pichash, format_offset, format_family_name, format_family_id, format_sample_id, format_function_id, hint_copy %}
-{% from 'table/match_row.html' import famlib_header, famlib_row, matched_function_header, matched_function_row %}
+{% from 'table/match_row.html' import famlib_header, famlib_row, matched_function_header, matched_function_row, keep_sort_fields %}
 
 {% extends 'base.html' %}
 {% block title%}
@@ -41,6 +41,7 @@ Results for Job: {{ job_info.job_id }}
 <h2 class="h3" id="function-matches">Function Matches</h2>
 <p>selection: {{ funp.max_value }}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }} (filtered: {{ matching_result.num_original_function_matches - funp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>
+  {{ keep_sort_fields() }}
   <div class="form-group row">
     <label class="col-4">Filter results to</label>
     <input class="col-4" type="text" name='filter_function_min_score' id="filter_function_min_score" placeholder="min score (0-100)" {% if matching_result.getFilterValue("filter_function_min_score") is not none %}value="{{matching_result.getFilterValue("filter_function_min_score")}}"{% endif %}>
