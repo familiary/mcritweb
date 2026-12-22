@@ -62,6 +62,18 @@ rather than reconstructing it from the commit log at release time.
   tables of the result pages are now drawn from one set of macros in `table/match_row.html`
   instead of a copy per page.
 
+### Fixed
+
+- Adding an SMDA report stores the family and version typed into the form. They were ignored; a
+  field left empty keeps what the report says (#463).
+- A job's Task line names the MinHash matching it ran with. "Complete" read as "Fast", and "Fast"
+  as "4". The manual now says that "Fast" requires 4 matching bands, not 3 (#467).
+- A terminated job says "Terminated" on its page, in the job tables and among a profile's
+  submissions, instead of not being finished yet, and its page stops asking for news (#473).
+- A binary or dump promoted from a query keeps the filename it was queried under (#478).
+- A reset that MCRIT refuses or fails is reported as such, and MCRITweb keeps its cached results and
+  uploads. It announced success and deleted them (#479).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

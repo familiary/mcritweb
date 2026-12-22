@@ -184,7 +184,7 @@ def test_a_backend_reset_forgets_the_covers(app, client, as_role, fake_mcrit, mo
     client.get(f"/data/result/{job_id_of('unique_blocks')}")
     assert len(cover_memo(app)) == 1
 
-    monkeypatch.setattr(fake_mcrit, "respawn", lambda: None, raising=False)
+    monkeypatch.setattr(fake_mcrit, "respawn", lambda: {"message": "reset"}, raising=False)
     as_role("admin")
     response = client.post("/admin/reset_server", data={"reset_server": "RESET"})
 

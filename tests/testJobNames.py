@@ -234,6 +234,14 @@ class JobTaskTest(unittest.TestCase):
         self.assertTrue(cross.startswith("CrossCompare | "), cross)
         self.assertRegex(cross, r"CrossCompare \| \d+ samples")
 
+    def test_the_matching_option_is_named_as_the_form_named_it(self):
+        """The value is the number of bands mcrit requires, not the slider's position."""
+        def task(value):
+            return job_task(Job({"payload": {"method": "getMatchesForSample", "params": json.dumps({"0": 7, "band_matches_required": value})}}, None))
+
+        for value, name in ((0, "Off"), (4, "Fast"), (2, "Standard"), (1, "Complete"), (3, "3 bands")):
+            self.assertEqual(f"Match 1vN | sample 7 | MinHash matching: {name}", task(value))
+
     def test_a_unique_blocks_job_folds_its_samples_into_ranges(self):
         """Issue #300: the task line listed every sample id, up to the 250 a selection may
         name or a whole family's."""

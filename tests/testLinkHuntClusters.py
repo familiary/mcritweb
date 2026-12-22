@@ -132,7 +132,7 @@ def test_the_link_score_filter_applies_to_cached_clusters(linkhunt, corpus_mcrit
 def test_a_server_reset_forgets_the_clusterings(client, as_role, linkhunt, corpus_mcrit, monkeypatch):
     """A reset restarts the backend's id counters, so a job id can come back meaning another job."""
     linkhunt()
-    monkeypatch.setattr(corpus_mcrit, "respawn", lambda *args, **kwargs: None, raising=False)
+    monkeypatch.setattr(corpus_mcrit, "respawn", lambda *args, **kwargs: {"message": "reset"}, raising=False)
     as_role("admin")
     response = client.post("/admin/reset_server", data={"reset_server": "RESET"})
     assert response.status_code == 302

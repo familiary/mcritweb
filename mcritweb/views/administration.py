@@ -364,7 +364,10 @@ def reset_server():
         flash('The reset was not confirmed, so nothing was changed.', category='error')
         return redirect(url_for('admin.server'))
     client = get_client()
-    client.respawn()
+    if client.respawn() is None:
+        # refused or failed: uploads cannot be had back, so they go only with a confirmed reset
+        flash('MCRIT did not confirm the reset, so the cached results and uploads kept here were not deleted. If its data is gone after all, reset again to delete them too.', category='error')
+        return redirect(url_for('admin.server'))
     clear_reset_state()
     flash('A reset of MCRIT was successfully performed.', category='success')
     return redirect(url_for('index'))

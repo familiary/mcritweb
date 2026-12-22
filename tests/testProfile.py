@@ -335,6 +335,15 @@ def test_the_submissions_pane_lists_the_addbinarysample_jobs(client, as_requeste
     assert submissions.count('<span class="badge bg-success">Indexed</span>') == SUBMISSIONS
 
 
+def test_a_terminated_submission_is_not_called_in_progress(client, as_requester, fake_mcrit):
+    as_requester()
+    submission = next(job for job in fake_mcrit._queue if job["payload"]["method"] == "addBinarySample")
+    submission.update(finished_at=None, terminated=True)
+    submissions = pane(client.get("/profile").get_data(as_text=True), "submissions")
+    assert submissions.count('<span class="badge bg-dark">Terminated</span>') == 1
+    assert "In progress" not in submissions
+
+
 def test_a_finished_submission_links_the_sample_its_result_names(client, as_requester, fake_mcrit, monkeypatch):
     """`Job.sample_id` is never set for addBinarySample; the sample is in the job's
     result, {"sample_info": <SampleEntry>}. One result lookup per finished submission on

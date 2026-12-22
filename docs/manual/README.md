@@ -198,7 +198,7 @@ For further options, you can
 * choose if you want to force a new run with `Force Rematch` (e.g. in case families/samples were added/removed) or if you want to access a previous result, if existing.
 * adjust the fuzziness for MinHash matching. 
     * Off: Only do PicHash matching, i.e. quasi-exact function matches.
-    * Fast: requires 3 matching bads, tightens the results but drops many matches in the lower range.
+    * Fast: requires 4 matching bands, tightens the results but drops many matches in the lower range.
     * Standard: requires 2 matching bands, which considerably filters the function candidates while not cutting off too many potential true positives.
     * Complete: requires just 1 matching band, which yields the maximum number of function candidates but also likely incurs many false positives.
 

@@ -336,13 +336,27 @@ def test_submitting_a_binary_keeps_no_local_copy(client, app, as_role, fake_mcri
     assert list((Path(app.instance_path) / "temp" / "uploads").iterdir()) == []
 
 
-def submit_smda(client, fake_mcrit, sha256):
+def submit_smda(client, fake_mcrit, sha256, **fields):
     """The .smda branch, with `addReport` taught to answer the way the client does."""
     fake_mcrit.addReport = lambda report: (fake_mcrit._record("addReport", report), (SimpleNamespace(sample_id=1), "job"))[1]
     report = json.loads(smda_report_text())
     report["sha256"] = sha256
     return submit_binary(client, json.dumps(report).encode(), filename="sample.smda",
-                         options="smda", bitness="64", base_addr="0x400000")
+                         options="smda", bitness="64", base_addr="0x400000", **fields)
+
+
+@pytest.mark.parametrize("typed, stored", [
+    ({"family": " win.typed ", "version": "2024-01"}, ("win.typed", "2024-01")),
+    # an empty field is no answer, not an instruction to drop what the report says
+    ({"family": "", "version": " "}, ("test.family", "1.0")),
+    ({"family": "win.typed", "version": ""}, ("win.typed", "1.0")),
+])
+def test_an_smda_report_is_added_under_the_family_and_version_typed(client, as_role, fake_mcrit, typed, stored):
+    as_role("contributor")
+    assert submit_smda(client, fake_mcrit, "ab" * 32, **typed).status_code == 202
+
+    report = next(call[1][0] for call in fake_mcrit.calls if call[0] == "addReport")
+    assert (report.family, report.version) == stored
 
 
 def test_an_smda_report_with_a_real_sha256_is_looked_up_and_added(client, as_role, fake_mcrit):

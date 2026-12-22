@@ -44,7 +44,7 @@ A fuzzy similarity estimate for a Function, derived from shingled code features.
 
 **Band**:
 The LSH band used to generate match candidates. MCRITweb exposes the number required
-as a fuzziness setting — Off (PicHash only), Fast (3), Standard (2), Complete (1).
+as a fuzziness setting — Off (PicHash only), Fast (4), Standard (2), Complete (1).
 
 **Library**:
 A flag on a Family or Sample marking it as third-party or shared code, so its matches

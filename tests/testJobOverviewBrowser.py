@@ -112,7 +112,7 @@ def open_overview(page, live_server):
 
 def status(**changes):
     """The endpoint's answer for the backend fixture's parent, with `changes` applied."""
-    answer = {"started": True, "finished": False, "failed": False, "progress": 0.25, "unfinished_sub_jobs": 1}
+    answer = {"started": True, "finished": False, "failed": False, "terminated": False, "progress": 0.25, "unfinished_sub_jobs": 1}
     answer.update(changes)
     return json.dumps(answer)
 

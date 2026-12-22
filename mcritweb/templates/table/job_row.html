@@ -216,6 +216,8 @@
     {% endif %}
     {% if job.finished_at != None %}
     <td job_id="{{ job.job_id }}" class="job-cell" align="right" valign="middle">{{ job.finished_at|date_time }}</td>
+    {% elif job.is_terminated %}
+    <td job_id="{{ job.job_id }}" class="job-cell" align="right" valign="middle">Terminated</td>
     {% elif job.is_failed %}
     <td job_id="{{ job.job_id }}" class="job-cell" align="right" valign="middle">Failed</td>
     {% else %}

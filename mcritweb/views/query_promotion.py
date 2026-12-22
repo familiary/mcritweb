@@ -8,6 +8,7 @@ from flask import current_app
 from mcrit.queue.QueueRemoteCalls import to_binary as canonicalise_queue_json
 from smda.common.SmdaReport import SmdaReport
 
+from mcritweb.db import get_query_filename
 from mcritweb.views.utility import query_upload_path
 
 
@@ -84,8 +85,9 @@ def promote_job(client, job, family, version):
         bitness = info.get('bitness')
         if address is None or bitness not in (32, 64):
             raise PromotionError('The report of this query no longer records how the dump was mapped, so it cannot be promoted.')
-    new_job = client.addBinarySample(content, family=family or None, version=version or None,
-                                     is_dump=kind == 'dumped', base_addr=address, bitness=bitness)
+    filename = get_query_filename(job.job_id)
+    new_job = client.addBinarySample(content, filename=data.quote_backend_query_value(filename) if filename else None,
+                                     family=family or None, version=version or None, is_dump=kind == 'dumped', base_addr=address, bitness=bitness)
     if not new_job:
         raise PromotionError('The sample could not be added to the database.', 502)
     return None, new_job, False

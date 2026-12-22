@@ -30,7 +30,7 @@ Overview for Job: {{ job_info.job_id }}
         })
         .then(function (state) {
           // progress alone is updated in place, anything else changes what the page lists
-          const changed = ["started", "finished", "failed", "unfinished_sub_jobs"].some(function (key) {
+          const changed = ["started", "finished", "failed", "terminated", "unfinished_sub_jobs"].some(function (key) {
             return state[key] !== shown[key];
           });
           if (changed) {
