@@ -12,6 +12,7 @@ import re
 
 import pytest
 from fixtureData import job_id_of
+from mcrit.storage.MatchingResult import MatchingResult
 
 LOG = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
@@ -98,3 +99,24 @@ def test_each_pagination_anchors_to_its_own_heading(linkhunt):
     ids = re.findall(r'<h[34] id="([^"]+)"', html)
     assert len(ids) == len(set(ids)), f"headings share an id: {ids}"
     assert 'id="linkhunt-clusters"' in html and 'id="linkhunt-links"' in html
+
+
+def test_a_cluster_of_a_query_links_to_the_functions_of_the_query(client, as_role, monkeypatch):
+    """A query's functions are stored under negative ids. The positive id of the report is
+    some unrelated function of the corpus."""
+
+    # the captured corpus holds no functions for the query sample, so there is nothing to
+    # cluster by; this puts the first links into one cluster and leaves the page to the app
+    def one_cluster(self, function_entries, links):
+        return [{"family_id": links[0].matched_family_id, "family": links[0].matched_family, "links": links[:3],
+                 "unique_matches": [], "score": 90, "max_score": 50}]
+
+    monkeypatch.setattr(MatchingResult, "clusterLinkHuntResult", one_cluster)
+    as_role("visitor")
+    response = client.get(f"/data/linkhunt/{job_id_of('matches_for_query')}", query_string={"filter_button_action": "clear"})
+    html = response.get_data(as_text=True)
+
+    clustered = re.findall(r'href="/explore/functions/(-?\d+)"', cluster_rows(html)[0])
+    single = re.findall(r'href="/explore/functions/(-?\d+)">\*', html)
+    assert len(clustered) == 3
+    assert clustered == single[:3]

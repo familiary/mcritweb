@@ -22,9 +22,9 @@ background colour is per-table.
 
 A macro does not close over the caller's scope, so everything the old inline blocks
 read straight from the render context - `matching_result`, the ScoreColorProvider
-`scp`, the function pagination `funp`, the score `divisors` - is an explicit parameter
-here. `url_for`, `request` and `join_hint_strings` are Jinja globals and do reach a
-macro, which is why they are not parameters.
+`scp`, the score `divisors` - is an explicit parameter here. `url_for`, `request`
+and `join_hint_strings` are Jinja globals and do reach a macro, which is why they are not
+parameters.
 #}
 {% from 'table/links.html' import format_family_name, hint_copy %}
 
@@ -52,7 +52,8 @@ macro, which is why they are not parameters.
    matches on the unfiltered page, and the sample matches of a filtered one.
 
    `direct_score` and `frequency_score` have a `colspan="2"` header over themselves and
-   their library-excluded twin, so the twins have no header cell of their own. #}
+   their library-excluded twin where the twin follows, so it has no header cell of its own
+   there. A user can hide either one of the two, and the one left has a header to itself. #}
 {% macro famlib_header(ucs_famlib, sort_pagination=none) %}{% set columns = FAMLIB_COLUMNS if ucs_famlib is none else ucs_famlib %}
       {% for column_type in columns %}
         {% if column_type == "family_name" %}
@@ -76,9 +77,13 @@ macro, which is why they are not parameters.
         {% elif column_type == "num_library" %}
         {% call header_cell(sort_pagination, "num_library", align="right") %}Lib{% endcall %}
         {% elif column_type == "direct_score" %}
-        {% call header_cell(sort_pagination, "direct_score", align="center", colspan=2) %}Direct{% endcall %}
+        {% call header_cell(sort_pagination, "direct_score", align="center", colspan=2 if loop.nextitem == "direct_nonlib_score" else none) %}Direct{% endcall %}
+        {% elif column_type == "direct_nonlib_score" and loop.previtem != "direct_score" %}
+        {% call header_cell(sort_pagination, "direct_nonlib_score", align="center") %}Direct nonlib{% endcall %}
         {% elif column_type == "frequency_score" %}
-        {% call header_cell(sort_pagination, "frequency_score", align="center", colspan=2) %}Frequency{% endcall %}
+        {% call header_cell(sort_pagination, "frequency_score", align="center", colspan=2 if loop.nextitem == "frequency_nonlib_score" else none) %}Frequency{% endcall %}
+        {% elif column_type == "frequency_nonlib_score" and loop.previtem != "frequency_score" %}
+        {% call header_cell(sort_pagination, "frequency_nonlib_score", align="center") %}Frequency nonlib{% endcall %}
         {% elif column_type == "uniq_score" %}
         {% call header_cell(sort_pagination, "uniq_score", align="center") %}Uniq{% endcall %}
         {% endif %}
@@ -87,13 +92,13 @@ macro, which is why they are not parameters.
 
 {# One family/library match row's cells. `divisors` is what `recover_score_divisors()`
    in views/data.py gives the page: the byte totals each score's tooltip divides by. #}
-{% macro famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) %}{% set columns = FAMLIB_COLUMNS if ucs_famlib is none else ucs_famlib %}{% for column_type in columns %}
+{% macro famlib_row(matched_sample, matching_result, scp, divisors, ucs_famlib) %}{% set columns = FAMLIB_COLUMNS if ucs_famlib is none else ucs_famlib %}{% for column_type in columns %}
           {% if column_type == "family_name" %}
             <td valign="middle" class="family">{{ format_family_name(matched_sample.family, matched_sample.family_id) }}&nbsp;<a aria-label="Filter by this family" title="Filter by this family" href="{{ url_for(request.endpoint, famid=matched_sample.family_id, samp=1, funp=1, **request.view_args) }}#sample-matches"><i class="fa-solid fa-filter"></i></a></td>
           {% elif column_type == "version" %}
             <td valign="middle">{{ matched_sample.version }}</td>
           {% elif column_type == "sample_id" %}
-            <td style="text-align: right;" valign="middle" scope="row" class="id"><a href="{{ url_for('explore.sample_by_id', sample_id=matched_sample.sample_id) }}">{{ matched_sample.sample_id }}</a>&nbsp;<a aria-label="Filter by this sample" title="Filter by this sample" href="{{ url_for(request.endpoint, samid=matched_sample.sample_id, funp=funp.page, **request.view_args) }}"><i class="fa-solid fa-filter"></i></a></td>
+            <td style="text-align: right;" valign="middle" scope="row" class="id"><a href="{{ url_for('explore.sample_by_id', sample_id=matched_sample.sample_id) }}">{{ matched_sample.sample_id }}</a>&nbsp;<a aria-label="Filter by this sample" title="Filter by this sample" href="{{ url_for(request.endpoint, samid=matched_sample.sample_id, funp=1, **request.view_args) }}"><i class="fa-solid fa-filter"></i></a></td>
           {% elif column_type == "sha256" %}
             <td style="text-align: right;" valign="middle" class="font-monospace">{{ matched_sample.getShortSha256() }}</td>
           {% elif column_type == "filename" %}
@@ -187,7 +192,7 @@ macro, which is why they are not parameters.
           {% elif column_type == "num_pichash" %}
             <td style="text-align: right;" valign="middle">{{ aggregate["pichash_matches"] }}</td>
           {% elif column_type == "is_library_match" %}
-            <td style="text-align: right;" valign="middle"><i {% if aggregate["library_matches"] %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
+            <td style="text-align: right;" valign="middle"><i {% if matching_result.hasLibraryMatch(aggregate["function_id"]) %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
           {% elif column_type == "is_unique_match" %}
             <td style="text-align: right;" valign="middle"><i {% if aggregate["is_family_unique"] %} style="color: var(--status-yes);" class="fa-solid fa-square-check" {% else %} style="color: var(--status-no);" class="fa-solid fa-times-circle" {% endif %}></i></td>
           {% endif %}

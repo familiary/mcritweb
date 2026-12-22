@@ -47,7 +47,9 @@ FAMILY_SAMPLE_SORT_KEYS = {
     "num_pichash": lambda row, result: row.matched_functions_pichash,
     "num_library": lambda row, result: row.matched_functions_library,
     "direct_score": lambda row, result: row.matched_percent_score_weighted,
+    "direct_nonlib_score": lambda row, result: row.matched_percent_nonlib_score_weighted,
     "frequency_score": lambda row, result: row.matched_percent_frequency_weighted,
+    "frequency_nonlib_score": lambda row, result: row.matched_percent_nonlib_frequency_weighted,
     "uniq_score": lambda row, result: result.getUniqueFamilyMatchInfoForSample(row.sample_id)["unique_score"],
 }
 
@@ -63,7 +65,8 @@ AGGREGATED_FUNCTION_SORT_KEYS = {
     "best_score": lambda row, result: row["best_score"],
     "num_minhash": lambda row, result: row["minhash_matches"],
     "num_pichash": lambda row, result: row["pichash_matches"],
-    "is_library_match": lambda row, result: bool(row["library_matches"]),
+    # not row["library_matches"], which counts only the matches the page is filtered to
+    "is_library_match": lambda row, result: bool(result.hasLibraryMatch(row["function_id"])),
     "is_unique_match": lambda row, result: bool(row["is_family_unique"]),
 }
 

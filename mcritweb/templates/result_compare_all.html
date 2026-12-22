@@ -57,6 +57,7 @@ Results for Job: {{ job_info.job_id }}
 <p>total: {{ famp.max_value }}{% if famp.max_value > 0 %}, showing: {{ 1 + famp.start_index }} - {{ famp.end_index }}{% endif %} (filtered: {{ matching_result.num_original_family_matches - famp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#family-matches" method='GET'>
   <div class="form-group row">
+    {% for name, value in function_filters %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <label class="col-6">Filter results to (nonlib) direct score</label>
     <input class="col-3" type="text" name='filter_direct_min_score' id="filter_direct_min_score" aria-describedby="filter_direct_min_score" placeholder="regular (0-100)" {% if matching_result.getFilterValue("filter_direct_min_score") is not none %}value="{{matching_result.getFilterValue("filter_direct_min_score")}}"{% endif %}>
     <input class="col-3" type="text" name='filter_direct_nonlib_min_score' id="filter_direct_nonlib_min_score" aria-describedby="filter_direct_nonlib_min_score" placeholder="nonlib (0-100)" {% if matching_result.getFilterValue("filter_direct_nonlib_min_score") is not none %}value="{{matching_result.getFilterValue("filter_direct_nonlib_min_score")}}"{% endif %}>
@@ -71,7 +72,7 @@ Results for Job: {{ job_info.job_id }}
     <label class="col-5" for="filter_exclude_own_family">exclude own family</label>
     <div class="d-grid gap-4 d-md-block">
       <button class="btn btn-primary" type="submit" name="filter_button_action" value="filter">Filter</button>
-      <button class="btn btn-secondary" type="submit" name="filter_button_action" value="clear">Clear</button>
+      <button class="btn btn-secondary" type="submit" name="filter_button_action" value="clear_match_filters">Clear</button>
     </div>
   </div>
 </form>
@@ -85,7 +86,7 @@ Results for Job: {{ job_info.job_id }}
   <tbody>
     {% for matched_sample in family_rows %}
       <tr style="background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_score_weighted') }}">
-          {{ famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) }}
+          {{ famlib_row(matched_sample, matching_result, scp, divisors, ucs_famlib) }}
       </tr>
     {% endfor %}
   </tbody>
@@ -105,7 +106,7 @@ Results for Job: {{ job_info.job_id }}
   <tbody>
     {% for matched_sample in library_rows %}
     <tr style="background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_score_weighted') }}">
-      {{ famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) }}
+      {{ famlib_row(matched_sample, matching_result, scp, divisors, ucs_famlib) }}
     </tr>
     {% endfor %}
   </tbody>
@@ -118,9 +119,10 @@ Results for Job: {{ job_info.job_id }}
 {{ match_diagram(job_info.job_id + '.png', diagram_size) }}
 
 <h2 class="h3" id="function-matches">Function Matches</h2>
-<p>selection: {{ funp.max_value }}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }} (filtered: {{ num_original_aggregated_functions - funp.max_value}})</p>
+<p>selection: {{ funp.max_value }}{% if funp.max_value > 0 %}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }}{% endif %} (filtered: {{ num_original_aggregated_functions - funp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>
     <div class="form-group row">
+      {% for name, value in match_filters %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
       <label class="col-3">Filter results to</label>
       <input class="col-3" type="text" name='filter_function_min_score' id="filter_function_min_score" aria-describedby="filter_function_min_score" placeholder="min score (0-100)" {% if matching_result.getFilterValue("filter_function_min_score") is not none %}value="{{matching_result.getFilterValue("filter_function_min_score")}}"{% endif %}>
       <input class="col-3" type="text" name='filter_function_max_score' id="filter_function_max_score" aria-describedby="filter_function_max_score" placeholder="max score (0-100)" {% if matching_result.getFilterValue("filter_function_max_score") is not none %}value="{{matching_result.getFilterValue("filter_function_max_score")}}"{% endif %}>
@@ -135,7 +137,7 @@ Results for Job: {{ job_info.job_id }}
       <label class="col-3" for="filter_func_unique">unique only</label>
       <div class="d-grid gap-4 d-md-block">
         <button class="btn btn-primary" type="submit" name="filter_button_action" value="filter">Filter</button>
-        <button class="btn btn-secondary" type="submit" name="filter_button_action" value="clear">Clear</button>
+        <button class="btn btn-secondary" type="submit" name="filter_button_action" value="clear_function_filters">Clear</button>
       </div>
     </div>
 </form>

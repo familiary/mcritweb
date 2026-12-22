@@ -339,6 +339,23 @@ def test_a_render_that_never_starts_is_a_404_not_a_500(client, as_role, app, mon
     assert cached_diagrams(app) == []
 
 
+@pytest.mark.parametrize("suffix", ["", "-famid_1"])
+def test_a_backend_that_does_not_answer_leaves_no_blank_diagram_behind(client, as_role, app, corpus_mcrit, monkeypatch, suffix):
+    """Without the functions of the reference sample there is nothing to draw. The empty
+    picture that made was cached, and shown for good once the backend was back."""
+    as_role("visitor")
+    filename = f"{job_id_of('matches_for_sample')}{suffix}.png"
+    with monkeypatch.context() as failing:
+        # what McritClient answers for a request the backend failed or refused
+        failing.setattr(corpus_mcrit, "getFunctionsBySampleId", lambda sample_id: None)
+        response = client.get(f"/data/diagrams/{filename}")
+        assert response.status_code == 404
+        assert cached_diagrams(app) == []
+
+    assert client.get(f"/data/diagrams/{filename}").status_code == 200
+    assert cached_diagrams(app) == [filename]
+
+
 class HalfWrittenImage:
     """Stands in for the PIL image create_match_diagram renders, and dies with some
     bytes already written - a full disk, or the worker being killed mid-encode.

@@ -62,6 +62,30 @@ rather than reconstructing it from the commit log at release time.
   tables of the result pages are now drawn from one set of macros in `table/match_row.html`
   instead of a copy per page.
 
+### Fixed
+
+- Hiding one of the two direct or frequency scores in the column settings no longer moves the values
+  to its right under the wrong headings; the score left over has a heading of its own (#464).
+- The functions in a link hunt cluster of a queried file link to the query's own functions instead
+  of unrelated ones from the database (#465).
+- The nonlib score filters of a result page work without a second filter. Submitting a filter form
+  applies exactly what it says, also when it is empty, and no longer brings the saved filters back
+  (#468).
+- The saved "max num families" filter applies to the 1vN result. A result page applies only the
+  saved filters it has a field for, so none can empty a page that offers no way to undo it (#469).
+- The link hunt keeps the filters as submitted, also when only the unpenalized family count is set
+  or everything is cleared, and its "link" field shows the value it filters by (#470).
+- The filters above the family or sample matches and those above the function matches of a result
+  apply together instead of cancelling each other, and each "Clear" empties only its own (#471).
+- The result page of a library sample shows the sample's scores, and the count above the table is 0
+  when a filter hides the sample (#474).
+- The Lib column of the function matches also counts library matches that the page does not show, as
+  "exclude functions with library hits" always did (#475).
+- A match diagram the backend failed to answer for is drawn again on the next view, instead of being
+  stored as an empty picture for good (#476).
+- A sample's filter link on a result page opens the first page of its functions, and an empty table
+  no longer says "showing: 1 - 0" (#480).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

@@ -32,14 +32,14 @@ Results for Job: {{ job_info.job_id }}
   <tbody>
     {% for matched_sample in matching_result.getSampleMatches() %}
       <tr style="background-color: {{ scp.getMatchTintFromResult(matched_sample, 'matched_percent_score_weighted') }}">
-          {{ famlib_row(matched_sample, matching_result, scp, funp, divisors, ucs_famlib) }}
+          {{ famlib_row(matched_sample, matching_result, scp, divisors, ucs_famlib) }}
       </tr>
     {% endfor %}
   </tbody>
   </table>
 
 <h2 class="h3" id="function-matches">Function Matches</h2>
-<p>selection: {{ funp.max_value }}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }} (filtered: {{ matching_result.num_original_function_matches - funp.max_value}})</p>
+<p>selection: {{ funp.max_value }}{% if funp.max_value > 0 %}, showing: {{ 1 + funp.start_index }} - {{ funp.end_index }}{% endif %} (filtered: {{ matching_result.num_original_function_matches - funp.max_value}})</p>
 <form class="form-inline" action ="{{ url_for(request.endpoint, **request.view_args) }}#function-matches" method='GET'>
   <div class="form-group row">
     <label class="col-4">Filter results to</label>

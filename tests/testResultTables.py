@@ -10,14 +10,17 @@ Every page is rendered from the captured reports in tests/fixtures/, through the
 dispatch in `data.result()`.
 """
 
+import json
 import re
 from html.parser import HTMLParser
+from types import SimpleNamespace
 
 import pytest
-from fixtureData import job_id_of
+from fixtureData import job_id_of, load
 from testResultPages import CorpusWithEveryMatchedFunction
 
 from mcritweb.db import UserColumnSettings
+from mcritweb.views.result_sorting import FAMILY_SAMPLE_SORT_KEYS
 
 
 @pytest.fixture
@@ -180,6 +183,47 @@ def test_no_icon_in_a_match_cell_is_left_open(client, as_role):
     for context, response in every_view(client):
         for table in match_tables(response.get_data(as_text=True)):
             assert "td" not in table["unclosed"], f"{context} leaves an <i> open in a body cell"
+
+
+@pytest.mark.parametrize(
+    "hidden, headers",
+    [
+        ("direct_score", ["Direct nonlib", "Frequency", "Frequency+"]),
+        ("direct_nonlib_score", ["Direct", "Frequency", "Frequency+"]),
+        ("frequency_score", ["Direct", "Direct+", "Frequency nonlib"]),
+        ("frequency_nonlib_score", ["Direct", "Direct+", "Frequency"]),
+    ],
+)
+def test_hiding_one_score_of_a_pair_keeps_every_value_under_its_heading(client, as_role, hidden, headers):
+    """The two scores of a pair share one heading two columns wide. With only one of
+    them shown the heading has to be one column wide, and still has to be there."""
+    as_role("visitor")
+    columns = {
+        table: {"active": [name for name in default["active"] if name != hidden]}
+        for table, default in UserColumnSettings._default_settings.items()
+    }
+    client.post("/admin/change_column_settings", data={"column_settings": json.dumps(columns)})
+    for context, response in every_view(client):
+        if "?funid=" in context:
+            continue
+        assert_match_tables_are_rectangular(response, context)
+
+    overview = client.get(f"/data/result/{job_id_of('matches_for_sample')}")
+    table = overview.get_data(as_text=True).partition('id="family-matches"')[2]
+    parser = _TableRows()
+    parser.feed(table[table.index("<table"):])
+    assert parser.headers[-4:] == [*headers, "Uniq"]
+    assert all(value.endswith("%)") for value in column(overview, "family-matches", "Uniq"))
+
+
+@pytest.mark.parametrize("sort_by, attribute", [
+    ("direct_nonlib_score", "matched_percent_nonlib_score_weighted"),
+    ("frequency_nonlib_score", "matched_percent_nonlib_frequency_weighted"),
+])
+def test_a_nonlib_score_sorts_on_itself(sort_by, attribute):
+    """Shown without its twin, a nonlib score has a heading of its own to sort with."""
+    row = SimpleNamespace(**{attribute: 12.5})
+    assert FAMILY_SAMPLE_SORT_KEYS[sort_by](row, None) == 12.5
 
 
 def function_match_table(response, context):
@@ -405,6 +449,90 @@ def test_the_family_table_sorts_on_its_own(client, as_role):
     assert [name.lower() for name in names] == sorted(name.lower() for name in names)
     assert column(descending, "family-matches", "Family") == names[::-1]
     assert offsets(ascending) == offsets(plain)
+
+
+def sample_page(client, as_role, query):
+    """The figures above the sample table of a `?samid=` page, and the sample ids in it."""
+    as_role("visitor")
+    response = client.get(f"/data/result/{job_id_of('matches_for_sample')}?{query}")
+    line = re.search(r'id="sample-matches".*?<p>(.*?)</p>', response.get_data(as_text=True), re.S).group(1)
+    return line, column(response, "sample-matches", "Sample ID")
+
+
+@pytest.mark.parametrize("sample_id", [1, 10])
+def test_the_page_of_one_sample_shows_its_scores(client, as_role, sample_id):
+    """Sample 10 is a library, which the table used to leave out while the line above it
+    counted one row."""
+    sample = next(entry for entry in load("matches_for_sample.result")["matches"]["samples"] if entry["sample_id"] == sample_id)
+    assert sample["is_library"] == (sample_id == 10)
+    assert sample_page(client, as_role, f"samid={sample_id}") == ("total: 1, showing: 1 - 1", [str(sample_id)])
+
+
+def test_a_filter_that_hides_the_one_sample_is_counted(client, as_role):
+    assert sample_page(client, as_role, "samid=1&filter_direct_min_score=99") == ("total: 0", [])
+
+
+def library_cells(client, query):
+    """Function id -> whether its Lib cell is ticked, over all pages of the function table."""
+    cells = {}
+    for page in range(1, 5):
+        response = client.get(f"/data/result/{job_id_of('matches_for_sample')}?funl=250&funp={page}&{query}")
+        rows = response.get_data(as_text=True).partition('id="function-matches"')[2].partition("<tbody>")[2].partition("</tbody>")[0]
+        for row in re.findall(r"<tr.*?</tr>", rows, re.S):
+            # Lib is the last column but one
+            cells[int(re.search(r"funid=(\d+)", row).group(1))] = "fa-square-check" in re.findall(r"<td.*?</td>", row, re.S)[-2]
+    return cells
+
+
+@pytest.mark.parametrize("scope", ["famid=1", "filter_function_min_score=100"])
+def test_the_lib_column_knows_library_matches_that_are_not_shown(client, as_role, scope):
+    """What the column says has to agree with "exclude functions with library hits", which
+    goes by every match of the function, and not only by those the page shows."""
+    as_role("visitor")
+    cells = library_cells(client, scope)
+    remaining = library_cells(client, f"{scope}&filter_exclude_library=on")
+
+    assert any(cells.values()) and not all(cells.values())
+    assert set(remaining) == {function_id for function_id, is_library in cells.items() if not is_library}
+
+    ordered = list(library_cells(client, f"{scope}&funpsort=is_library_match&funpasc=true").values())
+    assert ordered == sorted(ordered)
+
+
+def test_a_link_to_one_sample_or_family_opens_on_the_first_page(client, as_role):
+    """The function table behind the link is another list than the one on this page."""
+    as_role("visitor")
+    page = client.get(f"/data/result/{job_id_of('matches_for_sample')}?funp=3").get_data(as_text=True)
+    for scope in ("sample", "family"):
+        links = re.findall(rf'title="Filter by this {scope}" href="([^"]*)"', page)
+        assert links
+        assert all("funp=3" not in link and "funp=1" in link for link in links), links
+
+
+@pytest.mark.parametrize(
+    "path, anchor",
+    [
+        ("result/{sample}", "function-matches"),
+        ("result/{sample}?famid=1", "function-matches"),
+        ("result/{sample}?samid=1", "function-matches"),
+        ("result/{sample}?funid=21", "function-matches"),
+        ("result/{versus}", "function-matches"),
+        ("linkhunt/{sample}", "linkhunt-matches"),
+        ("result/{blocks}?tab=blocks", None),
+    ],
+)
+def test_an_empty_table_does_not_say_which_rows_it_shows(client, as_role, path, anchor):
+    as_role("visitor")
+    url = "/data/" + path.format(sample=job_id_of("matches_for_sample"), versus=job_id_of("matches_for_sample_vs"), blocks=job_id_of("unique_blocks"))
+    # each of these leaves nothing over, on the page that knows it
+    nothing = {"filter_function_min_score": 101, "filter_min_score": 101, "min_score": 101, "min_block_length": 100000}
+    page = client.get(url + ("&" if "?" in url else "?") + "&".join(f"{name}={value}" for name, value in nothing.items())).get_data(as_text=True)
+    if anchor:
+        page = page.partition(f'id="{anchor}"')[2]
+
+    line = re.search(r"<p>((?:selection|total): .*?)</p>", page).group(1)
+    assert line.startswith(("selection: 0", "total: 0"))
+    assert "showing" not in line
 
 
 def test_a_sort_link_starts_again_at_page_one_and_keeps_the_rest(client, as_role):
