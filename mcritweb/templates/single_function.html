@@ -3,6 +3,7 @@
 {% from 'table/function_details.html' import api_usage_modal, api_usage_button, minhash_shingles, picblock_table, api_refs_table %}
 {% extends 'base.html' %}
 {% block style %}
+<script nonce="{{ csp_nonce() }}" defer src="{{ url_for('static', filename='recent_functions.js') }}"></script>
 
 <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='trace_CFG/cfg_style.css') }}">
 
@@ -26,7 +27,9 @@ Function: {{ function_id }}
       <form id="compare_function_form">
         <div class="modal-body">
           <label for="other_function_id" class="col-form-label">Function ID to compare against</label>
-          <input type="number" class="form-control" id="other_function_id" name="other_function_id" placeholder="e.g. 4711" required autofocus>
+          <input type="number" class="form-control" id="other_function_id" name="other_function_id" placeholder="e.g. 4711" list="recent_functions" required autofocus>
+          {# filled by recent_functions.js from what this browser remembers #}
+          <datalist id="recent_functions" data-user="{{ g.user.user_id }}" data-function="{{ function_id }}" data-label="{{ entry.function_name or '' }} (sample {{ entry.sample_id }})"></datalist>
           <div class="form-text">Any stored function can be compared, it does not have to be a match.</div>
         </div>
         <div class="modal-footer">

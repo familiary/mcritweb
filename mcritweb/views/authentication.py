@@ -464,6 +464,9 @@ def format_file_size(size_bytes):
     return f"{size_bytes / (1024 * 1024):.1f} MiB"
 
 
+bp.add_app_template_filter(format_file_size, 'file_size')
+
+
 #: the three ways the capabilities matrix on the profile says what a role may do. The
 #: template draws each as a badge; it knows these three names and nothing else.
 CAPABILITY_ALLOWED = "allowed"

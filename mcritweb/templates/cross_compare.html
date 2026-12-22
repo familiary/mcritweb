@@ -1,4 +1,5 @@
 {% from 'table/compare_nav.html' import compare_nav %}
+{% from 'table/compare_help.html' import compare_intro, matching_hint %}
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
 {% from 'table/sample_row.html' import sample_header %}
 {% from 'table/row_decoration.html' import row_tint %}
@@ -133,6 +134,7 @@ function handleSliderChange(val) {
 
 {{ compare_nav("cross") }}
 <h1>Cross Compare</h1>
+{{ compare_intro("cross") }}
 <div>
   <table class="table table-hover">
     <thead class="table-light">
@@ -227,6 +229,7 @@ function handleSliderChange(val) {
           <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" oninput="handleSliderChange(this.value)"/>
         </div>
       </div>
+    {{ matching_hint() }}
 </div>
       <br>
       <button type="button" onclick="goInitCrossFromHashlist()" id="btn-hashlist" class="btn btn-outline-primary">Initialize from hash list</button>

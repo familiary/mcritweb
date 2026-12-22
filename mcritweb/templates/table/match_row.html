@@ -35,6 +35,22 @@ macro, which is why they are not parameters.
 {% set MATCHED_FUNCTION_COLUMNS = ["function_id_a", "offset_a", "offset_b", "function_id_b", "num_bytes", "best_score", "is_minhash_match", "is_pichash_match", "is_library_match", "is_unique_match"] %}
 
 
+{# What the short headers stand for, by column id; the manual's "Result columns" says more. #}
+{% set COLUMN_HELP = {
+    "num_functions": "Functions in the matched sample",
+    "num_minhash": "MinHash (fuzzy) matches",
+    "num_pichash": "PicHash (quasi-exact) matches",
+    "num_library": "Matched functions that also match library code",
+    "direct_score": "Share of the input matched, weighted by match score",
+    "frequency_score": "Direct score, counting functions that match many families less",
+    "uniq_score": "Share of the input matched in this family only",
+    "is_minhash_match": "MinHash (fuzzy) match",
+    "is_pichash_match": "PicHash (quasi-exact) match",
+    "is_library_match": "Also matches library code",
+    "is_unique_match": "Matched in one family only",
+} %}
+
+
 {# One header cell. With the table's `Pagination` as `sort_pagination` its label is a
    link that sorts the table on `sort_by`, a column id `views/result_sorting.py` has a
    key for: ascending, or descending when the table is sorted ascending on it already.
@@ -45,7 +61,7 @@ macro, which is why they are not parameters.
    Without a `sort_pagination` it is a plain header, for a table there is nothing to
    sort on: the sample-filtered page shows one sample, and the 1-vs-1 page does not
    paginate its similarity scores. #}
-{% macro header_cell(sort_pagination, sort_by, align=none, colspan=none) %}{% set label = caller() %}{% set is_sorted = sort_pagination is not none and sort_pagination.sort_by == sort_by %}<th{% if align is not none %} style="text-align: {{ align }};"{% endif %}{% if colspan is not none %} colspan="{{ colspan }}"{% endif %} scope="col"{% if is_sorted %} aria-sort="{{ 'ascending' if sort_pagination.is_ascending else 'descending' }}"{% endif %}>{% if sort_pagination is none %}{{ label }}{% else %}<a class="sort-link" href="{{ sort_pagination.get_sort_link(sort_by, not (is_sorted and sort_pagination.is_ascending), **(sort_pagination|getattr('_extra_pagination_params', {}))) }}">{{ label }}&nbsp;<i class="fa-solid {% if not is_sorted %}fa-sort{% elif sort_pagination.is_ascending %}fa-sort-up{% else %}fa-sort-down{% endif %}" aria-hidden="true"></i></a>{% endif %}</th>{% endmacro %}
+{% macro header_cell(sort_pagination, sort_by, align=none, colspan=none) %}{% set label = caller() %}{% if sort_by in COLUMN_HELP %}{% set label %}<abbr title="{{ COLUMN_HELP[sort_by] }}">{{ label }}</abbr>{% endset %}{% endif %}{% set is_sorted = sort_pagination is not none and sort_pagination.sort_by == sort_by %}<th{% if align is not none %} style="text-align: {{ align }};"{% endif %}{% if colspan is not none %} colspan="{{ colspan }}"{% endif %} scope="col"{% if is_sorted %} aria-sort="{{ 'ascending' if sort_pagination.is_ascending else 'descending' }}"{% endif %}>{% if sort_pagination is none %}{{ label }}{% else %}<a class="sort-link" href="{{ sort_pagination.get_sort_link(sort_by, not (is_sorted and sort_pagination.is_ascending), **(sort_pagination|getattr('_extra_pagination_params', {}))) }}">{{ label }}&nbsp;<i class="fa-solid {% if not is_sorted %}fa-sort{% elif sort_pagination.is_ascending %}fa-sort-up{% else %}fa-sort-down{% endif %}" aria-hidden="true"></i></a>{% endif %}</th>{% endmacro %}
 
 
 {# Header of the family/library match tables: best matches per family, the library

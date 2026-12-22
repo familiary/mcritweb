@@ -900,7 +900,7 @@ def result(job_id):
             sample_info = result_json.get('sample_info') if isinstance(result_json, dict) else None
             sample_id = sample_info.get('sample_id') if isinstance(sample_info, dict) else None
             if isinstance(sample_id, int) and not isinstance(sample_id, bool):
-                return redirect(url_for('explore.sample_by_id', sample_id=sample_id))
+                return redirect(url_for('explore.sample_by_id', sample_id=sample_id, submitted=1))
             flash('The sample this job added is no longer in the collection.', category='warning')
             return redirect(url_for('explore.samples'))
         # modify and delete samples and families
@@ -2672,6 +2672,16 @@ def configuration_url(job_info, child_jobs=None):
     return None
 
 
+@bp.app_template_global()
+def job_actions(job_info):
+    """What a result page offers for its job: the same rerun and configuration link as
+    the job's own page. Only a cross compare needs its sub-jobs read for them."""
+    child_jobs = None
+    if job_info.method == "combineMatchesToCross":
+        child_jobs = dependency_jobs(get_client(), list(dict.fromkeys(job_info.all_dependencies)))
+    return {"can_rerun": is_rerunnable(job_info, child_jobs), "configuration_url": configuration_url(job_info, child_jobs)}
+
+
 @bp.route('/jobs/<job_id>/rerun', methods=('POST',))
 # contributors only, as the API's rerun (#346): a rerun forces recalculation, and a cross
 # compare queues one job per sample on top of its own
@@ -2886,7 +2896,7 @@ def submit():
         if sample_entry is None:
             if form_options == "smda" and smda_report:
                 new_sample_entry, job_id = require_result(with_server_errors(client).addReport(smda_report), "the sample for the submitted report")
-                return url_for('explore.sample_by_id', sample_id=new_sample_entry.sample_id), 202 # Accepted
+                return url_for('explore.sample_by_id', sample_id=new_sample_entry.sample_id, submitted=1), 202 # Accepted
             else:
                 # These three ride in the query string McritClient builds by hand, so
                 # they are escaped rather than trusted. All three are str by

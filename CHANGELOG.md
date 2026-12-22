@@ -16,6 +16,15 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- The pages say more of what things are (#454): the compare pickers explain themselves and their two
+  matching options, the upload form explains Unmapped, Dumped and SMDA, the short column headers of
+  the result tables have a tooltip and a section in the manual, and the "Library" checkbox says what
+  it changes.
+- Fewer detours (#454): a result links to its job, "Modify configuration" and "Rerun job"; Home has a
+  search box and shortcuts; the sample page has "Find similar samples"; a job page links its sample or
+  family; "Compare with function" suggests the functions this browser opened last; and a dump without
+  a base address, or a query over the role's upload limit, is refused before the upload (#454).
+
 - Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
   account, a table of what its role may do here, the jobs and the sample submissions the backend
   recorded under the username, the query uploads this instance kept for the account (an admin sees

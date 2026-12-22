@@ -1,4 +1,5 @@
 {% from 'table/compare_nav.html' import compare_nav %}
+{% from 'table/compare_help.html' import compare_intro, matching_hint %}
 {% from 'table/table.html' import sample_table, table_std_js %}
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
 {% from 'table/tabs.html' import add_tab, finalize_tabs %}
@@ -96,6 +97,7 @@ function handleSliderChange(val) {
 
 {{ compare_nav("1vsN") }}
 <h1>Compare Samples 1vsN</h1>
+{{ compare_intro("1vsN") }}
 <form style="width:100%" id="compare_search_form" action="#Search" method="GET">
   <input type="text" class="form-control shadow-none" name="query" id="Search" value="{{ query }}" placeholder="Search" autofocus autocomplete="on">
 </form>
@@ -127,6 +129,7 @@ function handleSliderChange(val) {
         <input type="range" class="form-range" min="0" max="3" value="{{ request.args.get('minhashBandRange', '2') }}" step="1" id="minhashBandRange" oninput="handleSliderChange(this.value)"/>
       </div>
     </div>
+    {{ matching_hint() }}
   </div>
   <input type='submit' hidden>
   <br>

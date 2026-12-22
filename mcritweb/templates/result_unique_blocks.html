@@ -1,5 +1,6 @@
 {% from 'table/links.html' import format_pichash, format_function_id, format_sample_id, format_family_name %}
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
+{% from 'table/result_actions.html' import job_actions_bar %}
 {% extends 'base.html' %}
 
 {# Click-to-sort for a table that is already fully in memory, so no round trip and
@@ -90,6 +91,7 @@ Unique Blocks for {{ sample_ids|length }} Samples
 </script>
 
 <h1>Unique Block Isolation Report</h1>
+{{ job_actions_bar(job_info) }}
 <table class="table table-hover">
   <tbody>
     <tr>

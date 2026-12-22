@@ -53,7 +53,7 @@ def test_an_upload_far_over_the_cap_is_refused_before_it_is_parsed(client, as_ro
     assert response.status_code == 403
     assert form_parses == []
     with client.session_transaction() as session:
-        assert "up to 1048576 bytes" in str(session.get("_flashes"))
+        assert "up to 1.0 MiB" in str(session.get("_flashes"))
 
 
 def test_a_full_size_upload_with_every_dropzone_field_still_gets_through(client, as_role):
