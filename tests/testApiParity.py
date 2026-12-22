@@ -275,7 +275,7 @@ def test_route_patterns_are_full_matches(client, make_user, wire, method, path):
 
 
 @pytest.mark.parametrize("path,expected", [
-    ("samples/1", {"family_name": "", "version": "2", "is_library": "False"}),
+    ("samples/1", {"family_name": "", "version": "2", "component": "loader", "is_library": "False"}),
     ("families/1", {"family_name": "", "is_library": "False"}),
 ])
 @pytest.mark.parametrize("form", [False, True])

@@ -236,6 +236,8 @@ ROUTE_POLICY = {
     "data.specific_export": (CONTRIBUTOR, READ_ONLY),
     "data.request_filename_info": (CONTRIBUTOR, READ_ONLY),   # classifies a posted filename
     "data.delete_job_by_id": (CONTRIBUTOR, WRITES_ON_POST),
+    "explore.delete_family": (CONTRIBUTOR, WRITES_ON_POST),
+    "explore.delete_sample": (CONTRIBUTOR, WRITES_ON_POST),
     "explore.modifyFamily": (CONTRIBUTOR, WRITES_ON_POST),
     "explore.modifyFunction": (CONTRIBUTOR, WRITES_ON_POST),
     "explore.modifySample": (CONTRIBUTOR, WRITES_ON_POST),

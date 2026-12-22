@@ -111,7 +111,7 @@ progress{vertical-align:baseline}
 .g-3{--bs-gutter-y:1rem}
 .g-4{--bs-gutter-x:1.5rem}
 .g-4{--bs-gutter-y:1.5rem}
-@media (min-width:576px){.col-sm-auto{flex:0 0 auto;width:auto}.col-sm-2{flex:0 0 auto;width:16.66666667%}.col-sm-3{flex:0 0 auto;width:25%}.col-sm-4{flex:0 0 auto;width:33.33333333%}.col-sm-5{flex:0 0 auto;width:41.66666667%}.col-sm-6{flex:0 0 auto;width:50%}.col-sm-7{flex:0 0 auto;width:58.33333333%}.col-sm-8{flex:0 0 auto;width:66.66666667%}.col-sm-12{flex:0 0 auto;width:100%}}
+@media (min-width:576px){.col-sm-auto{flex:0 0 auto;width:auto}.col-sm-2{flex:0 0 auto;width:16.66666667%}.col-sm-3{flex:0 0 auto;width:25%}.col-sm-4{flex:0 0 auto;width:33.33333333%}.col-sm-5{flex:0 0 auto;width:41.66666667%}.col-sm-6{flex:0 0 auto;width:50%}.col-sm-7{flex:0 0 auto;width:58.33333333%}.col-sm-8{flex:0 0 auto;width:66.66666667%}.col-sm-9{flex:0 0 auto;width:75%}.col-sm-12{flex:0 0 auto;width:100%}}
 @media (min-width:992px){.col-lg-5{flex:0 0 auto;width:41.66666667%}.col-lg-6{flex:0 0 auto;width:50%}.col-lg-7{flex:0 0 auto;width:58.33333333%}}
 .table{--bs-table-bg:transparent;--bs-table-accent-bg:transparent;--bs-table-striped-color:#212529;--bs-table-striped-bg:rgba(0,0,0,0.05);--bs-table-active-color:#212529;--bs-table-active-bg:rgba(0,0,0,0.1);--bs-table-hover-color:#212529;--bs-table-hover-bg:rgba(0,0,0,0.075);width:100%;margin-bottom:1rem;color:#212529;vertical-align:top;border-color:#dee2e6}
 .table>:not(caption)>*>*{padding:0.5rem 0.5rem;background-color:var(--bs-table-bg);border-bottom-width:1px;box-shadow:inset 0 0 0 9999px var(--bs-table-accent-bg)}
@@ -517,6 +517,7 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 .overflow-auto{overflow:auto!important}
 .d-inline{display:inline!important}
 .d-inline-block{display:inline-block!important}
+.d-block{display:block!important}
 .d-grid{display:grid!important}
 .d-flex{display:flex!important}
 .d-inline-flex{display:inline-flex!important}
@@ -566,6 +567,7 @@ textarea.form-control{min-height:calc(1.5em + (0.75rem + 2px))}
 .text-end{text-align:right!important}
 .text-center{text-align:center!important}
 .text-decoration-underline{text-decoration:underline!important}
+.text-break{word-wrap:break-word!important;word-break:break-word!important}
 .text-primary{color:#0d6efd!important}
 .text-warning{color:#ffc107!important}
 .text-danger{color:#dc3545!important}

@@ -190,7 +190,6 @@ def test_an_edit_modal_a_search_brings_in_works_like_one_loaded_with_the_page(pa
 
     assert page.locator("#editFamilyModal .modal-title").inner_text() == f"Change Data for Family {family_id}"
     assert page.locator("#family_new_name").get_attribute("data-family-autocomplete") == "attached"
-    assert page.evaluate("typeof toggle_delete_family") == "function"
 
 
 def test_a_chosen_page_size_is_kept(page, live_server):
