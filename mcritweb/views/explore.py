@@ -17,6 +17,13 @@ from mcritweb.views.authentication import contributor_required, multi_user, visi
 from mcritweb.views.client import backend_version, get_client, get_sample_entries, remember_samples
 from mcritweb.views.cursor_pagination import CursorPagination
 from mcritweb.views.data import JOB_ID_PATTERN
+from mcritweb.views.function_commonness import (
+    WHOLE_SAMPLE_LIMIT,
+    WholeSampleUnavailable,
+    other_holders,
+    too_many_functions_message,
+    whole_sample_page,
+)
 from mcritweb.views.functiondiff import get_combined_dot_graph
 from mcritweb.views.pagination import Pagination, request_args_for_link_building
 from mcritweb.views.search import search_page
@@ -644,6 +651,37 @@ def sample_function_query(sample_id, typed):
     return f"sample_id:{sample_id} {typed}"
 
 
+#: the first mcrit release with POST /query/pichashes/summary and McritClient.getPicHashCounts
+FIRST_MCRIT_WITH_PICHASH_COUNTS = (1, 19, 0)
+
+
+def can_count_pichashes(client):
+    """The function counts of issue #450 need McritClient.getPicHashCounts and a backend that
+    serves them. The client is asked first, so an older mcrit costs no call at all."""
+    # looked up on the class: the test doubles answer any attribute on the instance
+    if not callable(getattr(type(client), "getPicHashCounts", None)):
+        return False
+    version = _version_tuple(backend_version(client))
+    return version is not None and version >= FIRST_MCRIT_WITH_PICHASH_COUNTS
+
+
+def commonness_context(sample_entry, query, counts, whole, only_here):
+    """What the sample page needs to show the counts and to offer sorting and filtering by them."""
+    num_functions = (sample_entry.statistics or {}).get("num_functions", 0)
+    # a search term narrows the list; how far is only known once it has been read
+    offered = bool(whole) or bool(query) or num_functions <= WHOLE_SAMPLE_LIMIT
+    context = {"counts": counts, "sorter": None, "whole": whole, "only_here": only_here and bool(whole), "too_large": None}
+    if not offered:
+        context["too_large"] = too_many_functions_message()
+        return context
+    context["sorter"] = whole["pagination"] if whole else Pagination(request, 0, query_param="whole_page", limit_param="whole_limit")
+    # the current sort carries over to the filtered list, the page does not
+    args = {name: value for name, value in request_args_for_link_building(request).items() if name.startswith("whole_page") and name != "whole_page"}
+    context["only_here_url"] = url_for("explore.sample_by_id", sample_id=sample_entry.sample_id, query=query or None, only_here=1, **args)
+    context["plain_url"] = url_for("explore.sample_by_id", sample_id=sample_entry.sample_id, query=query or None)
+    return context
+
+
 @bp.route('/samples/<int(signed=True):sample_id>')
 @visitor_required
 @mcrit_server_required
@@ -661,10 +699,23 @@ def sample_by_id(sample_id):
         # was meant to report the failure. A failed queue read is the same story one
         # level down, since `JobCollection(None)` is only a TypeError waiting to happen.
         job_collection = JobCollection([])
-        pagination = CursorPagination(request, default_sort="function_id", limit=100, sort_memory="function")
-        results = search_page(client, "functions", query, **pagination.getSearchParams(), limit=pagination.limit)
-        pagination.read_cursor_from_result(results)
-        if results is None:
+        counting = can_count_pichashes(client)
+        only_here = request.args.get("only_here") == "1"
+        whole = None
+        if counting and (only_here or "whole_pagesort" in request.args):
+            try:
+                whole = whole_sample_page(request, client, query, only_here)
+            except WholeSampleUnavailable as unavailable:
+                flash(str(unavailable), category="error")
+        if whole:
+            pagination = whole["pagination"]
+            failed = False
+        else:
+            pagination = CursorPagination(request, default_sort="function_id", limit=100, sort_memory="function")
+            results = search_page(client, "functions", query, **pagination.getSearchParams(), limit=pagination.limit)
+            pagination.read_cursor_from_result(results)
+            failed = results is None
+        if failed:
             flash_search_failed(query, "functions")
         else:
             # `McritClient.getQueueData` only forwards a `filter` that is a str, so
@@ -688,12 +739,19 @@ def sample_by_id(sample_id):
                 # a job whose payload cannot be read raises on the sample_id this filters by
                 job_collection = JobCollection(describable_jobs(jobs))
                 job_collection.filterToSampleIds([sample_id])
-            functions = results.entries
+            functions = whole["functions"] if whole else results.entries
+        commonness = None
+        if counting:
+            counts = whole["counts"] if whole else other_holders(client, functions)
+            if counts is None:
+                flash("MCRIT did not count how common these functions are.", category="warning")
+            else:
+                commonness = commonness_context(sample_entry, original_query, counts, whole, only_here)
         # every job listed here names this sample, which the page already holds
         remember_samples([sample_entry])
         samples_by_id = get_sample_entries(sid for job in job_collection.getJobs() for sid in job.sample_ids or [])
         user_column_setup = get_user_column_setup("functions_table")
-        return render_template("single_sample.html", entry=sample_entry, functions=functions, pagination=pagination, query=original_query, samples=samples_by_id, job_collection=job_collection, user_column_setup=user_column_setup)
+        return render_template("single_sample.html", entry=sample_entry, functions=functions, pagination=pagination, query=original_query, samples=samples_by_id, job_collection=job_collection, user_column_setup=user_column_setup, commonness=commonness)
     else:
         flash("The given Sample ID doesn't exist", category='error')
         return redirect(url_for('explore.samples'))

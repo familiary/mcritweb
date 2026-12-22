@@ -15,7 +15,7 @@
 {% endmacro %}
 
 
-{% macro function_header(for_sample_view=False, sort_pagination=None, column_setup=None, row_decorations=None) %}
+{% macro function_header(for_sample_view=False, sort_pagination=None, column_setup=None, row_decorations=None, commonness=None) %}
   {# accept but discard additional kwargs - see _table_base in table.html, which
      forwards the caller's kwargs to the header as well as to the row macro #}
   {% if False %}{{ kwargs }}{% endif %}
@@ -59,12 +59,23 @@
         {% endcall %}
       {% endif %}
     {% endfor %}
+    {% if commonness %}
+      {% for sort_by, label in [("other_samples", "Other samples"), ("other_families", "Other families")] %}
+        {% if commonness.sorter %}
+          {% call sortable_header_col(commonness.sorter, sort_by, align="right") %}
+            {{ label }}
+          {% endcall %}
+        {% else %}
+          <th style="text-align: right;" scope="col">{{ label }}</th>
+        {% endif %}
+      {% endfor %}
+    {% endif %}
     <th scope="col"><span class="visually-hidden">Actions</span></th>
   </tr>
 {% endmacro %}
       
       
-{% macro function_row(function, for_sample_view=False, column_setup=None, row_decorations=None, highlight_terms=None) %}
+{% macro function_row(function, for_sample_view=False, column_setup=None, row_decorations=None, highlight_terms=None, commonness=None) %}
   {% if column_setup is none %}
     {% set column_setup = ["function_id", "family_id", "sample_id", "pic_hash", "has_minhash", "offset", "function_name", "num_instructions", "num_blocks"] %}
   {% endif %}
@@ -91,6 +102,14 @@
         <td align="right" valign="middle" class="font-monospace">{{ "%d"|format(function.num_blocks) }}</td>
       {% endif %}
     {% endfor %}
+    {% if commonness %}
+      {% set held = commonness.counts.get(function.function_id) %}
+      {% for other in ("samples", "families") %}
+        <td align="right" valign="middle" class="font-monospace other-{{ other }}">
+          {%- if held %}{{ held[other] }}{% else %}<span class="text-muted" title="Not counted: no PicHash">n/a</span>{% endif -%}
+        </td>
+      {% endfor %}
+    {% endif %}
     <td align="center" class="buttons">
       {# a query sample's functions are numbered negatively and have no sample in the
          database to match against, so analyze.compare_function does not accept them.

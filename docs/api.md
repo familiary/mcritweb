@@ -28,6 +28,7 @@ backend endpoint uses GET; use an HTTP client for these admin requests.
 | Visitor | `POST query`, `POST query/function` | SMDA JSON report / single-function query |
 | Visitor | `POST query/binary`, `POST query/binary/mapped/<decimal_base_address>` | Query bytes without adding them to the corpus |
 | Visitor | `GET query/pichash/<16-hex>`, `GET query/picblockhash/<16-hex>` | Hash matches; append `/summary` for summaries |
+| Visitor | `POST query/pichashes/summary` | Family and sample counts of up to 1000 PicHashes, comma-separated 16-hex in the raw body; needs mcrit 1.19 or newer |
 | Contributor | `POST samples` | Add an SMDA JSON report to the corpus |
 | Contributor | `POST samples/binary` | Submit raw binary bytes |
 | Contributor | `PUT samples/<id>`, `PUT families/<id>`, `PUT functions/<id>` | Edit metadata / rename a function |

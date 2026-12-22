@@ -16,6 +16,11 @@ rather than reconstructing it from the commit log at release time.
 
 ### Added
 
+- The sample page shows, for each function, how many other samples and families have the same
+  PicHash, can sort by either number and can list only the functions found in this sample alone.
+  Only exact PicHashes are counted, so a slightly changed function counts as a new one. Sorting and
+  the filter cover the whole sample, up to 30,000 functions at a time. All of this needs mcrit 1.19
+  or newer, both installed and as the backend; with an older one the page is as before (#450).
 - Every signed-in user has a profile page (#347), reached from "View profile" in the user menu: the
   account, a table of what its role may do here, the jobs and the sample submissions the backend
   recorded under the username, the query uploads this instance kept for the account (an admin sees

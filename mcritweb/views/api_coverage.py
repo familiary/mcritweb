@@ -54,7 +54,7 @@ UI_OPERATIONS = {
     'explore.samples': [('GET', 'search/samples')],
     'explore.functions': [('GET', 'search/functions')],
     'explore.family_by_id': [('GET', 'families/1')],
-    'explore.sample_by_id': [('GET', 'samples/1'), ('GET', 'search/functions')],
+    'explore.sample_by_id': [('GET', 'samples/1'), ('GET', 'search/functions'), ('POST', 'query/pichashes/summary')],
     'explore.modifyFunction': [('PUT', 'functions/1')],
     'explore.function_by_id': [('GET', 'functions/1')],
     'explore.fetchDotGraph': [('GET', 'functions/1/graph')],
