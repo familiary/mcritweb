@@ -21,6 +21,7 @@ the count that drives pagination is the count of rows actually shown.
 """
 
 import logging
+import re
 import unittest
 
 import pytest
@@ -89,6 +90,9 @@ class PagedQueue:
     def getSampleById(self, *args, **kwargs):
         return None
 
+    def getSamplesByIds(self, *args, **kwargs):
+        return {}
+
     def getFamily(self, *args, **kwargs):
         return None
 
@@ -107,7 +111,8 @@ def test_the_jobs_page_offers_a_search_box(client, as_role):
     page = client.get("/data/jobs", follow_redirects=True).get_data(as_text=True)
 
     assert 'name="Search"' in page
-    assert 'placeholder="Search jobs"' in page
+    assert 'aria-label="Search jobs"' in page
+    assert 'or 1vN"' in page, "the placeholder gives no example"
 
 
 def test_a_search_finds_a_match_that_is_not_on_the_first_page(client, paged_queue):
@@ -186,7 +191,7 @@ def test_a_search_that_matches_nothing_does_not_offer_to_create_a_first_job(clie
     page = client.get("/data/jobs?Search=zzznomatchzzz", follow_redirects=True).get_data(as_text=True)
 
     assert "create your first job" not in page
-    assert 'No job\'s parameters contain "zzznomatchzzz"' in page
+    assert 'No jobs match "zzznomatchzzz"' in page
     assert "0 jobs matching" in page
 
 
@@ -272,13 +277,85 @@ def test_the_unreadable_job_is_not_listed_as_a_match(client, corrupt_queue):
     assert "job0039" in page_two and "job0041" in page_two
 
 
-if __name__ == "__main__":
-    unittest.main()
+def listed_jobs(page):
+    """The job ids of the rows the page shows, in order."""
+    return list(dict.fromkeys(re.findall(r'<th job_id="([^"]+)"', page)))
+
+
+def jobs_by_method(backend):
+    """method -> the ids of the captured queue's jobs of that method."""
+    found = {}
+    for job in backend.getQueueData():
+        found.setdefault(job.method, set()).add(job.job_id)
+    return found
+
+
+def search(client, term):
+    response = client.get("/data/jobs", query_string={"Search": term, "l": 250})
+    assert response.status_code == 200
+    return set(listed_jobs(response.get_data(as_text=True)))
+
+
+@pytest.mark.parametrize("term, method", [
+    ("1vN", "getMatchesForSample"),
+    ("CrossCompare", "combineMatchesToCross"),
+    ("Match Binary (mapped)", "getMatchesForMappedBinary"),
+])
+def test_a_search_finds_a_job_by_the_name_its_row_shows(client, as_role, fake_mcrit, term, method):
+    """The rows say "Match 1vN"; only the raw "getMatchesForSample" used to match."""
+    as_role("visitor")
+
+    assert search(client, term) == jobs_by_method(fake_mcrit)[method]
+
+
+def test_a_search_finds_jobs_by_what_their_samples_are_called(client, as_role, fake_mcrit):
+    """Family, short sha256 and filename are on the row, and a matching job's parameters
+    hold none of them - only the sample's id."""
+    as_role("visitor")
+    sample = fake_mcrit._samples[0]
+    naming_it = {job.job_id for job in fake_mcrit.getQueueData() if 0 in (job.sample_ids or [])}
+    one_v_n = jobs_by_method(fake_mcrit)["getMatchesForSample"]
+    assert one_v_n <= naming_it, "the captured 1vN job is not about sample 0"
+
+    for term in (sample.sha256[:8], sample.sha256, sample.sha256[:8].upper(), sample.filename):
+        assert naming_it <= search(client, term), term
+    assert one_v_n <= search(client, "citadel")
+    assert not one_v_n & search(client, "MSVC2013")
+
+
+def test_a_search_finds_an_uploaded_binary_by_its_sha256(client, as_role, fake_mcrit):
+    as_role("visitor")
+    job = next(job for job in fake_mcrit.getQueueData() if job.method == "getMatchesForMappedBinary")
+
+    assert job.job_id in search(client, job.sha256[:8])
+    assert job.job_id in search(client, job.sha256)
+
+
+def test_a_search_with_no_category_covers_all_of_them(client, as_role, fake_mcrit):
+    as_role("visitor")
+
+    client.get("/data/jobs?Search=citadel")
+
+    assert [kwargs.get("method") for name, _, kwargs in fake_mcrit.calls if name == "getQueueData"] == [None]
+
+
+def test_a_search_asks_for_the_samples_once_however_many_jobs_there_are(client, paged_queue, monkeypatch):
+    """100 jobs about 100 samples: one batch, and no request per sample even when the
+    backend answers it with nothing."""
+    batches = []
+    monkeypatch.setattr(paged_queue, "getSamplesByIds", lambda ids: batches.append(ids) or {})
+    singles = []
+    monkeypatch.setattr(paged_queue, "getSampleById", singles.append)
+
+    client.get("/data/jobs?Search=evil.exe")
+
+    assert batches == [list(range(100))]
+    assert singles == [60], "only the one row shown looks its sample up"
 
 
 def test_a_failed_queue_read_is_not_reported_as_no_match(client, as_role, corpus_mcrit, monkeypatch):
     """The search fetches the category and filters it here; when that read fails, the
-    page must say so rather than "0 jobs matching" and "No job's parameters contain"."""
+    page must say so rather than "0 jobs matching" and "No jobs match"."""
     monkeypatch.setattr(corpus_mcrit, "getQueueData", lambda *args, **kwargs: None)
     as_role("visitor")
 
@@ -286,4 +363,8 @@ def test_a_failed_queue_read_is_not_reported_as_no_match(client, as_role, corpus
 
     assert "the search could not be run" in page
     assert "0 jobs matching" not in page
-    assert "No job&#39;s parameters contain" not in page and "No job's parameters contain" not in page
+    assert "No jobs match" not in page
+
+
+if __name__ == "__main__":
+    unittest.main()

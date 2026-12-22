@@ -1,6 +1,6 @@
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
 {% from 'table/table.html' import job_table %}
-{% from 'table/job_row.html' import job_row_std_js %}
+{% from 'table/job_row.html' import job_delete_dialog, job_row_std_js %}
 {% from 'table/tabs.html' import add_tab, finalize_tabs %}
 
 {% extends 'base.html' %}
@@ -133,7 +133,7 @@ Jobs
     {% if active %}<input type="hidden" name="active" value="{{ active }}">{% endif %}
     {% if state %}<input type="hidden" name="state" value="{{ state }}">{% endif %}
     {% if ascending %}<input type="hidden" name="ascending" value="true">{% endif %}
-    <input type="text" class="form-control shadow-none" name="Search" id="Search" placeholder="Search jobs" value="{{ query or '' }}" autocomplete="on">
+    <input type="text" class="form-control shadow-none" name="Search" id="Search" placeholder="Search jobs, e.g. a family, the start of a sha256, or 1vN" aria-label="Search jobs" value="{{ query or '' }}" autocomplete="on">
     <input type='submit' hidden>
   </form>
   {% if query and match_count is not none %}
@@ -212,10 +212,10 @@ Jobs
   {% elif query and not jobs %}
     {# the table's empty state invites you to create your first job, which is the wrong
        thing to say to someone whose search simply matched nothing on a full queue #}
-    <div class="text-center mt-3">No job's parameters contain "{{ query }}".</div>
+    <div class="text-center mt-3">No jobs match "{{ query }}".</div>
   {% else %}
     {% set empty_for_category = job_category_empty_states.get(active) %}
-    {{ job_table(jobs, table_id=active, families_by_id=families, samples_by_id=samples, order_toggle=order_toggle, order_ascending=ascending,
+    {{ job_table(jobs, table_id=active or state or "all-jobs", families_by_id=families, samples_by_id=samples, order_toggle=order_toggle, order_ascending=ascending,
                  empty_message=("No jobs are in state \"" ~ state ~ "\".") if state
                                else (empty_for_category[0] if empty_for_category else None),
                  empty_link=None if state else (empty_for_category[1] if empty_for_category else None)) }}
@@ -224,50 +224,6 @@ Jobs
     {% endif %}
   {% endif %}
 
-  <!-- based on https://stackoverflow.com/a/8983053 -->
-  <div id="jobDeleteModal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="jobDeleteModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title h5" id="jobDeleteModalLabel">Delete Job(s)</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p>Please confirm deletion.</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button id="btnDelete" class="btn btn-danger">Delete</button>
-            </div>
-        </div>
-    </div>
-</div>
-  <script nonce="{{ csp_nonce() }}">
-  whenReady(function(){
-    $('.confirm-delete').on('click', function(e) {
-        // preven form submit
-        e.preventDefault();
-
-        // get the current image/form id
-        var id = $(this).attr("id");
-
-        // assign the current id to the modal
-        $('#jobDeleteModal').data('id', id).modal('show');
-    });
-
-    $('#btnDelete').click(function() {
-        // handle deletion here
-        var job_id = $('#jobDeleteModal').data('id');
-        job_id = job_id.replace("job_id_", "");
-        var url = "{{url_for('data.delete_job_by_id', job_id='PLACEHOLDER')}}";
-        url = url.replace("PLACEHOLDER", job_id);
-        // POST it: deleting a job must not be reachable by GET (issue #84)
-        postTo(url);
-
-        // hide modal
-        $('#jobDeleteModal').modal('hide');
-    });
-  });
-</script>
+  {{ job_delete_dialog() }}
 
 {% endblock %}

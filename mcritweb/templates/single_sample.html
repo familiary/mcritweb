@@ -1,7 +1,7 @@
 {% from 'table/table.html' import function_table, job_table %}
 {% from 'table/function_row.html' import function_row_std_js %}
 {% from 'table/pagination_widget.html' import pagination_widget, pagination_js, set_pagination_params %}
-{% from 'table/job_row.html' import job_row_std_js %}
+{% from 'table/job_row.html' import job_delete_dialog, job_row_std_js %}
 {% from 'table/links.html' import clipboard_btn %}
 {% from 'table/column_table.html' import sample_column_table %}
 {% extends 'base.html' %}
@@ -165,6 +165,7 @@ Sample: {{ entry.sample_id }}
 {% if job_collection.count %}
 <h2 class="h3" id="jobs">Jobs</h2>
 {{ job_table(job_collection.getJobs(), samples_by_id=samples) }}
+{{ job_delete_dialog() }}
 {% endif %}
 {% include 'js/ac_family_names.html' %}
 {% endblock %}

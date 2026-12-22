@@ -62,6 +62,16 @@ rather than reconstructing it from the commit log at release time.
   tables of the result pages are now drawn from one set of macros in `table/match_row.html`
   instead of a copy per page.
 
+### Fixed
+
+- "All jobs" lists every job, newest first (#456). It showed only the first category that had any,
+  usually 1vN matching, so a query, cross compare or import just started was not on it.
+- The job search finds what the rows show (#456): the job's name ("1vN"), the family, filename and
+  sha256 (from its start) of its samples, and family names. It only matched the raw parameters, and
+  only in one category; with none picked it now covers all of them.
+- The delete button in the job tables of the sample page and the cross compare overview works, and
+  deleting a job returns to the page it was deleted from (#456).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

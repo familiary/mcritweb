@@ -86,6 +86,9 @@ class OrderedQueue:
     def getSampleById(self, *args, **kwargs):
         return None
 
+    def getSamplesByIds(self, *args, **kwargs):
+        return {}
+
     def getFamily(self, *args, **kwargs):
         return None
 
