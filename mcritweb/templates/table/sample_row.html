@@ -109,7 +109,8 @@
   {% if column_setup is none %}
     {% set column_setup = ["sample_id", "sha256", "family", "version", "filename", "bitness", "num_functions", "is_library"] %}
   {% endif %}
-  {% set matching_jobs = job_collection.getJobsForSample(sample.sample_id, matching_only=True) if job_collection else None -%}
+  {# counted for a job's first sample only, as on the sample's own page: see sample_row_job_collection #}
+  {% set matching_jobs = job_collection.getJobsForSample(sample.sample_id, matching_only=True) | selectattr("sample_id", "equalto", sample.sample_id) | list if job_collection else None -%}
   {% set last_matches_job = job_collection.getJobsForSample(sample.sample_id, method="getMatchesForSample", finished_only=True) if job_collection else None -%}
   <tr class="sample-row parent_{{ kwargs['parent'] }}{{ row_tint(row_decorations, sample.sample_id) }}" >
     {{ badge_column_cell(row_decorations, sample.sample_id) }}

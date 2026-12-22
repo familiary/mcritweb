@@ -175,14 +175,14 @@ Unique Blocks
       </tbody>
     </table>
     {{ pagination_widget(pagination) }}
+  {% else %}
+  <div class="text-center my-3"><a href='{{ url_for("data.submit") }}' class="text-primary text-decoration-underline">No samples available. Click here to upload your first sample</a></div>
+  {% endif %}
     <div class="text-center">
       <button type="button" onclick="setSelected()" class="btn btn-outline-primary">Add</button>
       {% if selected_ids %}
       <button type="button" onclick="createJob()" class="btn btn-primary">Find Unique Blocks</button>
       {% endif %}
     </div>
-  {% else %}
-  <div class="text-center my-3"><a href='{{ url_for("data.submit") }}' class="text-primary text-decoration-underline">No samples available. Click here to upload your first sample</a></div>
-{% endif %}
 </div>
 {% endblock %}

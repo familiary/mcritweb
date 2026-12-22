@@ -200,6 +200,17 @@ function handleSliderChange(val) {
       </tbody>
     </table>
     {{ pagination_widget(pagination) }}
+  {% else %}
+  {# a search box sits directly above this table, so "upload your first sample" is
+     almost never what happened - the collection is full and the term missed. Routed
+     through the shared macro so this picker gets the same wording *and* the same
+     contributor-only link rule as every other table: data.submit is contributor-only,
+     and an empty state that invites a visitor to upload answers 403. Issue #65. #}
+  {{ empty_state("No sample matches \"" ~ query ~ "\"." if query
+                  else "No samples available. Click here to upload your first sample",
+                  none if query else url_for("data.submit")) }}
+  {% endif %}
+    {# below the branch: the script reads these with or without a hit to list #}
     <div class="text-center">
     <div class="form-group">
       <div class="col-sm-6 d-inline-flex justify-content-center">
@@ -235,15 +246,5 @@ function handleSliderChange(val) {
       <button type="button" onclick="createJob()" id="btn-compare" class="btn btn-primary">Compare</button>
       {% endif %}
   </div>
-  {% else %}
-  {# a search box sits directly above this table, so "upload your first sample" is
-     almost never what happened - the collection is full and the term missed. Routed
-     through the shared macro so this picker gets the same wording *and* the same
-     contributor-only link rule as every other table: data.submit is contributor-only,
-     and an empty state that invites a visitor to upload answers 403. Issue #65. #}
-  {{ empty_state("No sample matches \"" ~ query ~ "\"." if query
-                  else "No samples available. Click here to upload your first sample",
-                  none if query else url_for("data.submit")) }}
-{% endif %}
 </div>
 {% endblock %}

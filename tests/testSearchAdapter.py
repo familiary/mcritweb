@@ -161,11 +161,15 @@ def test_the_compare_pickers_keep_the_direct_matches():
     first, second = list(corpus._samples.values())[:2]
     # an id match and a sha256 match that the page itself does not hold, plus a page entry
     page = SearchPage([second], {"forward": None, "backward": None}, id_match=first, sha_match=first)
-    unique = get_unique_samples_from_search_result(page)
-    assert [sample.sample_id for sample in unique] == [second.sample_id, first.sample_id]
+    first_page = CursorPagination(_Request({}), default_sort="sample_id", limit=10)
+    unique = get_unique_samples_from_search_result(page, first_page)
+    assert [sample.sample_id for sample in unique] == [first.sample_id, second.sample_id]
+    # the backend answers the direct matches with every page, the picker shows them once
+    second_page = CursorPagination(_Request({"cursor": "10", "page": "2"}), default_sort="sample_id", limit=10)
+    assert [sample.sample_id for sample in get_unique_samples_from_search_result(page, second_page)] == [second.sample_id]
     # a sha256 search alone still names its sample
     page = SearchPage([], {"forward": None, "backward": None}, sha_match=first)
-    assert [sample.sample_id for sample in get_unique_samples_from_search_result(page)] == [first.sample_id]
+    assert [sample.sample_id for sample in get_unique_samples_from_search_result(page, first_page)] == [first.sample_id]
 
 
 class _Request:

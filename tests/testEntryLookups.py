@@ -209,7 +209,7 @@ def test_an_unknown_selection_is_dropped_from_a_cross_compare_after_one_lookup(c
     response = client.get("/analyze/cross_compare?samples=0,99")
 
     assert response.status_code == 302
-    assert "samples=0&" in response.headers["Location"]
+    assert response.headers["Location"].endswith("?samples=0")
     assert lookups(fake_mcrit) == {99: 2}, "the batch, then the one lookup an empty answer costs"
 
 

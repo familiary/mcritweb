@@ -5,6 +5,7 @@ import time
 import requests
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 from mcrit.queue.JobCollection import JobCollection
+from mcrit.queue.LocalQueue import Job
 from mcrit.storage.FamilyEntry import FamilyEntry
 from mcrit.storage.SampleEntry import SampleEntry
 
@@ -188,9 +189,14 @@ def flash_sample_search_failed(client, query):
 #: argument - so of the matching methods even `combineMatchesToCross` never reaches a
 #: row. Everything else in the queue used to be fetched, deserialised into a `Job` and
 #: dropped again on every listing view. mcrit's `/jobs` takes one method per request
-#: and applies it as a mongo query *before* start/limit, so naming them costs two
-#: requests and leaves submissions, minhashing and block jobs on the server. See #77.
-SAMPLE_ROW_JOB_METHODS = ("getMatchesForSample", "getMatchesForSampleVs")
+#: and applies it as a mongo query *before* start/limit, so naming them costs one
+#: request each and leaves submissions, minhashing and block jobs on the server. See #77.
+#: The group jobs of a cross compare are asked for only where the installed mcrit reads
+#: a sample id from them: only then does a sample's own page list and count them.
+SAMPLE_ROW_JOB_METHODS = tuple(
+    method for method in ("getMatchesForSample", "getMatchesForSampleVs", "getMatchesForSampleVsGroup")
+    if method in Job(None, None).method_types["sample_id"]
+)
 
 #: How many names `family_names` offers a type-ahead. The widget shows five of them;
 #: the slack is there so a prefix with near-duplicates still reaches five.
@@ -207,8 +213,9 @@ def sample_row_job_collection(client, samples):
     argument is one of them in its query, so what comes back scales with the jobs of
     the samples on the page rather than with the installation's whole matching history.
     `filterToSampleIds` is what makes the result exact: it keeps only jobs whose own
-    `sample_id` - their first argument - is on the page, which is the same set the row
-    macro would have found in a collection built from the whole queue. It also keeps a
+    `sample_id` - their first argument - is on the page. The row macro counts a job for
+    that sample alone, as a sample's own page does: a 1vs1 job names a second one, whose
+    count would otherwise depend on whether the first is on the same page. It also keeps a
     backend that does not know `sample_ids` correct: that one ignores the parameter and
     answers the whole method, as it did before. An empty page has nothing to annotate,
     so it asks the backend for nothing.
@@ -216,9 +223,9 @@ def sample_row_job_collection(client, samples):
     A failed queue read used to take the whole page down (`JobCollection(None)`), so
     say what was lost and render the rows without their annotations instead.
 
-    All or nothing across the two requests. Keeping the half that answered would
+    All or nothing across the requests. Keeping the half that answered would
     render badges that count some of a sample's matching jobs and not others, and the
-    "Last 1:N Job" link comes from only one of the two methods - so a partial result
+    "Last 1:N Job" link comes from only one of the methods - so a partial result
     is not a smaller true answer, it is a wrong one, shown with no indication that it
     is wrong. An empty collection at least matches what the message says.
 

@@ -62,6 +62,19 @@ rather than reconstructing it from the commit log at release time.
   tables of the result pages are now drawn from one set of macros in `table/match_row.html`
   instead of a copy per page.
 
+### Fixed
+
+- A sample's matching job count is the same in every list and on the sample's own page. A 1vs1 job
+  now counts only for the sample it was started from; the second one used to count it when both were
+  listed together (#466).
+- Cross compare and unique blocks keep their buttons and options when a search finds nothing. The
+  search box and the remove buttons of cross compare stopped working there (#472).
+- The compare button of a family lists that family's samples only. It searched for the name, which
+  also matched other families, and for the unnamed family every sample (#477).
+- The compare pickers keep what was set: cross compare its options and search when a selected sample
+  no longer exists, 1vsN the picked sample on another page. An exact id or SHA256 hit is listed
+  once, on top (#480).
+
 ## [1.8.0] - 2026-12-15
 
 **Upgrading.** Everyone has to log in once more: logging out now ends every session of the account

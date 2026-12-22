@@ -108,7 +108,7 @@
     {% endif %}
   {% endfor %}
     <td align="center" valign="middle" class="buttons">
-      <a class="btn btn-outline-dark btn-sm" name="compare" href="{{ url_for('analyze.compare', query=family.family_name, rematch='true') }}" role="button" target="_self" title="Compare 1vsN" aria-label="Compare family {{ family.family_name }}"><i class="fa-solid fa-flask"></i></a>
+      <a class="btn btn-outline-dark btn-sm" name="compare" href="{{ url_for('analyze.compare', query='family_id:%d'|format(family.family_id), rematch='true') }}" role="button" target="_self" title="Compare 1vsN" aria-label="Compare family {{ family.family_name }}"><i class="fa-solid fa-flask"></i></a>
       <a class="btn btn-outline-dark btn-sm" name="family_blocks" href="{{ url_for('analyze.blocks_family', family_id=family.family_id) }}" role="button" target="_self" title="Unique Blocks" aria-label="Unique blocks for family {{ family.family_name }}"><i class="fa-solid fa-cubes-stacked"></i></a>
       {% if show_export %}
         <a class="btn btn-outline-dark btn-sm" href="{{ url_for('data.specific_export', type='family', item_id=family.family_id) }}" role="button" target="_self" title="Export Family" aria-label="Export family {{ family.family_name }}"><i class="fa-solid fa-file-export"></i></a>
